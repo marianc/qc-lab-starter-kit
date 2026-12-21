@@ -1112,6 +1112,7 @@ CREATE TABLE public.form_condition_evals (
     id bigint NOT NULL,
     form_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     value numeric NOT NULL,
     result numeric,
     expected_result numeric NOT NULL,
@@ -1148,6 +1149,13 @@ COMMENT ON COLUMN public.form_condition_evals.form_id IS 'Foreign key referencin
 --
 
 COMMENT ON COLUMN public.form_condition_evals.test_id IS 'Foreign key referencing public.tests(id). The parameter whose condition is being verified.';
+
+
+--
+-- Name: COLUMN form_condition_evals.key_idx; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_condition_evals.key_idx IS 'Foreign key component referencing public.form_params(form_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.';
 
 
 --
@@ -1399,12 +1407,13 @@ ALTER TABLE public.form_groups ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY 
 
 
 --
--- Name: form_params; Type: TABLE; Schema: public; Owner: postgres
+-- Name: form_param_values; Type: TABLE; Schema: public; Owner: postgres
 --
 
-CREATE TABLE public.form_params (
+CREATE TABLE public.form_param_values (
     form_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     is_calculated boolean DEFAULT false NOT NULL,
     formula text,
     formula_dependencies text,
@@ -1419,105 +1428,124 @@ CREATE TABLE public.form_params (
 );
 
 
+ALTER TABLE public.form_param_values OWNER TO postgres;
+
+--
+-- Name: TABLE form_param_values; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.form_param_values IS 'Parameter definitions within a form template. Maps analytical tests (tests) into form fields as raw inputs or calculated formulas. Defines mathematical expressions evaluated by QCFormula, topological evaluation order (nr_ord_calc), array relationships, and conditional pass/fail criteria.';
+
+
+--
+-- Name: COLUMN form_param_values.form_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.form_id IS 'Primary key and foreign key referencing public.forms(id). The parent form template.';
+
+
+--
+-- Name: COLUMN form_param_values.test_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field.';
+
+
+--
+-- Name: COLUMN form_param_values.key_idx; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).';
+
+
+--
+-- Name: COLUMN form_param_values.is_calculated; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.is_calculated IS 'Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).';
+
+
+--
+-- Name: COLUMN form_param_values.formula; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.formula IS 'Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., ''ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)''). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true.';
+
+
+--
+-- Name: COLUMN form_param_values.formula_dependencies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.formula_dependencies IS 'Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver.';
+
+
+--
+-- Name: COLUMN form_param_values.code_related_arrays; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.code_related_arrays IS 'Test code string (maximum 50 characters) identifying an associated array test if this calculation parameter aggregates or relates to array determinations.';
+
+
+--
+-- Name: COLUMN form_param_values.has_condition; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.has_condition IS 'Boolean flag indicating that this parameter possesses an acceptance rule / condition. In FormParamDialog.tsx, when true, condition and condition_note are mandatory, and at least one condition evaluation verification test case is required.';
+
+
+--
+-- Name: COLUMN form_param_values.condition; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.condition IS 'Boolean condition expression (maximum 255 characters, e.g., ''[value] >= 95.0 && [value] <= 105.0''). Validated via FormsService.ValidateCondition.';
+
+
+--
+-- Name: COLUMN form_param_values.condition_note; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.condition_note IS 'Human-readable specification note or warning text displayed if the condition is not met (maximum 150 characters, e.g., ''Between 95.0% and 105.0%'').';
+
+
+--
+-- Name: COLUMN form_param_values.is_required; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.is_required IS 'Boolean flag specifying whether a value for this parameter is strictly required before the worksheet can be completed.';
+
+
+--
+-- Name: COLUMN form_param_values.default_value; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.default_value IS 'Default preset numeric value (e.g., 1.000 for standard volume, or 0).';
+
+
+--
+-- Name: COLUMN form_param_values.nr_ord_calc; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.nr_ord_calc IS 'Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption.';
+
+
+--
+-- Name: COLUMN form_param_values.nr_ord; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.nr_ord IS 'Visual display sequence order controlling the arrangement of parameter input rows in the user interface.';
+
+
+--
+-- Name: form_params; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.form_params (
+    form_id bigint NOT NULL,
+    test_id bigint NOT NULL
+);
+
+
 ALTER TABLE public.form_params OWNER TO postgres;
-
---
--- Name: TABLE form_params; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON TABLE public.form_params IS 'Parameter definitions within a form template. Maps analytical tests (tests) into form fields as raw inputs or calculated formulas. Defines mathematical expressions evaluated by QCFormula, topological evaluation order (nr_ord_calc), array relationships, and conditional pass/fail criteria.';
-
-
---
--- Name: COLUMN form_params.form_id; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.form_id IS 'Primary key and foreign key referencing public.forms(id). The parent form template.';
-
-
---
--- Name: COLUMN form_params.test_id; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field.';
-
-
---
--- Name: COLUMN form_params.is_calculated; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.is_calculated IS 'Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).';
-
-
---
--- Name: COLUMN form_params.formula; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.formula IS 'Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., ''ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)''). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true.';
-
-
---
--- Name: COLUMN form_params.formula_dependencies; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.formula_dependencies IS 'Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver.';
-
-
---
--- Name: COLUMN form_params.code_related_arrays; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.code_related_arrays IS 'Test code string (maximum 50 characters) identifying an associated array test if this calculation parameter aggregates or relates to array determinations.';
-
-
---
--- Name: COLUMN form_params.has_condition; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.has_condition IS 'Boolean flag indicating that this parameter possesses an acceptance rule / condition. In FormParamDialog.tsx, when true, condition and condition_note are mandatory, and at least one condition evaluation verification test case is required.';
-
-
---
--- Name: COLUMN form_params.condition; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.condition IS 'Boolean condition expression (maximum 255 characters, e.g., ''[value] >= 95.0 && [value] <= 105.0''). Validated via FormsService.ValidateCondition.';
-
-
---
--- Name: COLUMN form_params.condition_note; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.condition_note IS 'Human-readable specification note or warning text displayed if the condition is not met (maximum 150 characters, e.g., ''Between 95.0% and 105.0%'').';
-
-
---
--- Name: COLUMN form_params.is_required; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.is_required IS 'Boolean flag specifying whether a value for this parameter is strictly required before the worksheet can be completed.';
-
-
---
--- Name: COLUMN form_params.default_value; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.default_value IS 'Default preset numeric value (e.g., 1.000 for standard volume, or 0).';
-
-
---
--- Name: COLUMN form_params.nr_ord_calc; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.nr_ord_calc IS 'Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption.';
-
-
---
--- Name: COLUMN form_params.nr_ord; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.form_params.nr_ord IS 'Visual display sequence order controlling the arrangement of parameter input rows in the user interface.';
-
 
 --
 -- Name: forms; Type: TABLE; Schema: public; Owner: postgres
@@ -3465,6 +3493,7 @@ CREATE TABLE public.spec_test_evals (
     id bigint NOT NULL,
     spec_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     value numeric NOT NULL,
     result numeric,
     expected_result numeric NOT NULL,
@@ -3501,6 +3530,13 @@ COMMENT ON COLUMN public.spec_test_evals.spec_id IS 'Foreign key referencing pub
 --
 
 COMMENT ON COLUMN public.spec_test_evals.test_id IS 'Foreign key referencing public.tests(id). The test being verified.';
+
+
+--
+-- Name: COLUMN spec_test_evals.key_idx; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.spec_test_evals.key_idx IS 'Foreign key component referencing public.spec_tests(spec_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.';
 
 
 --
@@ -3559,8 +3595,9 @@ ALTER TABLE public.spec_test_evals ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
 CREATE TABLE public.spec_tests (
     spec_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     condition character varying(255) NOT NULL,
-    note character varying(150) NOT NULL,
+    condition_note character varying(150) NOT NULL,
     use_uncertainty boolean DEFAULT false NOT NULL,
     test_frequency integer NOT NULL
 );
@@ -3590,6 +3627,13 @@ COMMENT ON COLUMN public.spec_tests.test_id IS 'Primary key and foreign key refe
 
 
 --
+-- Name: COLUMN spec_tests.key_idx; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.spec_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).';
+
+
+--
 -- Name: COLUMN spec_tests.condition; Type: COMMENT; Schema: public; Owner: postgres
 --
 
@@ -3597,10 +3641,10 @@ COMMENT ON COLUMN public.spec_tests.condition IS 'Executable boolean expression 
 
 
 --
--- Name: COLUMN spec_tests.note; Type: COMMENT; Schema: public; Owner: postgres
+-- Name: COLUMN spec_tests.condition_note; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.spec_tests.note IS 'Human-readable specification limit text (maximum 150 characters, e.g., ''98.0% - 102.0%'', ''Clear colorless liquid'', ''NMT 0.5%''). Printed on analytical test reports and Quality Certificates.';
+COMMENT ON COLUMN public.spec_tests.condition_note IS 'Human-readable specification limit text (maximum 150 characters, e.g., ''98.0% - 102.0%'', ''Clear colorless liquid'', ''NMT 0.5%''). Printed on analytical test reports and Quality Certificates.';
 
 
 --
@@ -3615,63 +3659,6 @@ COMMENT ON COLUMN public.spec_tests.use_uncertainty IS 'Boolean flag implementin
 --
 
 COMMENT ON COLUMN public.spec_tests.test_frequency IS 'Integer testing frequency rule (e.g., 1 indicates testing is performed on every batch; 5 indicates skip-lot testing every 5 batches).';
-
-
---
--- Name: test_enums; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.test_enums (
-    test_id bigint NOT NULL,
-    value bigint NOT NULL,
-    name character varying(50) NOT NULL,
-    nr_ord bigint DEFAULT 0 NOT NULL,
-    is_obsolete boolean DEFAULT false NOT NULL
-);
-
-
-ALTER TABLE public.test_enums OWNER TO postgres;
-
---
--- Name: TABLE test_enums; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON TABLE public.test_enums IS 'Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.';
-
-
---
--- Name: COLUMN test_enums.test_id; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.test_enums.test_id IS 'Primary key and foreign key referencing public.tests(id). The parent test to which this enumeration item belongs.';
-
-
---
--- Name: COLUMN test_enums.value; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.test_enums.value IS 'Primary key. Integer numeric code stored in measurement tables (measurement_tests.value, measurement_params.value) when this enum option is selected (e.g., 1 for ''Clear'', 2 for ''Slightly Opalescent'', 3 for ''Turbid'').';
-
-
---
--- Name: COLUMN test_enums.name; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.test_enums.name IS 'Human-readable display label (1 to 50 characters, e.g., ''Conforms'', ''Positive'', ''Clear colorless liquid'') shown in dropdowns and printed on analytical certificates.';
-
-
---
--- Name: COLUMN test_enums.nr_ord; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.test_enums.nr_ord IS 'Numeric display order index (defaults to 0) controlling the sequence of options in client select menus.';
-
-
---
--- Name: COLUMN test_enums.is_obsolete; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.test_enums.is_obsolete IS 'Soft-deletion flag. When true, hides this enum option from future selection while preserving historical test result interpretation.';
 
 
 --
@@ -3741,23 +3728,92 @@ COMMENT ON COLUMN public.test_reagents.material_id IS 'Primary key and foreign k
 
 
 --
+-- Name: test_structure_types; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.test_structure_types (
+    id bigint NOT NULL,
+    name character varying(50) NOT NULL
+);
+
+
+ALTER TABLE public.test_structure_types OWNER TO postgres;
+
+--
+-- Name: TABLE test_structure_types; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.test_structure_types IS 'Lookup table defining test structure types (1 = scalar, 2 = array, 3 = dictionary).';
+
+
+--
+-- Name: test_values; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.test_values (
+    test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
+    key character varying(50) NOT NULL,
+    note character varying(20),
+    type_id bigint NOT NULL,
+    enums character varying(50)[],
+    unit_id bigint,
+    relative_uncertainty_pct numeric(5,2),
+    default_coverage_factor_k numeric(3,1)
+);
+
+
+ALTER TABLE public.test_values OWNER TO postgres;
+
+--
+-- Name: COLUMN test_values.type_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.test_values.type_id IS 'Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.';
+
+
+--
+-- Name: COLUMN test_values.enums; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.test_values.enums IS 'Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.';
+
+
+--
+-- Name: COLUMN test_values.unit_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.test_values.unit_id IS 'Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test''s results.';
+
+
+--
+-- Name: COLUMN test_values.relative_uncertainty_pct; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.test_values.relative_uncertainty_pct IS 'Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.';
+
+
+--
+-- Name: COLUMN test_values.default_coverage_factor_k; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.test_values.default_coverage_factor_k IS 'Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.';
+
+
+--
 -- Name: tests; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.tests (
     id bigint NOT NULL,
-    name character varying(50) NOT NULL,
     code character varying(50) NOT NULL,
+    name character varying(50) NOT NULL,
     description text,
-    type_id bigint NOT NULL,
-    is_array boolean DEFAULT false NOT NULL,
+    structure_type_id bigint DEFAULT 1 NOT NULL,
     is_param boolean DEFAULT false NOT NULL,
     for_environmental_control boolean DEFAULT false NOT NULL,
     for_certification boolean DEFAULT false NOT NULL,
-    relative_uncertainty_pct numeric(5,2),
-    default_coverage_factor_k numeric(3,1),
     for_certified_reference boolean DEFAULT false NOT NULL,
-    unit_id bigint,
     norm_id bigint,
     norm_ref character varying(50),
     sop_id bigint,
@@ -3788,13 +3844,6 @@ COMMENT ON COLUMN public.tests.id IS 'Primary key. Unique 64-bit integer identif
 
 
 --
--- Name: COLUMN tests.name; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.tests.name IS 'Unique descriptive name of the test (3 to 50 characters, e.g., ''Assay by HPLC'', ''Loss on Drying'', ''pH at 25°C''). Locked from editing if is_form_validated is true.';
-
-
---
 -- Name: COLUMN tests.code; Type: COMMENT; Schema: public; Owner: postgres
 --
 
@@ -3802,24 +3851,17 @@ COMMENT ON COLUMN public.tests.code IS 'Unique identifier token (2 to 50 charact
 
 
 --
+-- Name: COLUMN tests.name; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.tests.name IS 'Unique descriptive name of the test (3 to 50 characters, e.g., ''Assay by HPLC'', ''Loss on Drying'', ''pH at 25°C''). Locked from editing if is_form_validated is true.';
+
+
+--
 -- Name: COLUMN tests.description; Type: COMMENT; Schema: public; Owner: postgres
 --
 
 COMMENT ON COLUMN public.tests.description IS 'Extended explanatory text describing the test scope, analytical principle, or sampling preparation.';
-
-
---
--- Name: COLUMN tests.type_id; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.tests.type_id IS 'Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.';
-
-
---
--- Name: COLUMN tests.is_array; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.tests.is_array IS 'Boolean flag indicating whether the test yields multiple replicated measurement determinations (e.g., parallel injections, duplicate titrations) rather than a single scalar value. In formulas, arrays are referenced as [[code]]. In TestDialog.tsx, setting is_array to true automatically resets and disables for_certified_reference. Locked from editing if is_form_validated is true.';
 
 
 --
@@ -3844,31 +3886,10 @@ COMMENT ON COLUMN public.tests.for_certification IS 'Boolean flag indicating tha
 
 
 --
--- Name: COLUMN tests.relative_uncertainty_pct; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.tests.relative_uncertainty_pct IS 'Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.';
-
-
---
--- Name: COLUMN tests.default_coverage_factor_k; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.tests.default_coverage_factor_k IS 'Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.';
-
-
---
 -- Name: COLUMN tests.for_certified_reference; Type: COMMENT; Schema: public; Owner: postgres
 --
 
 COMMENT ON COLUMN public.tests.for_certified_reference IS 'Boolean flag enforcing strict metrological traceability. When true, during worksheet execution (SelectCrmDialog.tsx), the analyst cannot manually type an arbitrary numeric value; they must select an active, certified value from a Certified Reference Material (CRM) inventory lot or prior CRM certificate. In TestDialog.tsx, enabling this flag resets and disables is_array, is_param, and for_environmental_control.';
-
-
---
--- Name: COLUMN tests.unit_id; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON COLUMN public.tests.unit_id IS 'Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test''s results.';
 
 
 --
@@ -4465,6 +4486,14 @@ ALTER TABLE ONLY public.form_groups
 
 
 --
+-- Name: form_param_values form_param_values_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_pkey PRIMARY KEY (form_id, test_id, key_idx);
+
+
+--
 -- Name: form_params form_params_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -4717,7 +4746,7 @@ ALTER TABLE ONLY public.spec_test_evals
 --
 
 ALTER TABLE ONLY public.spec_tests
-    ADD CONSTRAINT spec_tests_pkey PRIMARY KEY (spec_id, test_id);
+    ADD CONSTRAINT spec_tests_pkey PRIMARY KEY (spec_id, test_id, key_idx);
 
 
 --
@@ -4726,22 +4755,6 @@ ALTER TABLE ONLY public.spec_tests
 
 ALTER TABLE ONLY public.specs
     ADD CONSTRAINT specs_pkey PRIMARY KEY (id);
-
-
---
--- Name: test_enums test_enums_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.test_enums
-    ADD CONSTRAINT test_enums_pkey PRIMARY KEY (test_id, value);
-
-
---
--- Name: test_enums test_enums_test_id_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.test_enums
-    ADD CONSTRAINT test_enums_test_id_name_key UNIQUE (test_id, name);
 
 
 --
@@ -4758,6 +4771,30 @@ ALTER TABLE ONLY public.test_equipments
 
 ALTER TABLE ONLY public.test_reagents
     ADD CONSTRAINT test_reagents_pkey PRIMARY KEY (test_id, material_id);
+
+
+--
+-- Name: test_structure_types test_structure_types_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.test_structure_types
+    ADD CONSTRAINT test_structure_types_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: test_values test_values_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_pkey PRIMARY KEY (test_id, key_idx);
+
+
+--
+-- Name: test_values test_values_test_id_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_test_id_key_key UNIQUE (test_id, key);
 
 
 --
@@ -4867,6 +4904,13 @@ CREATE TRIGGER audit_certificate_tests_trigger AFTER INSERT OR DELETE OR UPDATE 
 --
 
 CREATE TRIGGER audit_certificates_trigger AFTER INSERT OR DELETE OR UPDATE ON public.certificates FOR EACH ROW EXECUTE FUNCTION public.process_audit_log();
+
+
+--
+-- Name: form_param_values audit_form_param_values_trigger; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER audit_form_param_values_trigger AFTER INSERT OR DELETE OR UPDATE ON public.form_param_values FOR EACH ROW EXECUTE FUNCTION public.process_audit_log();
 
 
 --
@@ -5085,11 +5129,11 @@ ALTER TABLE ONLY public.form_condition_evals
 
 
 --
--- Name: form_condition_evals form_condition_evals_form_id_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+-- Name: form_condition_evals form_condition_evals_form_id_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.form_condition_evals
-    ADD CONSTRAINT form_condition_evals_form_id_test_id_fkey FOREIGN KEY (form_id, test_id) REFERENCES public.form_params(form_id, test_id) ON DELETE CASCADE;
+    ADD CONSTRAINT form_condition_evals_form_id_test_id_idx_fkey FOREIGN KEY (form_id, test_id, key_idx) REFERENCES public.form_param_values(form_id, test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -5098,6 +5142,14 @@ ALTER TABLE ONLY public.form_condition_evals
 
 ALTER TABLE ONLY public.form_condition_evals
     ADD CONSTRAINT form_condition_evals_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+
+
+--
+-- Name: form_condition_evals form_condition_evals_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.form_condition_evals
+    ADD CONSTRAINT form_condition_evals_test_id_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --
@@ -5138,6 +5190,38 @@ ALTER TABLE ONLY public.form_eval_params
 
 ALTER TABLE ONLY public.form_evals
     ADD CONSTRAINT form_evals_form_id_fkey FOREIGN KEY (form_id) REFERENCES public.forms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: form_param_values form_param_values_form_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_form_id_fkey FOREIGN KEY (form_id) REFERENCES public.forms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: form_param_values form_param_values_form_id_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_form_id_test_id_fkey FOREIGN KEY (form_id, test_id) REFERENCES public.form_params(form_id, test_id) ON DELETE CASCADE;
+
+
+--
+-- Name: form_param_values form_param_values_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+
+
+--
+-- Name: form_param_values form_param_values_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --
@@ -5621,11 +5705,11 @@ ALTER TABLE ONLY public.spec_test_evals
 
 
 --
--- Name: spec_test_evals spec_test_evals_spec_id_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+-- Name: spec_test_evals spec_test_evals_spec_id_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.spec_test_evals
-    ADD CONSTRAINT spec_test_evals_spec_id_test_id_fkey FOREIGN KEY (spec_id, test_id) REFERENCES public.spec_tests(spec_id, test_id) ON DELETE CASCADE;
+    ADD CONSTRAINT spec_test_evals_spec_id_test_id_idx_fkey FOREIGN KEY (spec_id, test_id, key_idx) REFERENCES public.spec_tests(spec_id, test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -5637,11 +5721,27 @@ ALTER TABLE ONLY public.spec_test_evals
 
 
 --
+-- Name: spec_test_evals spec_test_evals_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.spec_test_evals
+    ADD CONSTRAINT spec_test_evals_test_id_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
+
+
+--
 -- Name: spec_tests spec_tests_specs_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.spec_tests
     ADD CONSTRAINT spec_tests_specs_id_fkey FOREIGN KEY (spec_id) REFERENCES public.specs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: spec_tests spec_tests_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.spec_tests
+    ADD CONSTRAINT spec_tests_test_id_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --
@@ -5685,14 +5785,6 @@ ALTER TABLE ONLY public.specs
 
 
 --
--- Name: test_enums test_enums_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.test_enums
-    ADD CONSTRAINT test_enums_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
-
-
---
 -- Name: test_equipments test_equipments_equipment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5725,6 +5817,30 @@ ALTER TABLE ONLY public.test_reagents
 
 
 --
+-- Name: test_values test_values_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
+
+
+--
+-- Name: test_values test_values_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_type_id_fkey FOREIGN KEY (type_id) REFERENCES public.value_types(id);
+
+
+--
+-- Name: test_values test_values_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.units(id);
+
+
+--
 -- Name: tests tests_norm_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -5741,19 +5857,11 @@ ALTER TABLE ONLY public.tests
 
 
 --
--- Name: tests tests_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+-- Name: tests tests_structure_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.tests
-    ADD CONSTRAINT tests_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.units(id);
-
-
---
--- Name: tests tests_value_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.tests
-    ADD CONSTRAINT tests_value_type_id_fkey FOREIGN KEY (type_id) REFERENCES public.value_types(id);
+    ADD CONSTRAINT tests_structure_type_id_fkey FOREIGN KEY (structure_type_id) REFERENCES public.test_structure_types(id);
 
 
 --
@@ -5815,6 +5923,15 @@ INSERT INTO public.reagent_lot_statuses VALUES (4, 'Depleted');
 INSERT INTO public.reception_types VALUES (1, 'Certification');
 INSERT INTO public.reception_types VALUES (2, 'Verification');
 INSERT INTO public.reception_types VALUES (3, 'Category Verification');
+
+
+--
+-- Data for Name: test_structure_types; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+INSERT INTO public.test_structure_types VALUES (1, 'scalar');
+INSERT INTO public.test_structure_types VALUES (2, 'array');
+INSERT INTO public.test_structure_types VALUES (3, 'dictionary');
 
 
 --

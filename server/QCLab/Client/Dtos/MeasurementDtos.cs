@@ -84,6 +84,8 @@ public class MeasurementTestDto
     [Range(1, long.MaxValue, ErrorMessage = "Test is required.")]
     public long TestId { get; set; }
 
+    public int KeyIdx { get; set; } = 0;
+
     [Required(ErrorMessage = "Value is required.")]
     public object Value { get; set; } = 0;
     public string? Note { get; set; }
@@ -121,7 +123,7 @@ public class MeasurementFormParamSchemaDto
     public required string Name { get; set; }
     public long TypeId { get; set; }
     public bool IsParam { get; set; }
-    public bool IsArray { get; set; }
+    public long StructureTypeId { get; set; }
     public bool IsCalculated { get; set; }
     public string? Formula { get; set; }
     public decimal? DefaultValue { get; set; }
@@ -133,6 +135,7 @@ public class MeasurementFormParamSchemaDto
 public class AddMeasurementTestDto
 {
     public long TestId { get; set; }
+    public int KeyIdx { get; set; } = 0;
     public object Value { get; set; } = 0;
     public string? Note { get; set; }
 }

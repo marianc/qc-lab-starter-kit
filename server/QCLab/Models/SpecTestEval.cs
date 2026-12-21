@@ -24,6 +24,11 @@ public partial class SpecTestEval
     public long TestId { get; set; }
 
     /// <summary>
+    /// Foreign key component referencing public.spec_tests(spec_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.
+    /// </summary>
+    public int KeyIdx { get; set; }
+
+    /// <summary>
     /// Test input value passed into the specification condition expression.
     /// </summary>
     public decimal? Value { get; set; }
@@ -53,4 +58,6 @@ public partial class SpecTestEval
     public virtual SpecTest SpecTest { get; set; } = null!;
 
     public virtual Test Test { get; set; } = null!;
+
+    public virtual TestValue TestValue { get; set; } = null!;
 }

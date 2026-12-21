@@ -66,6 +66,7 @@ export interface CrmValueItemDto {
 
 export interface MeasurementTestDto {
   testId: number;
+  keyIdx?: number;
   value: any;
   note: string | null;
 }
@@ -94,11 +95,12 @@ export interface UpdateMeasurementParamDto {
 
 export interface MeasurementFormParamSchemaDto {
   testId: number;
+  keyIdx: number;
   code: string;
   name: string;
   typeId: number;
   isParam: boolean;
-  isArray: boolean;
+  structureTypeId: number;
   isCalculated: boolean;
   formula: string | null;
   defaultValue: number | null;
@@ -109,6 +111,7 @@ export interface MeasurementFormParamSchemaDto {
 
 export interface AddMeasurementTestDto {
   testId: number;
+  keyIdx?: number;
   value: any;
   note: string | null;
 }

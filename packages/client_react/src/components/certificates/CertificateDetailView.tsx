@@ -16,6 +16,7 @@ import CertificateSubmitDialog from './CertificateSubmitDialog';
 import SignatureManifestBlock from '@/components/common/SignatureManifestBlock';
 import styles from './CertificateDetailView.module.css';
 import type { TestDto } from '@/types/test';
+import { getTestDisplayLabel } from '@/types/test';
 import type { UserSessionDto } from '@/types/auth';
 import type { CertificateDetailDto } from '@/types/certificate';
 import certificatesService from '@/services/certificatesService';
@@ -193,7 +194,7 @@ const CertificateDetailView: React.FC<Props> = ({
           {(i === 0 || tests[i - 1].measurementId !== test.measurementId) && (
             <td rowSpan={sameMeasurementCount}>{test.measurementId}{test.hasForm ? '*' : ''}</td>
           )}
-          <td>{test.testName} ({test.typeName})</td>
+          <td>{getTestDisplayLabel(allTests, test.testId, test.idx || 0)}</td>
           <td>{test.unitName}</td>
           <td>
             {test.formattedValues.map((val: string, idx: number) => (

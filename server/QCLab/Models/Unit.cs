@@ -30,5 +30,5 @@ public partial class Unit
 
     public virtual ICollection<ReagentLot> ReagentLots { get; set; } = new List<ReagentLot>();
 
-    public virtual ICollection<Test> Tests { get; set; } = new List<Test>();
+    public virtual ICollection<TestValue> TestValues { get; set; } = new List<TestValue>();
 }

@@ -174,6 +174,20 @@ class ReceptionTypes(Base):
     receptions: Mapped[list['Receptions']] = relationship('Receptions', back_populates='type')
 
 
+class TestStructureTypes(Base):
+    __tablename__ = 'test_structure_types'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='test_structure_types_pkey'),
+        {'comment': 'Lookup table defining test structure types (1 = scalar, 2 = '
+                'array, 3 = dictionary).'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    tests: Mapped[list['Tests']] = relationship('Tests', back_populates='structure_type')
+
+
 class Units(Base):
     __tablename__ = 'units'
     __table_args__ = (
@@ -190,8 +204,8 @@ class Units(Base):
     date_created: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, comment='Timestamp with time zone when the measurement unit record was created in the system.')
     description: Mapped[Optional[str]] = mapped_column(Text, comment="Full descriptive name or context for the measurement unit (e.g., 'Milligrams per kilogram', 'Degrees Celsius').")
 
-    tests: Mapped[list['Tests']] = relationship('Tests', back_populates='unit')
     reagent_lots: Mapped[list['ReagentLots']] = relationship('ReagentLots', back_populates='unit')
+    test_values: Mapped[list['TestValues']] = relationship('TestValues', back_populates='unit')
 
 
 class Users(Base):
@@ -272,7 +286,7 @@ class ValueTypes(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, comment='Primary key. Unique identifier corresponding to the primitive value type enumeration.')
     name: Mapped[str] = mapped_column(String(50), nullable=False, comment="Unique name of the data type ('integer', 'real', 'boolean', 'enum'). Used by the UI to dynamically render appropriate input controls (number input, checkbox/toggle, or select dropdown) and by the QCFormula engine for type inference.")
 
-    tests: Mapped[list['Tests']] = relationship('Tests', back_populates='type')
+    test_values: Mapped[list['TestValues']] = relationship('TestValues', back_populates='type')
 
 
 class AuditLogs(Base):
@@ -404,11 +418,12 @@ class Forms(Base):
     user_cancelled: Mapped[Optional['Users']] = relationship('Users', foreign_keys=[user_cancelled_id], back_populates='forms_user_cancelled')
     user_submitted: Mapped[Optional['Users']] = relationship('Users', foreign_keys=[user_submitted_id], back_populates='forms_user_submitted')
     user_validated: Mapped[Optional['Users']] = relationship('Users', foreign_keys=[user_validated_id], back_populates='forms_user_validated')
+    test: Mapped[list['Tests']] = relationship('Tests', secondary='form_params', back_populates='form')
     form_evals: Mapped[list['FormEvals']] = relationship('FormEvals', back_populates='form')
-    form_params: Mapped[list['FormParams']] = relationship('FormParams', back_populates='form')
-    form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='form')
     form_eval_params: Mapped[list['FormEvalParams']] = relationship('FormEvalParams', back_populates='form')
+    form_param_values: Mapped[list['FormParamValues']] = relationship('FormParamValues', back_populates='form')
     measurements: Mapped[list['Measurements']] = relationship('Measurements', back_populates='form')
+    form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='form')
     measurement_params: Mapped[list['MeasurementParams']] = relationship('MeasurementParams', back_populates='form')
 
 
@@ -615,8 +630,7 @@ class Tests(Base):
     __table_args__ = (
         ForeignKeyConstraint(['norm_id'], ['norms.id'], name='tests_norm_id_fkey'),
         ForeignKeyConstraint(['sop_id'], ['sops.id'], name='tests_sop_id_fkey'),
-        ForeignKeyConstraint(['type_id'], ['value_types.id'], name='tests_value_type_id_fkey'),
-        ForeignKeyConstraint(['unit_id'], ['units.id'], name='tests_unit_id_fkey'),
+        ForeignKeyConstraint(['structure_type_id'], ['test_structure_types.id'], name='tests_structure_type_id_fkey'),
         PrimaryKeyConstraint('id', name='tests_pkey'),
         UniqueConstraint('code', name='tests_code_key'),
         {'comment': 'Master analytical test definition and calculation parameter '
@@ -628,10 +642,9 @@ class Tests(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, comment='Primary key. Unique 64-bit integer identifier for the test/parameter definition.')
-    name: Mapped[str] = mapped_column(String(50), nullable=False, comment="Unique descriptive name of the test (3 to 50 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25░C'). Locked from editing if is_form_validated is true.")
     code: Mapped[str] = mapped_column(String(50), nullable=False, comment="Unique identifier token (2 to 50 characters) used as a mathematical variable in QC formulas (e.g., 'assay', 'lod_wt_loss', 'ph_val'). Must conform to regex /^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$/ (starts with letter, ends with alphanumeric, only alphanumeric and single underscores). Locked from editing if is_form_validated is true to maintain formula AST parsing validity.")
-    type_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.')
-    is_array: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag indicating whether the test yields multiple replicated measurement determinations (e.g., parallel injections, duplicate titrations) rather than a single scalar value. In formulas, arrays are referenced as [[code]]. In TestDialog.tsx, setting is_array to true automatically resets and disables for_certified_reference. Locked from editing if is_form_validated is true.')
+    name: Mapped[str] = mapped_column(String(50), nullable=False, comment="Unique descriptive name of the test (3 to 50 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25░C'). Locked from editing if is_form_validated is true.")
+    structure_type_id: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('1'))
     is_param: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag designating this test as an intermediate calculation parameter or raw input (e.g. tare weight, sample mass, dilution factor) rather than a reportable specification test. In TestDialog.tsx, setting is_param to true resets and disables for_certification and for_certified_reference; when for_environmental_control is true, is_param is always set to true. Locked from editing if is_form_validated is true.')
     for_environmental_control: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag designating this test for cleanroom and environmental monitoring (e.g., ambient temperature, relative humidity, air particulates). In TestDialog.tsx, enabling this flag enforces that is_param is always set to true, and resets for_certification and for_certified_reference to false.')
     for_certification: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag indicating that this is a critical specification test that must be reported on official Quality Certificates / Certificates of Analysis (COA). In TestDialog.tsx, checking this box automatically defaults relative_uncertainty_pct to 3.00% and default_coverage_factor_k to 2.0 (if null/0), and resets for_environmental_control and is_param to false. Unchecking it resets uncertainty fields to NULL.')
@@ -641,9 +654,6 @@ class Tests(Base):
     date_created: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, comment='Timestamp with time zone when the test was originally registered.')
     is_obsolete: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Soft-deletion flag. Under GxP requirements, test definitions cannot be physically removed if referenced in historical worksheets, specifications, or certificates. When true, hides the test from new templates and specifications.')
     description: Mapped[Optional[str]] = mapped_column(Text, comment='Extended explanatory text describing the test scope, analytical principle, or sampling preparation.')
-    relative_uncertainty_pct: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(5, 2), comment='Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ▒3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.')
-    default_coverage_factor_k: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(3, 1), comment='Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.')
-    unit_id: Mapped[Optional[int]] = mapped_column(BigInteger, comment="Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results.")
     norm_id: Mapped[Optional[int]] = mapped_column(BigInteger, comment='Foreign key referencing public.norms(id) (nullable). Identifies the governing compendial standard. In TestDialog.tsx, selecting a norm filters available SOPs to those belonging to that norm, and clearing the norm resets norm_ref to NULL, sop_id to NULL, and empties the SOP list.')
     norm_ref: Mapped[Optional[str]] = mapped_column(String(50), comment="Textual citation (maximum 50 characters) identifying the exact clause, section, or monograph within the governing norm (e.g., 'Ph. Eur. 2.2.3', 'USP <621>'). Enabled in TestDialog.tsx only when norm_id is selected.")
     sop_id: Mapped[Optional[int]] = mapped_column(BigInteger, comment='Foreign key referencing public.sops(id) (nullable). Links the test definition to its approved operating procedure. Filtered by norm_id in the client UI.')
@@ -653,23 +663,23 @@ class Tests(Base):
 
     category: Mapped[list['Categories']] = relationship('Categories', secondary='category_tests', back_populates='test')
     equipment: Mapped[list['Equipments']] = relationship('Equipments', secondary='test_equipments', back_populates='test')
+    form: Mapped[list['Forms']] = relationship('Forms', secondary='form_params', back_populates='test')
     materials_material_tests: Mapped[list['Materials']] = relationship('Materials', secondary='material_tests', back_populates='tests_material_tests')
     materials_test_reagents: Mapped[list['Materials']] = relationship('Materials', secondary='test_reagents', back_populates='tests_test_reagents')
     norm: Mapped[Optional['Norms']] = relationship('Norms', back_populates='tests')
     sop: Mapped[Optional['Sops']] = relationship('Sops', back_populates='tests')
-    type: Mapped['ValueTypes'] = relationship('ValueTypes', back_populates='tests')
-    unit: Mapped[Optional['Units']] = relationship('Units', back_populates='tests')
-    form_params: Mapped[list['FormParams']] = relationship('FormParams', back_populates='test')
+    structure_type: Mapped['TestStructureTypes'] = relationship('TestStructureTypes', back_populates='tests')
     reception: Mapped[list['Receptions']] = relationship('Receptions', secondary='reception_tests', back_populates='test')
-    spec_tests: Mapped[list['SpecTests']] = relationship('SpecTests', back_populates='test')
-    test_enums: Mapped[list['TestEnums']] = relationship('TestEnums', back_populates='test')
-    form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='test')
+    test_values: Mapped[list['TestValues']] = relationship('TestValues', back_populates='test')
     form_eval_params: Mapped[list['FormEvalParams']] = relationship('FormEvalParams', back_populates='test')
-    spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='test')
+    form_param_values: Mapped[list['FormParamValues']] = relationship('FormParamValues', back_populates='test')
+    spec_tests: Mapped[list['SpecTests']] = relationship('SpecTests', back_populates='test')
+    form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='test')
     measurement_params: Mapped[list['MeasurementParams']] = relationship('MeasurementParams', back_populates='test')
     measurement_tests: Mapped[list['MeasurementTests']] = relationship('MeasurementTests', back_populates='test')
     reagent_supplier_lot_cert_tests: Mapped[list['ReagentSupplierLotCertTests']] = relationship('ReagentSupplierLotCertTests', back_populates='test')
     report_tests: Mapped[list['ReportTests']] = relationship('ReportTests', back_populates='test')
+    spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='test')
     certificate_tests: Mapped[list['CertificateTests']] = relationship('CertificateTests', back_populates='test')
 
 
@@ -727,38 +737,14 @@ class Certificates(Base):
     certificate_tests: Mapped[list['CertificateTests']] = relationship('CertificateTests', back_populates='certificate')
 
 
-class FormParams(Base):
-    __tablename__ = 'form_params'
-    __table_args__ = (
-        ForeignKeyConstraint(['form_id'], ['forms.id'], ondelete='CASCADE', name='form_params_form_id_fkey'),
-        ForeignKeyConstraint(['test_id'], ['tests.id'], name='form_params_test_id_fkey'),
-        PrimaryKeyConstraint('form_id', 'test_id', name='form_params_pkey'),
-        {'comment': 'Parameter definitions within a form template. Maps analytical '
-                'tests (tests) into form fields as raw inputs or calculated '
-                'formulas. Defines mathematical expressions evaluated by '
-                'QCFormula, topological evaluation order (nr_ord_calc), array '
-                'relationships, and conditional pass/fail criteria.'}
-    )
-
-    form_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.forms(id). The parent form template.')
-    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field.')
-    is_calculated: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).')
-    has_condition: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag indicating that this parameter possesses an acceptance rule / condition. In FormParamDialog.tsx, when true, condition and condition_note are mandatory, and at least one condition evaluation verification test case is required.')
-    is_required: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag specifying whether a value for this parameter is strictly required before the worksheet can be completed.')
-    nr_ord_calc: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('0'), comment='Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption.')
-    nr_ord: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('0'), comment='Visual display sequence order controlling the arrangement of parameter input rows in the user interface.')
-    formula: Mapped[Optional[str]] = mapped_column(Text, comment="Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., 'ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)'). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true.")
-    formula_dependencies: Mapped[Optional[str]] = mapped_column(Text, comment='Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver.')
-    code_related_arrays: Mapped[Optional[str]] = mapped_column(String(50), comment='Test code string (maximum 50 characters) identifying an associated array test if this calculation parameter aggregates or relates to array determinations.')
-    condition: Mapped[Optional[str]] = mapped_column(String(255), comment="Boolean condition expression (maximum 255 characters, e.g., '[value] >= 95.0 && [value] <= 105.0'). Validated via FormsService.ValidateCondition.")
-    condition_note: Mapped[Optional[str]] = mapped_column(String(150), comment="Human-readable specification note or warning text displayed if the condition is not met (maximum 150 characters, e.g., 'Between 95.0% and 105.0%').")
-    default_value: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Default preset numeric value (e.g., 1.000 for standard volume, or 0).')
-
-    form: Mapped['Forms'] = relationship('Forms', back_populates='form_params')
-    test: Mapped['Tests'] = relationship('Tests', back_populates='form_params')
-    form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='form_params')
-    form_eval_params: Mapped[list['FormEvalParams']] = relationship('FormEvalParams', back_populates='form_params')
-    measurement_params: Mapped[list['MeasurementParams']] = relationship('MeasurementParams', back_populates='form_params')
+t_form_params = Table(
+    'form_params', Base.metadata,
+    Column('form_id', BigInteger, primary_key=True),
+    Column('test_id', BigInteger, primary_key=True),
+    ForeignKeyConstraint(['form_id'], ['forms.id'], ondelete='CASCADE', name='form_params_form_id_fkey'),
+    ForeignKeyConstraint(['test_id'], ['tests.id'], name='form_params_test_id_fkey'),
+    PrimaryKeyConstraint('form_id', 'test_id', name='form_params_pkey')
+)
 
 
 t_material_tests = Table(
@@ -849,53 +835,6 @@ class Receptions(Base):
     reports: Mapped[list['Reports']] = relationship('Reports', back_populates='reception')
 
 
-class SpecTests(Base):
-    __tablename__ = 'spec_tests'
-    __table_args__ = (
-        ForeignKeyConstraint(['spec_id'], ['specs.id'], ondelete='CASCADE', name='spec_tests_specs_id_fkey'),
-        ForeignKeyConstraint(['test_id'], ['tests.id'], name='spec_tests_tests_id_fkey'),
-        PrimaryKeyConstraint('spec_id', 'test_id', name='spec_tests_pkey'),
-        {'comment': 'Acceptance limits and testing criteria for each analytical test '
-                'within a specification. Encapsulates executable boolean condition '
-                'formulas, human-readable specification notes, testing frequency, '
-                'and ISO/IEC 17025 measurement uncertainty guard-band evaluation '
-                'rules.'}
-    )
-
-    spec_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.specs(id). The parent specification.')
-    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test evaluated under this specification.')
-    condition: Mapped[str] = mapped_column(String(255), nullable=False, comment="Executable boolean expression string (maximum 255 characters, e.g., '[value] >= 98.0 && [value] <= 102.0', '[value] == 1'). Validated on blur in SpecTestDialog.tsx via SpecificationsService.ValidateCondition. Evaluated during certificate generation.")
-    note: Mapped[str] = mapped_column(String(150), nullable=False, comment="Human-readable specification limit text (maximum 150 characters, e.g., '98.0% - 102.0%', 'Clear colorless liquid', 'NMT 0.5%'). Printed on analytical test reports and Quality Certificates.")
-    use_uncertainty: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag implementing ISO/IEC 17025 / ILAC-G8 decision rules. When true, certificate evaluation takes expanded measurement uncertainty into account by verifying that both the lower bound [value - U] and upper bound [value + U] satisfy the condition.')
-    test_frequency: Mapped[int] = mapped_column(Integer, nullable=False, comment='Integer testing frequency rule (e.g., 1 indicates testing is performed on every batch; 5 indicates skip-lot testing every 5 batches).')
-
-    spec: Mapped['Specs'] = relationship('Specs', back_populates='spec_tests')
-    test: Mapped['Tests'] = relationship('Tests', back_populates='spec_tests')
-    spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='spec_tests')
-
-
-class TestEnums(Base):
-    __tablename__ = 'test_enums'
-    __table_args__ = (
-        ForeignKeyConstraint(['test_id'], ['tests.id'], ondelete='CASCADE', name='test_enums_test_id_fkey'),
-        PrimaryKeyConstraint('test_id', 'value', name='test_enums_pkey'),
-        UniqueConstraint('test_id', 'name', name='test_enums_test_id_name_key'),
-        {'comment': 'Discrete lookup choice options for enum-type analytical tests '
-                '(value_types.id = 4). When creating a new enum test in '
-                'TestDialog.tsx, the analyst must supply at least two unique items '
-                '(parsed from enumListString by newline, comma, or semicolon). '
-                'Individual items can be added or edited via TestEnumDialog.tsx.'}
-    )
-
-    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The parent test to which this enumeration item belongs.')
-    value: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment="Primary key. Integer numeric code stored in measurement tables (measurement_tests.value, measurement_params.value) when this enum option is selected (e.g., 1 for 'Clear', 2 for 'Slightly Opalescent', 3 for 'Turbid').")
-    name: Mapped[str] = mapped_column(String(50), nullable=False, comment="Human-readable display label (1 to 50 characters, e.g., 'Conforms', 'Positive', 'Clear colorless liquid') shown in dropdowns and printed on analytical certificates.")
-    nr_ord: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('0'), comment='Numeric display order index (defaults to 0) controlling the sequence of options in client select menus.')
-    is_obsolete: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Soft-deletion flag. When true, hides this enum option from future selection while preserving historical test result interpretation.')
-
-    test: Mapped['Tests'] = relationship('Tests', back_populates='test_enums')
-
-
 t_test_equipments = Table(
     'test_equipments', Base.metadata,
     Column('test_id', BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test requiring instrument allocation.'),
@@ -918,31 +857,33 @@ t_test_reagents = Table(
 )
 
 
-class FormConditionEvals(Base):
-    __tablename__ = 'form_condition_evals'
+class TestValues(Base):
+    __tablename__ = 'test_values'
     __table_args__ = (
-        ForeignKeyConstraint(['form_id', 'test_id'], ['form_params.form_id', 'form_params.test_id'], ondelete='CASCADE', name='form_condition_evals_form_id_test_id_fkey'),
-        ForeignKeyConstraint(['form_id'], ['forms.id'], ondelete='CASCADE', name='form_condition_evals_form_id_fkey'),
-        ForeignKeyConstraint(['test_id'], ['tests.id'], name='form_condition_evals_test_id_fkey'),
-        PrimaryKeyConstraint('id', name='form_condition_evals_pkey'),
-        {'comment': 'Benchmark test cases verifying parameter condition logic '
-                '(form_params.condition). Validates that conditional acceptance '
-                'rules correctly yield 1 (pass) or 0 (fail) against known test '
-                'input values.'}
+        ForeignKeyConstraint(['test_id'], ['tests.id'], ondelete='CASCADE', name='test_values_test_id_fkey'),
+        ForeignKeyConstraint(['type_id'], ['value_types.id'], name='test_values_type_id_fkey'),
+        ForeignKeyConstraint(['unit_id'], ['units.id'], name='test_values_unit_id_fkey'),
+        PrimaryKeyConstraint('test_id', 'key_idx', name='test_values_pkey'),
+        UniqueConstraint('test_id', 'key', name='test_values_test_id_key_key')
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, comment='Primary key. Unique 64-bit integer identifier for the condition evaluation test row.')
-    form_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.forms(id). The parent form template.')
-    test_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.tests(id). The parameter whose condition is being verified.')
-    value: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Test input value passed into the condition expression.')
-    expected_result: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Expected outcome (1 for pass, 0 for fail) specified by the form author.')
-    is_match: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag. True indicates result matches expected_result.')
-    result: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Actual boolean outcome evaluated by the rule engine (1 for true/conforming, 0 for false/non-conforming).')
-    note: Mapped[Optional[str]] = mapped_column(String(20), comment="Short explanation of the test condition boundary (maximum 20 characters, e.g., 'Upper limit', 'Nominal pass').")
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    key_idx: Mapped[int] = mapped_column(Integer, primary_key=True, server_default=text('0'))
+    key: Mapped[str] = mapped_column(String(50), nullable=False)
+    type_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.')
+    note: Mapped[Optional[str]] = mapped_column(String(20))
+    enums: Mapped[Optional[list[str]]] = mapped_column(ARRAY(String(length=50)), comment='Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.')
+    unit_id: Mapped[Optional[int]] = mapped_column(BigInteger, comment="Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results.")
+    relative_uncertainty_pct: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(5, 2), comment='Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ▒3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.')
+    default_coverage_factor_k: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(3, 1), comment='Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.')
 
-    form_params: Mapped['FormParams'] = relationship('FormParams', back_populates='form_condition_evals')
-    form: Mapped['Forms'] = relationship('Forms', back_populates='form_condition_evals')
-    test: Mapped['Tests'] = relationship('Tests', back_populates='form_condition_evals')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='test_values')
+    type: Mapped['ValueTypes'] = relationship('ValueTypes', back_populates='test_values')
+    unit: Mapped[Optional['Units']] = relationship('Units', back_populates='test_values')
+    form_param_values: Mapped[list['FormParamValues']] = relationship('FormParamValues', back_populates='test_values')
+    spec_tests: Mapped[list['SpecTests']] = relationship('SpecTests', back_populates='test_values')
+    form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='test_values')
+    spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='test_values')
 
 
 class FormEvalParams(Base):
@@ -969,9 +910,44 @@ class FormEvalParams(Base):
     expected_value: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Authoritative pre-calculated benchmark value. Used to verify formula accuracy.')
 
     eval: Mapped['FormEvals'] = relationship('FormEvals', back_populates='form_eval_params')
-    form_params: Mapped['FormParams'] = relationship('FormParams', back_populates='form_eval_params')
     form: Mapped['Forms'] = relationship('Forms', back_populates='form_eval_params')
     test: Mapped['Tests'] = relationship('Tests', back_populates='form_eval_params')
+
+
+class FormParamValues(Base):
+    __tablename__ = 'form_param_values'
+    __table_args__ = (
+        ForeignKeyConstraint(['form_id', 'test_id'], ['form_params.form_id', 'form_params.test_id'], ondelete='CASCADE', name='form_param_values_form_id_test_id_fkey'),
+        ForeignKeyConstraint(['form_id'], ['forms.id'], ondelete='CASCADE', name='form_param_values_form_id_fkey'),
+        ForeignKeyConstraint(['test_id', 'key_idx'], ['test_values.test_id', 'test_values.key_idx'], name='form_param_values_test_id_key_idx_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], name='form_param_values_test_id_fkey'),
+        PrimaryKeyConstraint('form_id', 'test_id', 'key_idx', name='form_param_values_pkey'),
+        {'comment': 'Parameter definitions within a form template. Maps analytical '
+                'tests (tests) into form fields as raw inputs or calculated '
+                'formulas. Defines mathematical expressions evaluated by '
+                'QCFormula, topological evaluation order (nr_ord_calc), array '
+                'relationships, and conditional pass/fail criteria.'}
+    )
+
+    form_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.forms(id). The parent form template.')
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field.')
+    key_idx: Mapped[int] = mapped_column(Integer, primary_key=True, server_default=text('0'), comment='Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).')
+    is_calculated: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).')
+    has_condition: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag indicating that this parameter possesses an acceptance rule / condition. In FormParamDialog.tsx, when true, condition and condition_note are mandatory, and at least one condition evaluation verification test case is required.')
+    is_required: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag specifying whether a value for this parameter is strictly required before the worksheet can be completed.')
+    nr_ord_calc: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('0'), comment='Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption.')
+    nr_ord: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('0'), comment='Visual display sequence order controlling the arrangement of parameter input rows in the user interface.')
+    formula: Mapped[Optional[str]] = mapped_column(Text, comment="Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., 'ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)'). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true.")
+    formula_dependencies: Mapped[Optional[str]] = mapped_column(Text, comment='Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver.')
+    code_related_arrays: Mapped[Optional[str]] = mapped_column(String(50), comment='Test code string (maximum 50 characters) identifying an associated array test if this calculation parameter aggregates or relates to array determinations.')
+    condition: Mapped[Optional[str]] = mapped_column(String(255), comment="Boolean condition expression (maximum 255 characters, e.g., '[value] >= 95.0 && [value] <= 105.0'). Validated via FormsService.ValidateCondition.")
+    condition_note: Mapped[Optional[str]] = mapped_column(String(150), comment="Human-readable specification note or warning text displayed if the condition is not met (maximum 150 characters, e.g., 'Between 95.0% and 105.0%').")
+    default_value: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Default preset numeric value (e.g., 1.000 for standard volume, or 0).')
+
+    form: Mapped['Forms'] = relationship('Forms', back_populates='form_param_values')
+    test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='form_param_values')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='form_param_values')
+    form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='form_param_values')
 
 
 class Measurements(Base):
@@ -1104,32 +1080,62 @@ class Reports(Base):
     certificate_tests: Mapped[list['CertificateTests']] = relationship('CertificateTests', back_populates='report')
 
 
-class SpecTestEvals(Base):
-    __tablename__ = 'spec_test_evals'
+class SpecTests(Base):
+    __tablename__ = 'spec_tests'
     __table_args__ = (
-        ForeignKeyConstraint(['spec_id', 'test_id'], ['spec_tests.spec_id', 'spec_tests.test_id'], ondelete='CASCADE', name='spec_test_evals_spec_id_test_id_fkey'),
-        ForeignKeyConstraint(['spec_id'], ['specs.id'], name='spec_test_evals_spec_id_fkey'),
-        ForeignKeyConstraint(['test_id'], ['tests.id'], name='spec_test_evals_test_id_fkey'),
-        PrimaryKeyConstraint('id', name='spec_test_evals_pkey'),
-        {'comment': 'Verification benchmark test cases for specification test '
-                'conditions (spec_tests.condition). In SpecTestDialog.tsx, authors '
-                'define test values and expected results (1=pass, 0=fail). The '
-                'backend recalculates and verifies all cases to guarantee formula '
-                'correctness before specification activation.'}
+        ForeignKeyConstraint(['spec_id'], ['specs.id'], ondelete='CASCADE', name='spec_tests_specs_id_fkey'),
+        ForeignKeyConstraint(['test_id', 'key_idx'], ['test_values.test_id', 'test_values.key_idx'], name='spec_tests_test_id_idx_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], name='spec_tests_tests_id_fkey'),
+        PrimaryKeyConstraint('spec_id', 'test_id', 'key_idx', name='spec_tests_pkey'),
+        {'comment': 'Acceptance limits and testing criteria for each analytical test '
+                'within a specification. Encapsulates executable boolean condition '
+                'formulas, human-readable specification notes, testing frequency, '
+                'and ISO/IEC 17025 measurement uncertainty guard-band evaluation '
+                'rules.'}
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, comment='Primary key. Unique 64-bit integer identifier for the evaluation test row.')
-    spec_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.specs(id). The parent specification.')
-    test_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.tests(id). The test being verified.')
-    value: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Test input value passed into the specification condition expression.')
-    expected_result: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Expected outcome (1 for pass, 0 for fail) defined by the specification author.')
-    is_match: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag. True indicates result matches expected_result.')
-    result: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Actual boolean result evaluated by the rule engine (1 for conforming, 0 for non-conforming).')
-    note: Mapped[Optional[str]] = mapped_column(String(20), comment="Short descriptive note explaining the test scenario (maximum 20 characters, e.g., 'Lower limit fail', 'Target pass').")
+    spec_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.specs(id). The parent specification.')
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test evaluated under this specification.')
+    key_idx: Mapped[int] = mapped_column(Integer, primary_key=True, server_default=text('0'), comment='Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).')
+    condition: Mapped[str] = mapped_column(String(255), nullable=False, comment="Executable boolean expression string (maximum 255 characters, e.g., '[value] >= 98.0 && [value] <= 102.0', '[value] == 1'). Validated on blur in SpecTestDialog.tsx via SpecificationsService.ValidateCondition. Evaluated during certificate generation.")
+    condition_note: Mapped[str] = mapped_column(String(150), nullable=False, comment="Human-readable specification limit text (maximum 150 characters, e.g., '98.0% - 102.0%', 'Clear colorless liquid', 'NMT 0.5%'). Printed on analytical test reports and Quality Certificates.")
+    use_uncertainty: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag implementing ISO/IEC 17025 / ILAC-G8 decision rules. When true, certificate evaluation takes expanded measurement uncertainty into account by verifying that both the lower bound [value - U] and upper bound [value + U] satisfy the condition.')
+    test_frequency: Mapped[int] = mapped_column(Integer, nullable=False, comment='Integer testing frequency rule (e.g., 1 indicates testing is performed on every batch; 5 indicates skip-lot testing every 5 batches).')
 
-    spec_tests: Mapped['SpecTests'] = relationship('SpecTests', back_populates='spec_test_evals')
-    spec: Mapped['Specs'] = relationship('Specs', back_populates='spec_test_evals')
-    test: Mapped['Tests'] = relationship('Tests', back_populates='spec_test_evals')
+    spec: Mapped['Specs'] = relationship('Specs', back_populates='spec_tests')
+    test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='spec_tests')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='spec_tests')
+    spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='spec_tests')
+
+
+class FormConditionEvals(Base):
+    __tablename__ = 'form_condition_evals'
+    __table_args__ = (
+        ForeignKeyConstraint(['form_id', 'test_id', 'key_idx'], ['form_param_values.form_id', 'form_param_values.test_id', 'form_param_values.key_idx'], ondelete='CASCADE', name='form_condition_evals_form_id_test_id_idx_fkey'),
+        ForeignKeyConstraint(['form_id'], ['forms.id'], ondelete='CASCADE', name='form_condition_evals_form_id_fkey'),
+        ForeignKeyConstraint(['test_id', 'key_idx'], ['test_values.test_id', 'test_values.key_idx'], name='form_condition_evals_test_id_idx_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], name='form_condition_evals_test_id_fkey'),
+        PrimaryKeyConstraint('id', name='form_condition_evals_pkey'),
+        {'comment': 'Benchmark test cases verifying parameter condition logic '
+                '(form_params.condition). Validates that conditional acceptance '
+                'rules correctly yield 1 (pass) or 0 (fail) against known test '
+                'input values.'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, comment='Primary key. Unique 64-bit integer identifier for the condition evaluation test row.')
+    form_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.forms(id). The parent form template.')
+    test_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.tests(id). The parameter whose condition is being verified.')
+    key_idx: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'), comment='Foreign key component referencing public.form_params(form_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.')
+    value: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Test input value passed into the condition expression.')
+    expected_result: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Expected outcome (1 for pass, 0 for fail) specified by the form author.')
+    is_match: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag. True indicates result matches expected_result.')
+    result: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Actual boolean outcome evaluated by the rule engine (1 for true/conforming, 0 for false/non-conforming).')
+    note: Mapped[Optional[str]] = mapped_column(String(20), comment="Short explanation of the test condition boundary (maximum 20 characters, e.g., 'Upper limit', 'Nominal pass').")
+
+    form_param_values: Mapped['FormParamValues'] = relationship('FormParamValues', back_populates='form_condition_evals')
+    form: Mapped['Forms'] = relationship('Forms', back_populates='form_condition_evals')
+    test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='form_condition_evals')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='form_condition_evals')
 
 
 t_measurement_equipments = Table(
@@ -1176,7 +1182,6 @@ class MeasurementParams(Base):
 
     certified_reference_certificate: Mapped[Optional['Certificates']] = relationship('Certificates', back_populates='measurement_params')
     certified_reference_control_code: Mapped[Optional['ReagentSupplierLots']] = relationship('ReagentSupplierLots', back_populates='measurement_params')
-    form_params: Mapped['FormParams'] = relationship('FormParams', back_populates='measurement_params')
     form: Mapped['Forms'] = relationship('Forms', back_populates='measurement_params')
     measurement: Mapped['Measurements'] = relationship('Measurements', back_populates='measurement_params')
     test: Mapped['Tests'] = relationship('Tests', back_populates='measurement_params')
@@ -1287,6 +1292,37 @@ class ReportTests(Base):
     report: Mapped['Reports'] = relationship('Reports', back_populates='report_tests')
     test: Mapped['Tests'] = relationship('Tests', back_populates='report_tests')
     certificate_tests: Mapped[list['CertificateTests']] = relationship('CertificateTests', back_populates='report_tests')
+
+
+class SpecTestEvals(Base):
+    __tablename__ = 'spec_test_evals'
+    __table_args__ = (
+        ForeignKeyConstraint(['spec_id', 'test_id', 'key_idx'], ['spec_tests.spec_id', 'spec_tests.test_id', 'spec_tests.key_idx'], ondelete='CASCADE', name='spec_test_evals_spec_id_test_id_idx_fkey'),
+        ForeignKeyConstraint(['spec_id'], ['specs.id'], name='spec_test_evals_spec_id_fkey'),
+        ForeignKeyConstraint(['test_id', 'key_idx'], ['test_values.test_id', 'test_values.key_idx'], name='spec_test_evals_test_id_idx_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], name='spec_test_evals_test_id_fkey'),
+        PrimaryKeyConstraint('id', name='spec_test_evals_pkey'),
+        {'comment': 'Verification benchmark test cases for specification test '
+                'conditions (spec_tests.condition). In SpecTestDialog.tsx, authors '
+                'define test values and expected results (1=pass, 0=fail). The '
+                'backend recalculates and verifies all cases to guarantee formula '
+                'correctness before specification activation.'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, comment='Primary key. Unique 64-bit integer identifier for the evaluation test row.')
+    spec_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.specs(id). The parent specification.')
+    test_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.tests(id). The test being verified.')
+    key_idx: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'), comment='Foreign key component referencing public.spec_tests(spec_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.')
+    value: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Test input value passed into the specification condition expression.')
+    expected_result: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Expected outcome (1 for pass, 0 for fail) defined by the specification author.')
+    is_match: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag. True indicates result matches expected_result.')
+    result: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Actual boolean result evaluated by the rule engine (1 for conforming, 0 for non-conforming).')
+    note: Mapped[Optional[str]] = mapped_column(String(20), comment="Short descriptive note explaining the test scenario (maximum 20 characters, e.g., 'Lower limit fail', 'Target pass').")
+
+    spec_tests: Mapped['SpecTests'] = relationship('SpecTests', back_populates='spec_test_evals')
+    spec: Mapped['Specs'] = relationship('Specs', back_populates='spec_test_evals')
+    test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='spec_test_evals')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='spec_test_evals')
 
 
 class CertificateTests(Base):

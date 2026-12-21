@@ -10,15 +10,11 @@ namespace QCLab.Services;
 public class FormEvalsService : IFormEvalsService
 {
     private readonly QualityControlContext _context;
-    private readonly IServiceProvider _serviceProvider;
 
-    public FormEvalsService(QualityControlContext context, IServiceProvider serviceProvider)
+    public FormEvalsService(QualityControlContext context)
     {
         _context = context;
-        _serviceProvider = serviceProvider;
     }
-
-    private IFormsService FormsService => _serviceProvider.GetRequiredService<IFormsService>();
 
     public async Task<List<FormEvalDto>> GetFormEvals(long formId)
     {
@@ -27,9 +23,22 @@ public class FormEvalsService : IFormEvalsService
             .Where(e => e.FormId == formId)
             .ToListAsync();
 
-        var formParams = await FormsService.GetFormParams(formId);
+        var formParamValues = await FormsService.GetFormParamValuesStatic(_context, formId);
 
-        return evals.Select(e => MapToDto(e, formParams)).ToList();
+        return evals.Select(e => MapToDto(e, formParamValues)).ToList();
+    }
+
+    public async Task<List<FormEvalImportOptionDto>> GetFormEvalImportOptions(long formId)
+    {
+        return await _context.FormEvals
+            .Where(e => e.FormId == formId)
+            .OrderBy(e => e.Id)
+            .Select(e => new FormEvalImportOptionDto
+            {
+                Id = e.Id,
+                Label = !string.IsNullOrEmpty(e.Description) ? e.Description : $"Test Case {e.Id}"
+            })
+            .ToListAsync();
     }
 
     public async Task<FormEvalDto?> GetFormEval(long id)
@@ -40,7 +49,7 @@ public class FormEvalsService : IFormEvalsService
 
         if (eval == null) return null;
 
-        var formParams = await FormsService.GetFormParams(eval.FormId);
+        var formParams = await FormsService.GetFormParamValuesStatic(_context, eval.FormId);
 
         return MapToDto(eval, formParams);
     }
@@ -72,11 +81,11 @@ public class FormEvalsService : IFormEvalsService
 
             eval.Description = dto.Description;
 
-            // Remove existing params
+            // Remove existing params and save changes immediately to prevent EF Core tracking conflicts
             _context.FormEvalParams.RemoveRange(eval.FormEvalParams);
             await _context.SaveChangesAsync();
 
-            var formParams = await FormsService.GetFormParams(eval.FormId);
+            var formParams = await FormsService.GetFormParamValuesStatic(_context, eval.FormId);
 
             // 1. Process Measurement Data (Inputs)
             if (dto.MeasurementData != null)
@@ -162,7 +171,7 @@ public class FormEvalsService : IFormEvalsService
         if (eval == null) throw new ArgumentException("Form eval not found");
 
         var formId = eval.FormId;
-        var formParams = await FormsService.GetFormParams(formId);
+        var formParams = await FormsService.GetFormParamValuesStatic(_context, formId);
 
         // 1. Prepare measurementData (Inputs) using FormEvalMapper.MapFlatToDict
         var inputParamIds = formParams.Where(fp => !fp.IsCalculated).Select(fp => fp.TestId).ToHashSet();
@@ -177,7 +186,8 @@ public class FormEvalsService : IFormEvalsService
         Dictionary<string, object> results;
         try
         {
-            results = await FormsService.EvaluateFormCalculations(formId, measurementData!);
+            var formsServiceInstance = new FormsService(_context, this, null!);
+            results = await formsServiceInstance.EvaluateFormCalculations(formId, measurementData!);
         }
         catch (Exception ex)
         {
@@ -186,11 +196,21 @@ public class FormEvalsService : IFormEvalsService
 
         // 5. Update database with results
         var calcParams = formParams.Where(p => p.IsCalculated).ToList();
-        var calcParamIds = calcParams.Select(p => p.TestId).ToHashSet();
+        var calcDictKeys = formParams
+            .Where(p => p.IsCalculated && p.StructureTypeId != 2)
+            .Select(p => (p.TestId, p.KeyIdx))
+            .ToHashSet();
+        var calcArrayTestIds = formParams
+            .Where(p => p.IsCalculated && p.StructureTypeId == 2)
+            .Select(p => p.TestId)
+            .ToHashSet();
+
+        bool IsCalculatedParam(long testId, int idx) =>
+            calcArrayTestIds.Contains(testId) || calcDictKeys.Contains((testId, idx));
 
         // 5a. Capture existing ExpectedValues before clearing
         var existingExpected = eval.FormEvalParams
-            .Where(p => calcParamIds.Contains(p.TestId) && p.ExpectedValue.HasValue)
+            .Where(p => IsCalculatedParam(p.TestId, p.Idx) && p.ExpectedValue.HasValue)
             .ToDictionary(p => (p.TestId, p.Idx), p => p.ExpectedValue!.Value);
 
         // 5b. Get calculated results in flat format (non-nulls)
@@ -201,12 +221,18 @@ public class FormEvalsService : IFormEvalsService
         var keysToCreate = new HashSet<(long testId, int idx)>();
         foreach (var k in existingExpected.Keys) keysToCreate.Add(k);
         foreach (var k in flatResults.Keys) keysToCreate.Add(k);
-        // Ensure at least index 0 for any calculated param that is in results dictionary (even if null)
-        foreach (var p in calcParams) if (results.ContainsKey(p.Code)) keysToCreate.Add((p.TestId, 0));
 
-        // 5d. Remove existing calculated rows
-        var existingCalcRows = eval.FormEvalParams.Where(p => calcParamIds.Contains(p.TestId)).ToList();
+        // 5d. Remove existing calculated rows and save changes immediately
+        var existingCalcRows = eval.FormEvalParams
+            .Where(p => IsCalculatedParam(p.TestId, p.Idx))
+            .ToList();
+        
         _context.FormEvalParams.RemoveRange(existingCalcRows);
+        foreach (var row in existingCalcRows)
+        {
+            eval.FormEvalParams.Remove(row);
+        }
+        await _context.SaveChangesAsync();
 
         foreach (var key in keysToCreate)
         {
@@ -230,12 +256,11 @@ public class FormEvalsService : IFormEvalsService
         }
 
         await _context.SaveChangesAsync();
-        // Refresh local collection to get updated state for MapToDto
         eval.FormEvalParams = await _context.FormEvalParams.Where(p => p.EvalId == id).ToListAsync();
         return MapToDto(eval, formParams);
     }
 
-    private void UpdateIsMatch(FormEvalParam p, List<FormParamDto> formParams)
+    private void UpdateIsMatch(FormEvalParam p, List<FormParamValueDto> formParams)
     {
         if (p.ExpectedValue.HasValue && p.Value.HasValue)
         {
@@ -247,7 +272,7 @@ public class FormEvalsService : IFormEvalsService
         }
     }
 
-    private FormEvalDto MapToDto(FormEval e, List<FormParamDto> formParams)
+    private FormEvalDto MapToDto(FormEval e, List<FormParamValueDto> formParamValues)
     {
         var dto = new FormEvalDto
         {
@@ -261,65 +286,87 @@ public class FormEvalsService : IFormEvalsService
 
         var groupedEvalParams = e.FormEvalParams.GroupBy(p => p.TestId).ToDictionary(g => g.Key, g => g.ToList());
 
-        // Use FormEvalMapper.MapFlatToDict to reconstruct MeasurementData and CalculatedResults
         var flatAll = e.FormEvalParams
             .Where(p => p.Value.HasValue)
             .Select(p => new MeasurementFlatData { TestId = p.TestId, Idx = p.Idx, Value = p.Value!.Value })
             .ToList();
-        var allData = FormEvalMapper.MapFlatToDict(flatAll, formParams);
 
-        // For expected results of calculated fields
-        var inputParamIds = formParams.Where(fp => !fp.IsCalculated).Select(fp => fp.TestId).ToHashSet();
+        var inputParamValues = formParamValues.Where(p => !p.IsCalculated).ToList();
+        var calcParamValues = formParamValues.Where(p => p.IsCalculated).ToList();
+
+        dto.MeasurementData = FormEvalMapper.MapFlatToDict(flatAll, inputParamValues);
+        dto.CalculatedResults = FormEvalMapper.MapFlatToDict(flatAll, calcParamValues);
+
+        var calcParamTestIds = calcParamValues.Select(p => p.TestId).ToHashSet();
         var flatCalculatedExpected = e.FormEvalParams
-            .Where(p => !inputParamIds.Contains(p.TestId) && p.ExpectedValue.HasValue)
+            .Where(p => calcParamTestIds.Contains(p.TestId) && p.ExpectedValue.HasValue)
             .Select(p => new MeasurementFlatData { TestId = p.TestId, Idx = p.Idx, Value = p.ExpectedValue!.Value })
             .ToList();
-        var reconstructedExpected = FormEvalMapper.MapFlatToDict(flatCalculatedExpected, formParams.Where(p => p.IsCalculated).ToList());
-        foreach (var paramInfo in formParams)
+        var reconstructedExpected = FormEvalMapper.MapFlatToDict(flatCalculatedExpected, calcParamValues);
+        
+        foreach (var paramInfo in calcParamValues.GroupBy(p => p.TestId).Select(g => g.First()))
         {
             string code = paramInfo.Code;
+            object? expected = reconstructedExpected.TryGetValue(code, out var ex) ? ex : null;
             
-            if (!paramInfo.IsCalculated)
-            {
-                dto.MeasurementData[code] = allData.TryGetValue(code, out var v) ? v : null;
-            }
-            else
-            {
-                dto.CalculatedResults[code] = allData.TryGetValue(code, out var v) ? v : null;
-                object? expected = reconstructedExpected.TryGetValue(code, out var ex) ? ex : null;
-                
-                // Construct isMatchObj
-                object isMatchObj;
-                if (paramInfo.IsArray)
-                {
-                    var valList = dto.CalculatedResults[code] as List<decimal?>;
-                    var expList = expected as List<decimal?>;
-                    
-                    long maxCount = 0;
-                    if (valList != null) maxCount = Math.Max(maxCount, valList.Count);
-                    if (expList != null) maxCount = Math.Max(maxCount, expList.Count);
+            var testEntity = _context.Tests.Include(t => t.TestValues).First(t => t.Id == paramInfo.TestId);
+            long structureTypeId = testEntity.StructureTypeId;
 
-                    if (maxCount > 0)
+            object isMatchObj;
+            if (structureTypeId == 2)
+            {
+                var valList = dto.CalculatedResults.TryGetValue(code, out var vr) ? vr as List<decimal?> : null;
+                var expList = expected as List<decimal?>;
+                
+                long maxCount = 0;
+                if (valList != null) maxCount = Math.Max(maxCount, valList.Count);
+                if (expList != null) maxCount = Math.Max(maxCount, expList.Count);
+
+                if (maxCount > 0)
+                {
+                    var matchList = new List<bool>(new bool[maxCount]);
+                    if (groupedEvalParams.TryGetValue(paramInfo.TestId, out var group))
                     {
-                        var matchList = new List<bool>(new bool[maxCount]);
-                        if (groupedEvalParams.TryGetValue(paramInfo.TestId, out var group))
-                        {
-                            foreach (var item in group) if (item.Idx < matchList.Count) matchList[item.Idx] = item.IsMatch;
-                        }
-                        isMatchObj = matchList;
+                        foreach (var item in group) if (item.Idx < matchList.Count) matchList[item.Idx] = item.IsMatch;
                     }
-                    else
-                    {
-                        isMatchObj = false;
-                    }
+                    isMatchObj = matchList;
                 }
                 else
                 {
-                    isMatchObj = groupedEvalParams.TryGetValue(paramInfo.TestId, out var group) ? group.First().IsMatch : false;
+                    isMatchObj = false;
+                }
+            }
+            else if (structureTypeId == 3)
+            {
+                var matchDict = new Dictionary<string, bool>();
+                var formParamsForTest = calcParamValues.Where(p => p.TestId == paramInfo.TestId).ToList();
+
+                foreach (var fp in formParamsForTest)
+                {
+                    var tv = testEntity?.TestValues.FirstOrDefault(v => v.KeyIdx == fp.KeyIdx);
+                    string dictKey = tv?.Key ?? fp.KeyIdx.ToString();
+                    int keyIdx = fp.KeyIdx;
+
+                    bool matched = false;
+                    if (groupedEvalParams.TryGetValue(paramInfo.TestId, out var group))
+                    {
+                        var evalParam = group.FirstOrDefault(g => g.Idx == keyIdx);
+                        if (evalParam != null)
+                        {
+                            matched = evalParam.IsMatch;
+                        }
+                    }
+                    matchDict[dictKey] = matched;
                 }
 
-                dto.ExpectedResults[code] = new EvalResultDto { Value = expected, IsMatch = isMatchObj };
+                isMatchObj = matchDict;
             }
+            else
+            {
+                isMatchObj = groupedEvalParams.TryGetValue(paramInfo.TestId, out var group) ? group.First().IsMatch : false;
+            }
+
+            dto.ExpectedResults[code] = new EvalResultDto { Value = expected, IsMatch = isMatchObj };
         }
 
         return dto;

@@ -12,7 +12,10 @@ import SignatureManifestBlock from '../common/SignatureManifestBlock';
 import styles from './ReportDetailView.module.css';
 import type { UserSessionDto } from '@/types/auth';
 import type { ReportDetailDto } from '@/types/report';
+import type { TestDto } from '@/types/test';
+import { getTestDisplayLabel } from '@/types/test';
 import reportsService from '@/services/reportsService';
+import testsService from '@/services/testsService';
 import { formatDate } from '@/lib/utils';
 
 interface ReportDetailViewProps {
@@ -31,6 +34,7 @@ const ReportDetailView: React.FC<ReportDetailViewProps> = ({
   currentUser
 }) => {
   const [report, setReport] = useState<ReportDetailDto | null>(null);
+  const [allTests, setAllTests] = useState<TestDto[]>([]);
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [canCancelReport, setCanCancelReport] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -47,6 +51,7 @@ const ReportDetailView: React.FC<ReportDetailViewProps> = ({
 
   useEffect(() => {
     fetchReportDetails();
+    testsService.getAllTests().then(setAllTests).catch(console.error);
   }, [fetchReportDetails]);
 
   useEffect(() => {
@@ -130,7 +135,7 @@ const ReportDetailView: React.FC<ReportDetailViewProps> = ({
                     {test.measurementId}{test.hasForm ? "*" : ""}
                   </td>
                 )}
-                <td>{test.testName} ({test.typeName})</td>
+                <td>{getTestDisplayLabel(allTests, test.testId, test.idx || 0)}</td>
                 <td>{test.unitName}</td>
                 <td>
                   {test.formattedValues.map((val, idx) => (

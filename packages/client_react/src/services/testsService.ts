@@ -3,25 +3,32 @@ import type {
   TestDto, 
   CreateTestDto, 
   UpdateTestDto, 
-  TestEnumDto, 
-  CreateTestEnumDto, 
-  UpdateTestEnumDto, 
-  ReorderTestDto, 
-  ReorderTestEnumDto,
+  ReorderTestDto,
   TestEquipmentDto,
   UpdateTestEquipmentsDto,
   TestReagentDto,
   UpdateTestReagentsDto,
-  ValueTypeDto
+  ValueTypeDto,
+  TestStructureTypeDto
 } from '../types/test';
 import type { CrmValueItemDto } from '../types/measurement';
 import type { IdDto, ToggleObsoleteDto } from '../types/models';
 
+function adaptTestFromApi(test: any): TestDto {
+  return test;
+}
+
+function adaptTestForApi(dto: any): any {
+  if (dto && dto.enums && Array.isArray(dto.enums)) {
+    dto.enums = dto.enums.map((e: any) => typeof e === 'string' ? e : e.name);
+  }
+  return dto;
+}
 
 const testsService = {
   async getAllTests(): Promise<TestDto[]> {
     const response = await apiClient.get<TestDto[]>('api/tests');
-    return response.data;
+    return (response.data || []).map(adaptTestFromApi);
   },
 
   async getAllValueTypes(): Promise<ValueTypeDto[]> {
@@ -29,18 +36,25 @@ const testsService = {
     return response.data;
   },
 
-  async getTest(id: number): Promise<TestDto> {
-    const response = await apiClient.get<TestDto>(`api/tests/${id}`);
+  async getAllTestStructureTypes(): Promise<TestStructureTypeDto[]> {
+    const response = await apiClient.get<TestStructureTypeDto[]>('api/test_structure_types');
     return response.data;
   },
 
+  async getTest(id: number): Promise<TestDto> {
+    const response = await apiClient.get<TestDto>(`api/tests/${id}`);
+    return adaptTestFromApi(response.data);
+  },
+
   async createTest(dto: CreateTestDto): Promise<IdDto> {
-    const response = await apiClient.post<IdDto>('api/tests', dto);
+    const payload = adaptTestForApi(dto);
+    const response = await apiClient.post<IdDto>('api/tests', payload);
     return response.data;
   },
 
   async updateTest(id: number, dto: UpdateTestDto): Promise<void> {
-    await apiClient.put(`api/tests/${id}`, dto);
+    const payload = adaptTestForApi(dto);
+    await apiClient.put(`api/tests/${id}`, payload);
   },
 
   async toggleObsolete(id: number, dto: ToggleObsoleteDto): Promise<void> {
@@ -49,28 +63,6 @@ const testsService = {
 
   async reorderTests(dto: ReorderTestDto[]): Promise<void> {
     await apiClient.put('api/tests/reorder', dto);
-  },
-
-  async getTestEnums(id: number): Promise<TestEnumDto[]> {
-    const response = await apiClient.get<TestEnumDto[]>(`api/tests/${id}/enums`);
-    return response.data;
-  },
-
-  async addTestEnum(id: number, dto: CreateTestEnumDto): Promise<IdDto> {
-    const response = await apiClient.post<IdDto>(`api/tests/${id}/enums`, dto);
-    return response.data;
-  },
-
-  async updateTestEnum(id: number, enumId: number, dto: UpdateTestEnumDto): Promise<void> {
-    await apiClient.put(`api/tests/${id}/enums/${enumId}`, dto);
-  },
-
-  async deleteTestEnum(id: number, enumId: number): Promise<void> {
-    await apiClient.delete(`api/tests/${id}/enums/${enumId}`);
-  },
-
-  async reorderTestEnums(id: number, dto: ReorderTestEnumDto[]): Promise<void> {
-    await apiClient.put(`api/tests/${id}/enums/reorder`, dto);
   },
 
   async getTestEquipments(id: number): Promise<TestEquipmentDto[]> {
@@ -93,7 +85,7 @@ const testsService = {
 
   async getCertifiedReferenceTests(): Promise<TestDto[]> {
     const response = await apiClient.get<TestDto[]>('api/tests/certified_reference');
-    return response.data;
+    return (response.data || []).map(adaptTestFromApi);
   },
 
   async getCertifiedReferenceValues(testId: number): Promise<CrmValueItemDto[]> {

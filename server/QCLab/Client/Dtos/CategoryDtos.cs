@@ -63,7 +63,7 @@ public class CategoryTestDto
     public required string Name { get; set; }
     public required string Code { get; set; }
     public long TypeId { get; set; }
-    public bool IsArray { get; set; }
+    public long StructureTypeId { get; set; }
     public string TypeName { get; set; } = string.Empty;
     public long NrOrd { get; set; }
 }

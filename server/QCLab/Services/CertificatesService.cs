@@ -33,7 +33,7 @@ public class CertificatesService : ICertificatesService
             var specTests = await _context.SpecTests
                 .Where(st => st.SpecId == specId && certifiedTestIds.Contains(st.TestId))
                 .ToListAsync();
-            var specTestsMap = specTests.ToDictionary(st => st.TestId, st => st);
+            var specTestsMap = specTests.ToDictionary(st => (st.TestId, st.KeyIdx), st => st);
 
             // 2. Find relevant reports
             var receptionIds = await _context.Receptions
@@ -57,14 +57,15 @@ public class CertificatesService : ICertificatesService
 
             if (reportIds.Count > 0)
             {
-                var specTestIds = specTestsMap.Keys.ToList();
+                var specTestKeys = specTestsMap.Keys.ToList();
+                var specTestIds = specTestKeys.Select(k => k.TestId).Distinct().ToList();
                 var reportTests = await _context.ReportTests
                     .Where(rt => reportIds.Contains(rt.ReportId) && specTestIds.Contains(rt.TestId))
                     .ToListAsync();
 
                 foreach (var reportTest in reportTests)
                 {
-                    if (specTestsMap.TryGetValue(reportTest.TestId, out var specTest))
+                    if (specTestsMap.TryGetValue((reportTest.TestId, reportTest.Idx), out var specTest))
                     {
                         var value = reportTest.Value;
                         var condition = specTest.Condition;
@@ -116,10 +117,10 @@ public class CertificatesService : ICertificatesService
                             }
                         }
 
-                        var noteSpec = specTest.Note;
+                        var noteSpec = specTest.ConditionNote;
                         if (!string.IsNullOrEmpty(noteSpec) && noteSpec.Length > 25)
                         {
-                            commentsForCertificate.Add($"[{noteCounter}] {specTest.Note}");
+                            commentsForCertificate.Add($"[{noteCounter}] {specTest.ConditionNote}");
                             noteSpec = $"[{noteCounter}]";
                             noteCounter++;
                         }
@@ -168,7 +169,7 @@ public class CertificatesService : ICertificatesService
 
                     foreach (var prevTest in previousCertTests)
                     {
-                        if (specTestsMap.TryGetValue(prevTest.TestId, out var specTestInfo))
+                        if (specTestsMap.TryGetValue((prevTest.TestId, prevTest.Idx), out var specTestInfo))
                         {
                             if (!currentTestIds.Contains(prevTest.TestId) && (prevTest.TestCount + 1) <= specTestInfo.TestFrequency)
                             {
@@ -314,13 +315,12 @@ public class CertificatesService : ICertificatesService
             .Include(c => c.UserCancelled)
             .Include(c => c.CertificateTests)
                 .ThenInclude(ct => ct.Test)
-                    .ThenInclude(t => t.Unit)
+                    .ThenInclude(t => t.TestValues)
+                        .ThenInclude(tv => tv.Unit)
             .Include(c => c.CertificateTests)
                 .ThenInclude(ct => ct.Test)
-                    .ThenInclude(t => t.Type)
-            .Include(c => c.CertificateTests)
-                .ThenInclude(ct => ct.Test)
-                    .ThenInclude(t => t.TestEnums)
+                    .ThenInclude(t => t.TestValues)
+                        .ThenInclude(tv => tv.Type)
             .Include(c => c.CertificateTests)
                 .ThenInclude(ct => ct.Report)
             .Include(c => c.CertificateTests)
@@ -338,7 +338,7 @@ public class CertificatesService : ICertificatesService
 
         var specTests = await _context.SpecTests
             .Where(st => st.SpecId == certificate.SpecId)
-            .ToDictionaryAsync(st => st.TestId, st => st.TestFrequency);
+            .ToDictionaryAsync(st => (st.TestId, st.KeyIdx), st => st.TestFrequency);
 
         var processedTests = new List<CertificateTestDto>();
         var groupedByMeasurement = certificate.CertificateTests.GroupBy(ct => ct.MeasurementId);
@@ -354,60 +354,135 @@ public class CertificatesService : ICertificatesService
             {
                 var first = tGroup.First();
                 var test = first.Test;
-                string typeName = test.Type?.Name ?? "";
-                
-                var dto = new CertificateTestDto
+                long nrOrd = test.NrOrd;
+
+                if (test.StructureTypeId == 3) // Dictionary: each ct is an individual dictionary item (idx = key_idx)
                 {
-                    CertificateId = first.CertificateId,
-                    ReportId = first.ReportId,
-                    MeasurementId = mId,
-                    HasForm = hasForm,
-                    NrOrd = test.NrOrd,
-                    TestId = first.TestId,
-                    TypeId = test.TypeId,
-                    TypeName = test.IsArray ? $"[{typeName}]" : typeName,
-                    TestCount = first.TestCount,
-                    TestFrequency = specTests.TryGetValue(first.TestId, out var freq) ? freq : 0,
-                    NoteSpec = first.NoteSpec,
-                    IsConformingSpec = tGroup.All(x => x.IsConformingSpec),
-                    IsConformingUncertainty = tGroup.All(x => x.IsConformingUncertainty),
-                    TestName = test.Name,
-                    UnitName = test.Unit?.Name,
-                    ReportIsCancelled = first.Report.IsCancelled
-                };
+                    foreach (var ct in tGroup.OrderBy(c => c.Idx))
+                    {
+                        var tv = test.TestValues?.FirstOrDefault(v => v.KeyIdx == ct.Idx);
+                        string typeName = tv?.Type?.Name ?? "";
+                        string testName = test.GetFormattedName((int)ct.Idx);
 
-                var sortedResults = tGroup.OrderBy(ct => ct.Idx).ToList();
-                foreach (var ct in sortedResults)
-                {
-                    string displayVal = ct.Value.ToString();
-                    if (test.TypeId == 4) // Enum
-                    {
-                        var intVal = (long)ct.Value;
-                        var enumVal = test.TestEnums.FirstOrDefault(e => e.Value == intVal);
-                        if (enumVal != null) displayVal = enumVal.Name;
-                    }
-                    else if (test.TypeId == 3) // Boolean
-                    {
-                        displayVal = ct.Value == 1 ? "Yes" : "No";
-                    }
-                    else if (ct.Value % 1 == 0)
-                    {
-                        displayVal = ct.Value.ToString("F1");
-                    }
-                    dto.FormattedValues.Add(displayVal);
+                        var dto = new CertificateTestDto
+                        {
+                            CertificateId = ct.CertificateId,
+                            ReportId = ct.ReportId,
+                            MeasurementId = mId,
+                            HasForm = hasForm,
+                            NrOrd = nrOrd,
+                            TestId = ct.TestId,
+                            TypeId = tv?.TypeId ?? 0,
+                            TypeName = typeName,
+                            Idx = ct.Idx,
+                            Value = ct.Value,
+                            UncertaintyValue = ct.UncertaintyValue,
+                            CoverageFactorK = ct.CoverageFactorK,
+                            TestCount = ct.TestCount,
+                            TestFrequency = specTests.TryGetValue((ct.TestId, ct.Idx), out var freq) ? freq : 0,
+                            NoteSpec = ct.NoteSpec,
+                            IsConformingSpec = ct.IsConformingSpec,
+                            IsConformingUncertainty = ct.IsConformingUncertainty,
+                            TestName = testName,
+                            UnitName = tv?.Unit?.Name,
+                            ReportIsCancelled = ct.Report.IsCancelled
+                        };
 
-                    string uncertaintyDisplay = "";
-                    if (ct.UncertaintyValue.HasValue && ct.CoverageFactorK.HasValue)
-                    {
-                        uncertaintyDisplay = $"±{ct.UncertaintyValue.Value.ToString("G29")} (k = {ct.CoverageFactorK.Value.ToString("G29")})";
-                    }
-                    dto.UncertaintyValues.Add(uncertaintyDisplay);
+                        string displayVal = ct.Value.ToString();
+                        if (tv?.TypeId == 4) // Enum
+                        {
+                            var intVal = (long)ct.Value;
+                            if (tv?.Enums != null && intVal >= 1 && intVal <= tv.Enums.Count)
+                            {
+                                displayVal = tv.Enums[(int)intVal - 1];
+                            }
+                        }
+                        else if (tv?.TypeId == 3) // Boolean
+                        {
+                            displayVal = ct.Value == 1 ? "Yes" : "No";
+                        }
+                        else if (ct.Value % 1 == 0)
+                        {
+                            displayVal = ct.Value.ToString("F1");
+                        }
+                        dto.FormattedValues.Add(displayVal);
+                        dto.DisplayValue = displayVal;
 
-                    dto.ConformingResults.Add(ct.IsConformingSpec);
-                    dto.ConformingUncertaintyResults.Add(ct.IsConformingUncertainty);
+                        string uncertaintyDisplay = "";
+                        if (ct.UncertaintyValue.HasValue && ct.CoverageFactorK.HasValue)
+                        {
+                            uncertaintyDisplay = $"±{ct.UncertaintyValue.Value.ToString("G29")} (k = {ct.CoverageFactorK.Value.ToString("G29")})";
+                        }
+                        dto.UncertaintyValues.Add(uncertaintyDisplay);
+
+                        dto.ConformingResults.Add(ct.IsConformingSpec);
+                        dto.ConformingUncertaintyResults.Add(ct.IsConformingUncertainty);
+
+                        processedTests.Add(dto);
+                    }
                 }
-                dto.DisplayValue = string.Join(", ", dto.FormattedValues);
-                processedTests.Add(dto);
+                else // Scalar or Array
+                {
+                    var tv0 = test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+                    string typeName = tv0?.Type?.Name ?? "";
+                    if (test.StructureTypeId == 2) typeName = $"[{typeName}]";
+
+                    var dto = new CertificateTestDto
+                    {
+                        CertificateId = first.CertificateId,
+                        ReportId = first.ReportId,
+                        MeasurementId = mId,
+                        HasForm = hasForm,
+                        NrOrd = nrOrd,
+                        TestId = first.TestId,
+                        TypeId = tv0?.TypeId ?? 0,
+                        TypeName = typeName,
+                        Idx = first.Idx,
+                        TestCount = first.TestCount,
+                        TestFrequency = specTests.TryGetValue((first.TestId, first.Idx), out var freq) ? freq : 0,
+                        NoteSpec = first.NoteSpec,
+                        IsConformingSpec = tGroup.All(x => x.IsConformingSpec),
+                        IsConformingUncertainty = tGroup.All(x => x.IsConformingUncertainty),
+                        TestName = test.Name,
+                        UnitName = tv0?.Unit?.Name,
+                        ReportIsCancelled = first.Report.IsCancelled
+                    };
+
+                    var sortedResults = tGroup.OrderBy(ct => ct.Idx).ToList();
+                    foreach (var ct in sortedResults)
+                    {
+                        string displayVal = ct.Value.ToString();
+                        if (tv0?.TypeId == 4) // Enum
+                        {
+                            var intVal = (long)ct.Value;
+                            if (tv0?.Enums != null && intVal >= 1 && intVal <= tv0.Enums.Count)
+                            {
+                                displayVal = tv0.Enums[(int)intVal - 1];
+                            }
+                        }
+                        else if (tv0?.TypeId == 3) // Boolean
+                        {
+                            displayVal = ct.Value == 1 ? "Yes" : "No";
+                        }
+                        else if (ct.Value % 1 == 0)
+                        {
+                            displayVal = ct.Value.ToString("F1");
+                        }
+                        dto.FormattedValues.Add(displayVal);
+
+                        string uncertaintyDisplay = "";
+                        if (ct.UncertaintyValue.HasValue && ct.CoverageFactorK.HasValue)
+                        {
+                            uncertaintyDisplay = $"±{ct.UncertaintyValue.Value.ToString("G29")} (k = {ct.CoverageFactorK.Value.ToString("G29")})";
+                        }
+                        dto.UncertaintyValues.Add(uncertaintyDisplay);
+
+                        dto.ConformingResults.Add(ct.IsConformingSpec);
+                        dto.ConformingUncertaintyResults.Add(ct.IsConformingUncertainty);
+                    }
+                    dto.DisplayValue = string.Join(", ", dto.FormattedValues);
+                    processedTests.Add(dto);
+                }
             }
         }
 
@@ -585,13 +660,13 @@ public class CertificatesService : ICertificatesService
         var specTests = await _context.SpecTests
             .Where(st => st.SpecId == specId && certifiedTestIds.Contains(st.TestId))
             .ToListAsync();
-        var specTestsMap = specTests.ToDictionary(st => st.TestId, st => st);
+        var specTestsMap = specTests.ToDictionary(st => (st.TestId, st.KeyIdx), st => st);
 
         var gatheredTests = new List<(long TestId, bool IsConformingSpec, bool IsConformingUncertainty)>();
 
         foreach (var row in currentReportTestRows)
         {
-            if (specTestsMap.TryGetValue(row.TestId, out var specTest))
+            if (specTestsMap.TryGetValue((row.TestId, row.Idx), out var specTest))
             {
                 bool isConformingSpec = false;
                 bool isConformingUncertainty = true;
@@ -670,7 +745,7 @@ public class CertificatesService : ICertificatesService
 
                 foreach (var prevTest in previousCertTests)
                 {
-                    if (specTestsMap.TryGetValue(prevTest.TestId, out var specTestInfo))
+                    if (specTestsMap.TryGetValue((prevTest.TestId, prevTest.Idx), out var specTestInfo))
                     {
                         if (!currentTestIds.Contains(prevTest.TestId) && (prevTest.TestCount + 1) <= specTestInfo.TestFrequency)
                         {
@@ -1027,18 +1102,14 @@ public class CertificatesService : ICertificatesService
             var tests = await _context.Materials
                 .Where(m => m.Id == mat.Id)
                 .SelectMany(m => m.Tests)
-                .Include(t => t.Type)
-                .Include(t => t.Unit)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Type)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Unit)
                 .OrderBy(t => t.NrOrd)
                 .ToListAsync();
 
-            var testColumns = tests.Select(t => new CertTestColumnDto
-            {
-                TestId = t.Id,
-                Name = t.Name,
-                NrOrd = t.NrOrd
-            }).ToList();
-
+            var testColumns = BuildCertTestColumns(tests);
             var rows = await BuildCertExportRows(matGroup.ToList(), tests);
 
             sheets.Add(new CertSheetExportDto
@@ -1068,13 +1139,44 @@ public class CertificatesService : ICertificatesService
         return await response.Content.ReadAsByteArrayAsync();
     }
 
+    private static List<CertTestColumnDto> BuildCertTestColumns(IEnumerable<Test> tests)
+    {
+        var testColumns = new List<CertTestColumnDto>();
+        foreach (var t in tests)
+        {
+            if (t.StructureTypeId == 3 && t.TestValues != null && t.TestValues.Any())
+            {
+                foreach (var tv in t.TestValues.OrderBy(v => v.KeyIdx))
+                {
+                    testColumns.Add(new CertTestColumnDto
+                    {
+                        TestId = t.Id,
+                        Idx = tv.KeyIdx,
+                        Name = t.GetFormattedName(tv.KeyIdx),
+                        NrOrd = t.NrOrd
+                    });
+                }
+            }
+            else
+            {
+                testColumns.Add(new CertTestColumnDto
+                {
+                    TestId = t.Id,
+                    Idx = 0,
+                    Name = t.Name,
+                    NrOrd = t.NrOrd
+                });
+            }
+        }
+        return testColumns;
+    }
+
     private async Task<List<CertExportRowDto>> BuildCertExportRows(List<Certificate> certificates, List<Test> applicableTests)
     {
         var certIds = certificates.Select(c => c.Id).ToList();
         var certTests = await _context.CertificateTests
             .Include(ct => ct.Measurement)
             .Include(ct => ct.Test)
-                .ThenInclude(t => t.TestEnums)
             .Where(ct => certIds.Contains(ct.CertificateId))
             .ToListAsync();
 
@@ -1101,39 +1203,86 @@ public class CertificatesService : ICertificatesService
 
                 foreach (var test in applicableTests)
                 {
-                    var tResults = mGroup.Where(ct => ct.TestId == test.Id).OrderBy(ct => ct.Idx).ToList();
-                    var formattedValues = new List<string>();
-
-                    foreach (var ct in tResults)
+                    var tv0 = test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+                    if (test.StructureTypeId == 3 && test.TestValues != null && test.TestValues.Any())
                     {
-                        string displayVal = ct.Value.ToString();
-                        if (test.TypeId == 4) // Enum
+                        foreach (var tv in test.TestValues.OrderBy(v => v.KeyIdx))
                         {
-                            var intVal = (long)ct.Value;
-                            var enumVal = test.TestEnums.FirstOrDefault(e => e.Value == intVal);
-                            if (enumVal != null) displayVal = enumVal.Name;
+                            var ct = mGroup.FirstOrDefault(r => r.TestId == test.Id && r.Idx == tv.KeyIdx);
+                            var formattedValues = new List<string>();
+                            if (ct != null)
+                            {
+                                string displayVal = ct.Value.ToString();
+                                if (tv.TypeId == 4) // Enum
+                                {
+                                    var intVal = (long)ct.Value;
+                                    if (tv.Enums != null && intVal >= 1 && intVal <= tv.Enums.Count)
+                                    {
+                                        displayVal = tv.Enums[(int)intVal - 1];
+                                    }
+                                }
+                                else if (tv.TypeId == 3) // Boolean
+                                {
+                                    displayVal = ct.Value == 1 ? "Yes" : "No";
+                                }
+                                else if (ct.Value % 1 == 0)
+                                {
+                                    displayVal = ct.Value.ToString("F1");
+                                }
+                                formattedValues.Add(displayVal);
+                            }
+                            else
+                            {
+                                formattedValues.Add("");
+                            }
+
+                            testValueDtos.Add(new CertReportTestValueDto
+                            {
+                                TestId = test.Id,
+                                Idx = tv.KeyIdx,
+                                Values = formattedValues
+                            });
                         }
-                        else if (test.TypeId == 3) // Boolean
-                        {
-                            displayVal = ct.Value == 1 ? "Yes" : "No";
-                        }
-                        else if (ct.Value % 1 == 0)
-                        {
-                            displayVal = ct.Value.ToString("F1");
-                        }
-                        formattedValues.Add(displayVal);
                     }
-
-                    if (!formattedValues.Any())
+                    else
                     {
-                        formattedValues.Add("");
+                        var tResults = mGroup.Where(ct => ct.TestId == test.Id).OrderBy(ct => ct.Idx).ToList();
+                        var formattedValues = new List<string>();
+
+                        foreach (var ct in tResults)
+                        {
+                            string displayVal = ct.Value.ToString();
+                            if (tv0?.TypeId == 4) // Enum
+                            {
+                                var intVal = (long)ct.Value;
+                                if (tv0?.Enums != null && intVal >= 1 && intVal <= tv0.Enums.Count)
+                                {
+                                    displayVal = tv0.Enums[(int)intVal - 1];
+                                }
+                            }
+                            else if (tv0?.TypeId == 3) // Boolean
+                            {
+                                displayVal = ct.Value == 1 ? "Yes" : "No";
+                            }
+                            else if (ct.Value % 1 == 0)
+                            {
+                                displayVal = ct.Value.ToString("F1");
+                            }
+                            formattedValues.Add(displayVal);
+                        }
+
+                        if (!formattedValues.Any())
+                        {
+                            formattedValues.Add("");
+                        }
+
+                        testValueDtos.Add(new CertReportTestValueDto
+                        {
+                            TestId = test.Id,
+                            Idx = 0,
+                            Values = formattedValues
+                        });
                     }
-
-                    testValueDtos.Add(new CertReportTestValueDto
-                    {
-                        TestId = test.Id,
-                        Values = formattedValues
-                    });
                 }
 
                 resultRows.Add(new CertExportRowDto

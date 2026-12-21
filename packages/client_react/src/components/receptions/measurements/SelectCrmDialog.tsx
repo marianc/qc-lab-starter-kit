@@ -1,18 +1,18 @@
 import React from 'react';
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from '@/components/common/ui';
 import styles from './SelectCrmDialog.module.css';
-import type { FormParamDto } from '@/types/form';
+import type { FormParamValueDto } from '@/types/form';
 import type { CrmValueItemDto, CrmSelectionDto } from '@/types/measurement';
 
 interface SelectCrmDialogProps {
   open: boolean;
-  activeCrmParam: FormParamDto | null;
+  activeCrmParam: FormParamValueDto | null;
   crmLoading: boolean;
   crmValues: CrmValueItemDto[];
   crmSelections: Record<string, CrmSelectionDto>;
   onSelect: (item: CrmValueItemDto) => void;
   onClose: () => void;
-  getDisplayValue: (param: FormParamDto, val: any) => string;
+  getDisplayValue: (param: FormParamValueDto, val: any) => string;
 }
 
 const SelectCrmDialog: React.FC<SelectCrmDialogProps> = ({

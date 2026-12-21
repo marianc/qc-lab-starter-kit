@@ -7,13 +7,10 @@ public class EnumListValidatorAttribute : ValidationAttribute
 {
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
-        var test = validationContext.ObjectInstance as TestDto;
-        if (test == null) return ValidationResult.Success;
+        var tv = validationContext.ObjectInstance as TestValueDto;
+        if (tv == null) return ValidationResult.Success;
 
-        // Only validate if Type is Enum (4) and it is a new test (Id == 0)
-        // Also check if EnumListString property exists or if we are validating that specific property
-        
-        if (test.TypeId == 4 && test.Id == 0)
+        if (tv.TypeId == 4)
         {
             var str = value as string;
             if (string.IsNullOrWhiteSpace(str))

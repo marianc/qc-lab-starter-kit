@@ -1,5 +1,6 @@
 export interface SpecTestEvalDto {
   id: number;
+  keyIdx: number;
   value: number;
   result: number | null;
   expectedResult: number;
@@ -9,11 +10,12 @@ export interface SpecTestEvalDto {
 
 export interface SpecTestDto {
   testId: number;
+  keyIdx: number;
   testName: string;
   unitName: string | null;
   nrOrd: number;
   condition: string;
-  note: string;
+  conditionNote: string;
   useUncertainty: boolean;
   testFrequency: number;
   evals: SpecTestEvalDto[];
@@ -51,8 +53,9 @@ export interface UpdateSpecDto {
 
 export interface CreateSpecTestDto {
   testId: number;
+  keyIdx: number;
   condition: string;
-  note: string;
+  conditionNote: string;
   useUncertainty: boolean;
   testFrequency: number;
   evals: SpecTestEvalDto[];
@@ -60,7 +63,7 @@ export interface CreateSpecTestDto {
 
 export interface UpdateSpecTestDto {
   condition: string;
-  note: string;
+  conditionNote: string;
   useUncertainty: boolean;
   testFrequency: number;
   evals: SpecTestEvalDto[];

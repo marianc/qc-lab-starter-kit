@@ -251,7 +251,7 @@ public class ElectronicSignatureService
                 if (spec == null) throw new ArgumentException($"Specification {entityId} not found.");
 
                 var specTests = spec.SpecTests?
-                    .Select(st => new { st.TestId, st.Condition, st.Note, st.UseUncertainty, st.TestFrequency })
+                    .Select(st => new { st.TestId, st.KeyIdx, st.Condition, st.ConditionNote, st.UseUncertainty, st.TestFrequency })
                     .OrderBy(st => st.TestId)
                     .ToList() ?? new();
 
@@ -291,12 +291,12 @@ public class ElectronicSignatureService
             case "forms":
                 var form = await db.Forms
                     .AsNoTracking()
-                    .Include(f => f.FormParams)
+                    .Include(f => f.FormParamValues)
                     .FirstOrDefaultAsync(f => f.Id == entityId);
                 if (form == null) throw new ArgumentException($"Form {entityId} not found.");
 
-                var formParams = form.FormParams?
-                    .Select(fp => new { fp.TestId, fp.IsCalculated, fp.Formula, fp.CodeRelatedArrays, fp.IsRequired, fp.DefaultValue, fp.NrOrd, fp.NrOrdCalc, fp.HasCondition, fp.Condition, fp.ConditionNote })
+                var formParamValues = form.FormParamValues?
+                    .Select(fp => new { fp.TestId, fp.KeyIdx, fp.IsCalculated, fp.Formula, fp.CodeRelatedArrays, fp.IsRequired, fp.DefaultValue, fp.NrOrd, fp.NrOrdCalc, fp.HasCondition, fp.Condition, fp.ConditionNote })
                     .OrderBy(fp => fp.NrOrd)
                     .ToList() ?? new();
 
@@ -316,7 +316,7 @@ public class ElectronicSignatureService
                     form.UserValidatedId,
                     DateValidated = form.DateValidated.HasValue ? form.DateValidated.Value.ToString("s") : null,
                     form.CommentsValidated,
-                    Params = formParams
+                    Params = formParamValues
                 };
 
             default:

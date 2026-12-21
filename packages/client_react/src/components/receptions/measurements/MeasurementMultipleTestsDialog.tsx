@@ -8,10 +8,12 @@ import {
 import styles from './MeasurementMultipleTestsDialog.module.css';
 import type { MeasurementTestDto } from '@/types/measurement';
 import type { TestDto } from '@/types/test';
+import { isArrayTest, getTestTypeId, getTestUnitName, getTestEnums, getTestValueTypeId, getTestValueEnums, getFirstTestValue, formatTestNameWithUnit } from '@/types/test';
+import { getEnumItems } from '@/lib/utils';
 
 interface Props {
   open: boolean;
-  applicableTests: { id: number; name: string }[];
+  applicableTests: { id: number; keyIdx: number; name: string }[];
   allTests: TestDto[];
   existingTests?: MeasurementTestDto[];
   onSave: (tests: MeasurementTestDto[]) => void;
@@ -41,8 +43,10 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
     return [...applicableTests]
       .map(at => {
         const fullTest = allTests.find(t => t.id === at.id);
+        const keyIdx = at.keyIdx ?? 0;
         return {
           id: at.id,
+          keyIdx,
           name: at.name,
           fullTest,
           nrOrd: fullTest?.nrOrd ?? 0
@@ -51,18 +55,19 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
       .sort((a, b) => a.nrOrd - b.nrOrd);
   }, [applicableTests, allTests]);
 
-  const [testStates, setTestStates] = useState<Record<number, TestValueState>>({});
-  const [activeDragTestId, setActiveDragTestId] = useState<number | null>(null);
+  const [testStates, setTestStates] = useState<Record<string, TestValueState>>({});
+  const [activeDragTestKey, setActiveDragTestKey] = useState<string | null>(null);
 
   // Initialize state only when dialog opens
   useEffect(() => {
     if (!open) return;
 
-    const initialStates: Record<number, TestValueState> = {};
+    const initialStates: Record<string, TestValueState> = {};
 
-    sortedApplicableTests.forEach(({ id, fullTest }) => {
-      const existing = existingTests.find(et => et.testId === id);
-      const isArray = fullTest?.isArray || false;
+    sortedApplicableTests.forEach(({ id, keyIdx, fullTest }) => {
+      const testKey = `${id}_${keyIdx}`;
+      const existing = existingTests.find(et => et.testId === id && (et.keyIdx ?? 0) === keyIdx);
+      const isArray = fullTest ? isArrayTest(fullTest) : false;
 
       let scalarValue = '';
       let arrayValues: (number | string)[] = [];
@@ -71,7 +76,8 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
         if (isArray) {
           const raw = Array.isArray(existing.value) ? existing.value : [existing.value];
           arrayValues = raw.map(v => {
-            if (fullTest?.typeId === 1 || fullTest?.typeId === 2 || fullTest?.typeId === 3 || fullTest?.typeId === 4) {
+            const tid = getTestValueTypeId(fullTest, keyIdx);
+            if (tid === 1 || tid === 2 || tid === 3 || tid === 4) {
               const num = parseFloat(v);
               return isNaN(num) ? v : num;
             }
@@ -82,7 +88,7 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
         }
       }
 
-      initialStates[id] = {
+      initialStates[testKey] = {
         scalarValue,
         arrayValues,
         newArrayInput: '',
@@ -95,11 +101,11 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const handleScalarChange = (testId: number, val: string) => {
+  const handleScalarChange = (testKey: string, val: string) => {
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...(prev[testId] || {
+      [testKey]: {
+        ...(prev[testKey] || {
           scalarValue: '',
           arrayValues: [],
           newArrayInput: '',
@@ -111,11 +117,11 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
     }));
   };
 
-  const handleNewArrayInputChange = (testId: number, val: string) => {
+  const handleNewArrayInputChange = (testKey: string, val: string) => {
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...(prev[testId] || {
+      [testKey]: {
+        ...(prev[testKey] || {
           scalarValue: '',
           arrayValues: [],
           newArrayInput: '',
@@ -127,17 +133,20 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
     }));
   };
 
-  const addOrUpdateArrayItem = (testId: number, fullTest?: TestDto) => {
-    const state = testStates[testId];
+  const addOrUpdateArrayItem = (testKey: string, fullTest?: TestDto, keyIdx: number = 0) => {
+    const state = testStates[testKey];
     if (!state || state.newArrayInput.toString().trim() === '') return;
 
     let finalVal: any = state.newArrayInput;
-    if (fullTest?.typeId === 1 || fullTest?.typeId === 2) {
-      const num = parseFloat(state.newArrayInput);
-      if (!isNaN(num)) finalVal = num;
-    } else if (fullTest?.typeId === 3 || fullTest?.typeId === 4) {
-      const num = parseInt(state.newArrayInput);
-      if (!isNaN(num)) finalVal = num;
+    if (fullTest) {
+      const tid = getTestValueTypeId(fullTest, keyIdx);
+      if (tid === 1 || tid === 2) {
+        const num = parseFloat(state.newArrayInput);
+        if (!isNaN(num)) finalVal = num;
+      } else if (tid === 3 || tid === 4) {
+        const num = parseInt(state.newArrayInput);
+        if (!isNaN(num)) finalVal = num;
+      }
     }
 
     const newArr = [...state.arrayValues];
@@ -149,8 +158,8 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
 
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...prev[testId],
+      [testKey]: {
+        ...prev[testKey],
         arrayValues: newArr,
         newArrayInput: '',
         editingArrayIndex: null
@@ -158,40 +167,40 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
     }));
   };
 
-  const editArrayItem = (testId: number, index: number) => {
-    const state = testStates[testId];
+  const editArrayItem = (testKey: string, index: number) => {
+    const state = testStates[testKey];
     if (!state) return;
 
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...prev[testId],
+      [testKey]: {
+        ...prev[testKey],
         editingArrayIndex: index,
         newArrayInput: String(state.arrayValues[index] ?? '')
       }
     }));
   };
 
-  const cancelEditArrayItem = (testId: number) => {
+  const cancelEditArrayItem = (testKey: string) => {
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...prev[testId],
+      [testKey]: {
+        ...prev[testKey],
         editingArrayIndex: null,
         newArrayInput: ''
       }
     }));
   };
 
-  const removeArrayItem = (testId: number, index: number) => {
-    const state = testStates[testId];
+  const removeArrayItem = (testKey: string, index: number) => {
+    const state = testStates[testKey];
     if (!state) return;
 
     const newArr = state.arrayValues.filter((_, i) => i !== index);
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...prev[testId],
+      [testKey]: {
+        ...prev[testKey],
         arrayValues: newArr,
         editingArrayIndex: state.editingArrayIndex === index ? null : state.editingArrayIndex,
         newArrayInput: state.editingArrayIndex === index ? '' : state.newArrayInput
@@ -200,19 +209,19 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
   };
 
   // Drag-and-drop array reordering
-  const handleDragStart = (testId: number, index: number) => {
-    if (activeDragTestId !== testId) return;
+  const handleDragStart = (testKey: string, index: number) => {
+    if (activeDragTestKey !== testKey) return;
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...prev[testId],
+      [testKey]: {
+        ...prev[testKey],
         draggedIndex: index
       }
     }));
   };
 
-  const handleDragEnter = (testId: number, index: number) => {
-    const state = testStates[testId];
+  const handleDragEnter = (testKey: string, index: number) => {
+    const state = testStates[testKey];
     if (!state || state.draggedIndex === null || state.draggedIndex === index) return;
 
     const newArr = [...state.arrayValues];
@@ -222,32 +231,34 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
 
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...prev[testId],
+      [testKey]: {
+        ...prev[testKey],
         arrayValues: newArr,
         draggedIndex: index
       }
     }));
   };
 
-  const handleDragEnd = (testId: number) => {
+  const handleDragEnd = (testKey: string) => {
     setTestStates(prev => ({
       ...prev,
-      [testId]: {
-        ...prev[testId],
+      [testKey]: {
+        ...prev[testKey],
         draggedIndex: null
       }
     }));
-    setActiveDragTestId(null);
+    setActiveDragTestKey(null);
   };
 
-  const getDisplayValue = (fullTest: TestDto | undefined, val: any) => {
+  const getDisplayValue = (fullTest: TestDto | undefined, keyIdx: number, val: any) => {
     if (!fullTest) return val?.toString() || '';
-    if (fullTest.typeId === 3) {
+    const tid = getTestValueTypeId(fullTest, keyIdx);
+    if (tid === 3) {
       return val === 1 || val === true || val.toString() === '1' ? 'Yes' : 'No';
     }
-    if (fullTest.typeId === 4 && fullTest.enums) {
-      const entry = fullTest.enums.find(e => e.value.toString() === val.toString());
+    const enums = getTestValueEnums(fullTest, keyIdx);
+    if (tid === 4 && enums) {
+      const entry = getEnumItems(enums).find(e => e.value.toString() === val.toString());
       return entry ? entry.name : val.toString();
     }
     return val?.toString() || '';
@@ -255,13 +266,16 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
 
   const renderControl = (
     fullTest: TestDto | undefined,
+    keyIdx: number,
     value: string,
     onChange: (val: string) => void,
     placeholder: string = '-- Select --'
   ) => {
     if (!fullTest) return <input type="text" className="form-control" disabled />;
 
-    switch (fullTest.typeId) {
+    const tid = getTestValueTypeId(fullTest, keyIdx);
+
+    switch (tid) {
       case 1: // Integer
         return (
           <input 
@@ -302,7 +316,7 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
             className="form-control"
           >
             <option value="">{placeholder}</option>
-            {fullTest.enums?.map(e => (
+            {getEnumItems(getTestValueEnums(fullTest, keyIdx))?.map(e => (
               <option key={e.value} value={e.value}>{e.name}</option>
             ))}
           </select>
@@ -319,23 +333,33 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
     }
   };
 
+  const getDisplayLabel = (name: string, fullTest: TestDto | undefined, keyIdx: number) => {
+    if (!fullTest) {
+      const replaced = name.replace(/\s*\([^)]+\)$/, ' [-]');
+      return replaced !== name ? replaced : `${name} [-]`;
+    }
+    return formatTestNameWithUnit(fullTest, keyIdx, name);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     const resultsToSave: MeasurementTestDto[] = [];
 
-    sortedApplicableTests.forEach(({ id, fullTest }) => {
-      const state = testStates[id];
+    sortedApplicableTests.forEach(({ id, keyIdx, fullTest }) => {
+      const testKey = `${id}_${keyIdx}`;
+      const state = testStates[testKey];
       if (!state) return;
 
-      const isArray = fullTest?.isArray || false;
-      const existing = existingTests.find(et => et.testId === id);
+      const isArray = fullTest ? isArrayTest(fullTest) : false;
+      const existing = existingTests.find(et => et.testId === id && (et.keyIdx ?? 0) === keyIdx);
       const note = existing?.note || null;
 
       if (isArray) {
         if (state.arrayValues.length > 0) {
           resultsToSave.push({
             testId: id,
+            keyIdx,
             value: state.arrayValues,
             note
           });
@@ -343,16 +367,20 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
       } else {
         if (state.scalarValue.trim() !== '') {
           let parsedVal: any = state.scalarValue;
-          if (fullTest?.typeId === 1 || fullTest?.typeId === 2) {
-            const num = parseFloat(state.scalarValue);
-            if (!isNaN(num)) parsedVal = num;
-          } else if (fullTest?.typeId === 3 || fullTest?.typeId === 4) {
-            const num = parseInt(state.scalarValue);
-            if (!isNaN(num)) parsedVal = num;
+          if (fullTest) {
+            const tid = getTestValueTypeId(fullTest, keyIdx);
+            if (tid === 1 || tid === 2) {
+              const num = parseFloat(state.scalarValue);
+              if (!isNaN(num)) parsedVal = num;
+            } else if (tid === 3 || tid === 4) {
+              const num = parseInt(state.scalarValue);
+              if (!isNaN(num)) parsedVal = num;
+            }
           }
 
           resultsToSave.push({
             testId: id,
+            keyIdx,
             value: parsedVal,
             note
           });
@@ -373,8 +401,9 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
           {sortedApplicableTests.length === 0 ? (
             <p className={styles.noTestsMessage}>No applicable tests found for this reception.</p>
           ) : (
-            sortedApplicableTests.map(({ id, fullTest }) => {
-              const state = testStates[id] || {
+            sortedApplicableTests.map(({ id, keyIdx, name, fullTest }) => {
+              const testKey = `${id}_${keyIdx}`;
+              const state = testStates[testKey] || {
                 scalarValue: '',
                 arrayValues: [],
                 newArrayInput: '',
@@ -382,13 +411,12 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
                 draggedIndex: null
               };
 
-              const isArray = fullTest?.isArray || false;
-              const testLabel = `${fullTest?.name || 'Unknown'}${fullTest?.unitName ? ` [${fullTest.unitName}]` : ''}:`;
+              const isArray = fullTest ? isArrayTest(fullTest) : false;
 
               return (
-                <div key={id} className={styles.testRow}>
-                  <label htmlFor={`test-${id}`} className={styles.label}>
-                    {testLabel}
+                <div key={testKey} className={styles.testRow}>
+                  <label htmlFor={`test-${testKey}`} className={styles.label}>
+                    {getDisplayLabel(name, fullTest, keyIdx)}:
                   </label>
 
                   {isArray ? (
@@ -400,31 +428,31 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
                               key={idx}
                               className={`${styles.arrayItem} ${state.draggedIndex === idx ? styles.dragging : ''}`}
                               draggable
-                              onDragStart={() => handleDragStart(id, idx)}
-                              onDragEnter={() => handleDragEnter(id, idx)}
+                              onDragStart={() => handleDragStart(testKey, idx)}
+                              onDragEnter={() => handleDragEnter(testKey, idx)}
                               onDragOver={(e) => e.preventDefault()}
-                              onDragEnd={() => handleDragEnd(id)}
+                              onDragEnd={() => handleDragEnd(testKey)}
                             >
-                              <span>{getDisplayValue(fullTest, val)}</span>
+                              <span>{getDisplayValue(fullTest, keyIdx, val)}</span>
                               <div className={styles.arrayItemActions}>
                                 <button 
                                   type="button" 
-                                  onClick={() => editArrayItem(id, idx)} 
+                                  onClick={() => editArrayItem(testKey, idx)} 
                                   className="action-button edit-button small-button"
                                 >
                                   Edit
                                 </button>
                                 <button 
                                   type="button" 
-                                  onClick={() => removeArrayItem(id, idx)} 
+                                  onClick={() => removeArrayItem(testKey, idx)} 
                                   className="action-button delete-button small-button"
                                 >
                                   Delete
                                 </button>
                                 <span 
                                   className={`drag-handle ${styles.dragHandle}`}
-                                  onMouseDown={() => setActiveDragTestId(id)}
-                                  onMouseUp={() => setActiveDragTestId(null)}
+                                  onMouseDown={() => setActiveDragTestKey(testKey)}
+                                  onMouseUp={() => setActiveDragTestKey(null)}
                                 >
                                   ⠿
                                 </span>
@@ -438,14 +466,15 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
                         <div className={styles.arrayInput}>
                           {renderControl(
                             fullTest, 
+                            keyIdx,
                             state.newArrayInput, 
-                            val => handleNewArrayInputChange(id, val),
+                            val => handleNewArrayInputChange(testKey, val),
                             '-- Select Value --'
                           )}
                         </div>
                         <button 
                           type="button" 
-                          onClick={() => addOrUpdateArrayItem(id, fullTest)} 
+                          onClick={() => addOrUpdateArrayItem(testKey, fullTest, keyIdx)} 
                           className="action-button primary small-button"
                         >
                           {state.editingArrayIndex !== null ? 'Update' : 'Add'}
@@ -453,7 +482,7 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
                         {state.editingArrayIndex !== null && (
                           <button 
                             type="button" 
-                            onClick={() => cancelEditArrayItem(id)} 
+                            onClick={() => cancelEditArrayItem(testKey)} 
                             className="action-button secondary small-button"
                           >
                             Cancel
@@ -465,8 +494,9 @@ const MeasurementMultipleTestsDialog: React.FC<Props> = ({
                     <div>
                       {renderControl(
                         fullTest,
+                        keyIdx,
                         state.scalarValue,
-                        val => handleScalarChange(id, val),
+                        val => handleScalarChange(testKey, val),
                         '-- No Selection --'
                       )}
                     </div>

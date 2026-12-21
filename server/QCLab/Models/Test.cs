@@ -14,29 +14,21 @@ public partial class Test
     public long Id { get; set; }
 
     /// <summary>
-    /// Unique descriptive name of the test (3 to 50 characters, e.g., &apos;Assay by HPLC&apos;, &apos;Loss on Drying&apos;, &apos;pH at 25°C&apos;). Locked from editing if is_form_validated is true.
-    /// </summary>
-    public string Name { get; set; } = null!;
-
-    /// <summary>
     /// Unique identifier token (2 to 50 characters) used as a mathematical variable in QC formulas (e.g., &apos;assay&apos;, &apos;lod_wt_loss&apos;, &apos;ph_val&apos;). Must conform to regex /^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$/ (starts with letter, ends with alphanumeric, only alphanumeric and single underscores). Locked from editing if is_form_validated is true to maintain formula AST parsing validity.
     /// </summary>
     public string Code { get; set; } = null!;
+
+    /// <summary>
+    /// Unique descriptive name of the test (3 to 50 characters, e.g., &apos;Assay by HPLC&apos;, &apos;Loss on Drying&apos;, &apos;pH at 25°C&apos;). Locked from editing if is_form_validated is true.
+    /// </summary>
+    public string Name { get; set; } = null!;
 
     /// <summary>
     /// Extended explanatory text describing the test scope, analytical principle, or sampling preparation.
     /// </summary>
     public string? Description { get; set; }
 
-    /// <summary>
-    /// Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.
-    /// </summary>
-    public long TypeId { get; set; }
-
-    /// <summary>
-    /// Boolean flag indicating whether the test yields multiple replicated measurement determinations (e.g., parallel injections, duplicate titrations) rather than a single scalar value. In formulas, arrays are referenced as [[code]]. In TestDialog.tsx, setting is_array to true automatically resets and disables for_certified_reference. Locked from editing if is_form_validated is true.
-    /// </summary>
-    public bool IsArray { get; set; }
+    public long StructureTypeId { get; set; }
 
     /// <summary>
     /// Boolean flag designating this test as an intermediate calculation parameter or raw input (e.g. tare weight, sample mass, dilution factor) rather than a reportable specification test. In TestDialog.tsx, setting is_param to true resets and disables for_certification and for_certified_reference; when for_environmental_control is true, is_param is always set to true. Locked from editing if is_form_validated is true.
@@ -54,24 +46,9 @@ public partial class Test
     public bool ForCertification { get; set; }
 
     /// <summary>
-    /// Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.
-    /// </summary>
-    public decimal? RelativeUncertaintyPct { get; set; }
-
-    /// <summary>
-    /// Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.
-    /// </summary>
-    public decimal? DefaultCoverageFactorK { get; set; }
-
-    /// <summary>
     /// Boolean flag enforcing strict metrological traceability. When true, during worksheet execution (SelectCrmDialog.tsx), the analyst cannot manually type an arbitrary numeric value; they must select an active, certified value from a Certified Reference Material (CRM) inventory lot or prior CRM certificate. In TestDialog.tsx, enabling this flag resets and disables is_array, is_param, and for_environmental_control.
     /// </summary>
     public bool ForCertifiedReference { get; set; }
-
-    /// <summary>
-    /// Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test&apos;s results.
-    /// </summary>
-    public long? UnitId { get; set; }
 
     /// <summary>
     /// Foreign key referencing public.norms(id) (nullable). Identifies the governing compendial standard. In TestDialog.tsx, selecting a norm filters available SOPs to those belonging to that norm, and clearing the norm resets norm_ref to NULL, sop_id to NULL, and empties the SOP list.
@@ -129,6 +106,8 @@ public partial class Test
 
     public virtual ICollection<FormEvalParam> FormEvalParams { get; set; } = new List<FormEvalParam>();
 
+    public virtual ICollection<FormParamValue> FormParamValues { get; set; } = new List<FormParamValue>();
+
     public virtual ICollection<FormParam> FormParams { get; set; } = new List<FormParam>();
 
     public virtual ICollection<MeasurementParam> MeasurementParams { get; set; } = new List<MeasurementParam>();
@@ -147,11 +126,9 @@ public partial class Test
 
     public virtual ICollection<SpecTest> SpecTests { get; set; } = new List<SpecTest>();
 
-    public virtual ICollection<TestEnum> TestEnums { get; set; } = new List<TestEnum>();
+    public virtual TestStructureType StructureType { get; set; } = null!;
 
-    public virtual ValueType Type { get; set; } = null!;
-
-    public virtual Unit? Unit { get; set; }
+    public virtual ICollection<TestValue> TestValues { get; set; } = new List<TestValue>();
 
     public virtual ICollection<Category> Categories { get; set; } = new List<Category>();
 

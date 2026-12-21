@@ -12,6 +12,7 @@ import CommentDialog from '@/components/common/CommentDialog';
 import SpecificationDetailView from '@/components/specifications/SpecificationDetailView';
 import styles from './PreviewReportDetailView.module.css';
 import type { TestDto } from '@/types/test';
+import { getTestDisplayLabel } from '@/types/test';
 import type { PreviewReportDto } from '@/types/report';
 import receptionsService from '@/services/receptionsService';
 import { formatDate } from '@/lib/utils';
@@ -185,7 +186,7 @@ const PreviewReportDetailView: React.FC<Props> = ({
                                   {row.measurementId}{row.hasForm ? '*' : ''}
                                 </td>
                               )}
-                              <td>{row.testName} ({row.typeName})</td>
+                              <td>{getTestDisplayLabel(allTests, row.testId, row.idx || 0)}</td>
                               <td>{row.unitName}</td>
                               <td>
                                 {row.formattedValues.map((val: string, vidx: number) => (

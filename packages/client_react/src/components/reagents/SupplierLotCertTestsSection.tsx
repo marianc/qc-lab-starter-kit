@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import type { ReagentLotDto, ReagentSupplierLotCertTestDto } from '@/types/reagent';
 import type { TestDto } from '@/types/test';
+import { getTestTypeId, getTestEnums } from '@/types/test';
 import reagentsService from '@/services/reagentsService';
 import testsService from '@/services/testsService';
 import SupplierLotCertTestDialog from './SupplierLotCertTestDialog';
 import { ConfirmationDialog } from '@/components/common';
+import { getEnumItems } from '@/lib/utils';
 import { 
   DetailContainer, 
   DetailColumn, 
@@ -90,11 +92,11 @@ const SupplierLotCertTestsSection: React.FC<SupplierLotCertTestsSectionProps> = 
     const testDef = certReferenceTests.find(t => t.id === certTest.testId);
     if (!testDef) return val.toString();
 
-    if (testDef.typeId === 3) {
+    if (getTestTypeId(testDef) === 3) {
       return val === 1 || val === true || val.toString().toLowerCase() === 'true' ? 'Yes' : 'No';
     }
-    if (testDef.typeId === 4 && testDef.enums) {
-      const entry = testDef.enums.find(e => e.value.toString() === val.toString());
+    if (getTestTypeId(testDef) === 4 && getTestEnums(testDef)) {
+      const entry = getEnumItems(getTestEnums(testDef)!).find(e => e.value.toString() === val.toString());
       return entry ? entry.name : val.toString();
     }
     return val.toString();

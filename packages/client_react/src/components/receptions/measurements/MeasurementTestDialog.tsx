@@ -11,12 +11,14 @@ import {
 import styles from './MeasurementTestDialog.module.css';
 import type { MeasurementTestDto } from '@/types/measurement';
 import type { TestDto } from '@/types/test';
+import { isArrayTest, getTestTypeId, getTestValueTypeId, getTestValueEnums } from '@/types/test';
 import { measurementSchema } from '@/lib/schemas/reception';
+import { getEnumItems } from '@/lib/utils';
 
 interface Props {
   open: boolean;
   test?: MeasurementTestDto;
-  availableTests: { id: number, name: string }[];
+  availableTests: { id: number, keyIdx: number, name: string }[];
   allTests: TestDto[];
   onSave: (test: MeasurementTestDto) => void;
   onClose: () => void;
@@ -44,27 +46,31 @@ const MeasurementTestDialog: React.FC<Props> = ({
     resolver: zodResolver(measurementSchema) as any,
     defaultValues: {
       testId: initialTest?.testId || 0,
+      keyIdx: initialTest?.keyIdx || 0,
       note: initialTest?.note || '',
       value: initialTest?.value ?? ''
     }
   });
 
   const watchTestId = watch('testId');
+  const watchKeyIdx = watch('keyIdx');
   const testDetails = allTests.find(t => t.id === watchTestId);
-  const isArray = testDetails?.isArray || false;
+  const isArray = testDetails ? isArrayTest(testDetails) : false;
 
   useEffect(() => {
     if (open) {
       const tid = initialTest?.testId || 0;
+      const kidx = initialTest?.keyIdx || 0;
       const details = allTests.find(t => t.id === tid);
-      const isArr = details?.isArray || false;
+      const isArr = details ? isArrayTest(details) : false;
 
       const initialValue = initialTest?.value;
       let initialArray: any[] = [];
       if (isArr && initialValue) {
         const raw = Array.isArray(initialValue) ? initialValue : [initialValue];
         initialArray = raw.map(v => {
-          if (details?.typeId === 1 || details?.typeId === 2 || details?.typeId === 3 || details?.typeId === 4) {
+          const tidVal = details ? getTestTypeId(details) : 0;
+          if (tidVal === 1 || tidVal === 2 || tidVal === 3 || tidVal === 4) {
             const num = parseFloat(v);
             return isNaN(num) ? v : num;
           }
@@ -77,6 +83,7 @@ const MeasurementTestDialog: React.FC<Props> = ({
       
       reset({
         testId: tid,
+        keyIdx: kidx,
         note: initialTest?.note || '',
         value: initialTest?.value ?? ''
       });
@@ -84,8 +91,9 @@ const MeasurementTestDialog: React.FC<Props> = ({
   }, [open, initialTest, reset, allTests]);
 
   const onTestChanged = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = parseInt(e.target.value);
-    setValue('testId', val);
+    const [idStr, keyIdxStr] = e.target.value.split('_');
+    setValue('testId', Number(idStr));
+    setValue('keyIdx', Number(keyIdxStr || 0));
     setArrayValues([]);
     setValue('value', '');
   };
@@ -94,12 +102,15 @@ const MeasurementTestDialog: React.FC<Props> = ({
     if (newArrayValue.toString().trim() === '') return;
     
     let finalVal: any = newArrayValue;
-    if (testDetails?.typeId === 1 || testDetails?.typeId === 2) {
-      const num = parseFloat(newArrayValue);
-      if (!isNaN(num)) finalVal = num;
-    } else if (testDetails?.typeId === 3 || testDetails?.typeId === 4) {
-      const num = parseInt(newArrayValue);
-      if (!isNaN(num)) finalVal = num;
+    if (testDetails) {
+      const tid = getTestTypeId(testDetails);
+      if (tid === 1 || tid === 2) {
+        const num = parseFloat(newArrayValue);
+        if (!isNaN(num)) finalVal = num;
+      } else if (tid === 3 || tid === 4) {
+        const num = parseInt(newArrayValue);
+        if (!isNaN(num)) finalVal = num;
+      }
     }
 
     const newArr = [...arrayValues];
@@ -155,10 +166,11 @@ const MeasurementTestDialog: React.FC<Props> = ({
     let finalValue = isArray ? arrayValues : data.value;
     
     if (!isArray && testDetails) {
-      if (testDetails.typeId === 1 || testDetails.typeId === 2) {
+      const tid = getTestValueTypeId(testDetails, watchKeyIdx);
+      if (tid === 1 || tid === 2) {
         const num = parseFloat(finalValue);
         if (!isNaN(num)) finalValue = num;
-      } else if (testDetails.typeId === 3 || testDetails.typeId === 4) {
+      } else if (tid === 3 || tid === 4) {
         const num = parseInt(finalValue);
         if (!isNaN(num)) finalValue = num;
       }
@@ -171,6 +183,7 @@ const MeasurementTestDialog: React.FC<Props> = ({
 
     onSave({
       testId: data.testId,
+      keyIdx: data.keyIdx,
       value: finalValue,
       note: data.note || ''
     });
@@ -178,9 +191,10 @@ const MeasurementTestDialog: React.FC<Props> = ({
 
   const getDisplayValue = (val: any) => {
     if (!testDetails) return val?.toString() || '';
-    if (testDetails.typeId === 3) return val === 1 || val === true || val.toString() === '1' ? 'Yes' : 'No';
-    if (testDetails.typeId === 4 && testDetails.enums) {
-      const entry = testDetails.enums.find(e => e.value.toString() === val.toString());
+    const tid = getTestValueTypeId(testDetails, watchKeyIdx);
+    if (tid === 3) return val === 1 || val === true || val.toString() === '1' ? 'Yes' : 'No';
+    if (tid === 4 && getTestValueEnums(testDetails, watchKeyIdx)) {
+      const entry = getEnumItems(getTestValueEnums(testDetails, watchKeyIdx)).find(e => e.value.toString() === val.toString());
       return entry ? entry.name : val.toString();
     }
     return val?.toString() || '';
@@ -189,12 +203,14 @@ const MeasurementTestDialog: React.FC<Props> = ({
   const renderControl = (isNewVal: boolean) => {
     if (!testDetails) return <input type="text" className="form-control" disabled />;
 
+    const tid = getTestValueTypeId(testDetails, watchKeyIdx);
+
     if (isNewVal) {
       // For adding new items to an array - controlled by local state
       const value = newArrayValue;
       const onChange = (e: React.ChangeEvent<any>) => setNewArrayValue(e.target.value);
 
-      switch (testDetails.typeId) {
+      switch (tid) {
         case 1: // Integer
           return <input type="number" step="1" value={value} onChange={onChange} className="form-control" />;
         case 2: // Real
@@ -211,7 +227,7 @@ const MeasurementTestDialog: React.FC<Props> = ({
           return (
             <select value={value} onChange={onChange} className="form-control">
               <option value="">-- Select --</option>
-              {testDetails.enums?.map(e => (
+              {getEnumItems(getTestValueEnums(testDetails, watchKeyIdx))?.map(e => (
                 <option key={e.value} value={e.value}>{e.name}</option>
               ))}
             </select>
@@ -221,7 +237,7 @@ const MeasurementTestDialog: React.FC<Props> = ({
       }
     } else {
       // For scalar value mode - registered with react-hook-form
-      switch (testDetails.typeId) {
+      switch (tid) {
         case 1: // Integer
           return <input type="number" step="1" className="form-control" {...register('value')} />;
         case 2: // Real
@@ -238,7 +254,7 @@ const MeasurementTestDialog: React.FC<Props> = ({
           return (
             <select className="form-control" {...register('value')}>
               <option value="">-- Select --</option>
-              {testDetails.enums?.map(e => (
+              {getEnumItems(getTestValueEnums(testDetails, watchKeyIdx))?.map(e => (
                 <option key={e.value} value={e.value}>{e.name}</option>
               ))}
             </select>
@@ -263,12 +279,12 @@ const MeasurementTestDialog: React.FC<Props> = ({
             ) : (
               <select 
                 className={`form-control ${errors.testId ? 'invalid' : ''}`}
-                value={watchTestId}
+                value={`${watchTestId}_${watchKeyIdx ?? 0}`}
                 onChange={onTestChanged}
               >
-                <option value="0">-- Select Test --</option>
-                {availableTests.map(t => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
+                <option value="0_0">-- Select Test --</option>
+                {availableTests.map((t) => (
+                  <option key={`${t.id}_${t.keyIdx}`} value={`${t.id}_${t.keyIdx}`}>{t.name}</option>
                 ))}
               </select>
             )}

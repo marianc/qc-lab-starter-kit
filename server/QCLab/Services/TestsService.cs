@@ -14,32 +14,20 @@ public class TestsService : ITestsService
         _context = context;
     }
 
-    // GET /tests
-    public async Task<List<TestDto>> GetAllTests()
+    private static TestDto MapTestToDto(Test test)
     {
-        var tests = await _context.Tests
-            .Include(t => t.Type)
-            .Include(t => t.Unit)
-            .Include(t => t.TestEnums.OrderBy(e => e.NrOrd))
-            .ToListAsync();
-
-        var testsList = tests.Select(test => new TestDto
+        return new TestDto
         {
             Id = test.Id,
             Name = test.Name,
             Code = test.Code,
             Description = test.Description,
-            TypeId = test.TypeId,
-            TypeName = test.Type.Name,
-            IsArray = test.IsArray,
+            StructureTypeId = test.StructureTypeId,
+            StructureTypeName = test.StructureType?.Name ?? string.Empty,
             IsParam = test.IsParam,
-            ForCertification = test.ForCertification,
             ForEnvironmentalControl = test.ForEnvironmentalControl,
-            RelativeUncertaintyPct = test.RelativeUncertaintyPct,
-            DefaultCoverageFactorK = test.DefaultCoverageFactorK,
+            ForCertification = test.ForCertification,
             ForCertifiedReference = test.ForCertifiedReference,
-            UnitId = test.UnitId,
-            UnitName = test.Unit?.Name,
             NormId = test.NormId,
             NormRef = test.NormRef,
             SopId = test.SopId,
@@ -50,16 +38,34 @@ public class TestsService : ITestsService
             DateCreated = test.DateCreated,
             DateObsolete = test.DateObsolete,
             CommentsObsolete = test.CommentsObsolete,
-            Enums = test.TypeId == 4 ? test.TestEnums.Select(e => new TestEnumDto
+            TestValues = test.TestValues?.OrderBy(tv => tv.KeyIdx).Select(tv => new TestValueDto
             {
-                TestId = e.TestId,
-                Value = e.Value,
-                Name = e.Name,
-                NrOrd = e.NrOrd
-            }).ToList() : null
-        }).ToList();
+                KeyIdx = tv.KeyIdx,
+                Key = tv.Key ?? string.Empty,
+                Note = tv.Note,
+                TypeId = tv.TypeId,
+                TypeName = tv.Type?.Name ?? string.Empty,
+                Enums = tv.TypeId == 4 ? (tv.Enums ?? new List<string>()) : null,
+                UnitId = tv.UnitId,
+                UnitName = tv.Unit?.Name,
+                RelativeUncertaintyPct = tv.RelativeUncertaintyPct,
+                DefaultCoverageFactorK = tv.DefaultCoverageFactorK
+            }).ToList() ?? new()
+        };
+    }
 
-        return testsList;
+    // GET /tests
+    public async Task<List<TestDto>> GetAllTests()
+    {
+        var tests = await _context.Tests
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Type)
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Unit)
+            .Include(t => t.StructureType)
+            .ToListAsync();
+
+        return tests.Select(MapTestToDto).ToList();
     }
 
     public async Task<List<long>> GetCertifiedTestIds()
@@ -73,48 +79,16 @@ public class TestsService : ITestsService
     public async Task<List<TestDto>> GetCertifiedReferenceTests()
     {
         var tests = await _context.Tests
-            .Include(t => t.Type)
-            .Include(t => t.Unit)
-            .Include(t => t.TestEnums)
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Type)
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Unit)
+            .Include(t => t.StructureType)
             .Where(t => t.ForCertifiedReference && !t.IsObsolete)
             .OrderBy(t => t.Name)
             .ToListAsync();
 
-        return tests.Select(test => new TestDto
-        {
-            Id = test.Id,
-            Name = test.Name,
-            Code = test.Code,
-            Description = test.Description,
-            TypeId = test.TypeId,
-            TypeName = test.Type.Name,
-            IsArray = test.IsArray,
-            IsParam = test.IsParam,
-            ForEnvironmentalControl = test.ForEnvironmentalControl,
-            ForCertification = test.ForCertification,
-            RelativeUncertaintyPct = test.RelativeUncertaintyPct,
-            DefaultCoverageFactorK = test.DefaultCoverageFactorK,
-            ForCertifiedReference = test.ForCertifiedReference,
-            UnitId = test.UnitId,
-            UnitName = test.Unit?.Name,
-            NormId = test.NormId,
-            NormRef = test.NormRef,
-            SopId = test.SopId,
-            IsFormValidated = test.IsFormValidated,
-            DateFormValidated = test.DateFormValidated,
-            NrOrd = test.NrOrd,
-            IsObsolete = test.IsObsolete,
-            DateCreated = test.DateCreated,
-            DateObsolete = test.DateObsolete,
-            CommentsObsolete = test.CommentsObsolete,
-            Enums = test.TypeId == 4 ? test.TestEnums.Select(e => new TestEnumDto
-            {
-                TestId = e.TestId,
-                Value = e.Value,
-                Name = e.Name,
-                NrOrd = e.NrOrd
-            }).ToList() : null
-        }).ToList();
+        return tests.Select(MapTestToDto).ToList();
     }
 
     public async Task<List<CertifiedReferenceValueDto>> GetCertifiedReferenceValues(long testId)
@@ -194,166 +168,34 @@ public class TestsService : ITestsService
     public async Task<TestDto?> GetTest(long id)
     {
         var test = await _context.Tests
-            .Include(t => t.Type)
-            .Include(t => t.Unit)
-            .Include(t => t.TestEnums.OrderBy(e => e.NrOrd))
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Type)
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Unit)
+            .Include(t => t.StructureType)
             .FirstOrDefaultAsync(t => t.Id == id);
 
         if (test == null) return null;
 
-        return new TestDto
-        {
-            Id = test.Id,
-            Name = test.Name,
-            Code = test.Code,
-            Description = test.Description,
-            TypeId = test.TypeId,
-            TypeName = test.Type.Name,
-            IsArray = test.IsArray,
-            IsParam = test.IsParam,
-            ForEnvironmentalControl = test.ForEnvironmentalControl,
-            ForCertification = test.ForCertification,
-            RelativeUncertaintyPct = test.RelativeUncertaintyPct,
-            DefaultCoverageFactorK = test.DefaultCoverageFactorK,
-            ForCertifiedReference = test.ForCertifiedReference,
-            UnitId = test.UnitId,
-            UnitName = test.Unit?.Name,
-            NormId = test.NormId,
-            NormRef = test.NormRef,
-            SopId = test.SopId,
-            IsFormValidated = test.IsFormValidated,
-            DateFormValidated = test.DateFormValidated,
-            NrOrd = test.NrOrd,
-            IsObsolete = test.IsObsolete,
-            DateCreated = test.DateCreated,
-            DateObsolete = test.DateObsolete,
-            CommentsObsolete = test.CommentsObsolete,
-            Enums = test.TypeId == 4 ? test.TestEnums.Select(e => new TestEnumDto
-            {
-                TestId = e.TestId,
-                Value = e.Value,
-                Name = e.Name,
-                NrOrd = e.NrOrd
-            }).ToList() : null
-        };
-    }
-
-    // GET /tests/{id}/enums
-    public async Task<List<TestEnumDto>> GetTestEnums(long id)
-    {
-        var enums = await _context.TestEnums
-            .Where(e => e.TestId == id)
-            .OrderBy(e => e.NrOrd)
-            .Select(e => new TestEnumDto 
-            {
-                TestId = e.TestId,
-                Value = e.Value,
-                Name = e.Name,
-                NrOrd = e.NrOrd
-            })
-            .ToListAsync();
-
-        return enums;
-    }
-
-    // POST /tests/{id}/enums
-    public async Task<IdDto> AddTestEnum(long id, CreateTestEnumDto newEnum)
-    {
-        var enumEntity = new TestEnum
-        {
-            TestId = id,
-            Value = newEnum.Value,
-            Name = newEnum.Name,
-            NrOrd = newEnum.NrOrd
-        };
-
-        _context.TestEnums.Add(enumEntity);
-        await _context.SaveChangesAsync();
-
-        return new() { Id = enumEntity.TestId }; // Returning IdDto, assuming TestId is the relevant ID.
-    }
-
-    // PUT /tests/{id}/enums/reorder
-    public async Task ReorderTestEnums(long id, List<ReorderTestEnumDto> enumsData)
-    {
-        using var transaction = await _context.Database.BeginTransactionAsync();
-        try
-        {
-            foreach (var item in enumsData)
-            {
-                var enumItem = await _context.TestEnums.FirstOrDefaultAsync(e => e.TestId == id && e.Value == item.Value);
-                if (enumItem != null)
-                {
-                    enumItem.NrOrd = item.NrOrd;
-                }
-            }
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
-        }
-        catch (Exception ex)
-        {
-            await transaction.RollbackAsync();
-            throw ex;
-        }
-    }
-
-    // PUT /tests/{id}/enums/{enum_id}
-    public async Task UpdateTestEnum(long id, long enumId, UpdateTestEnumDto enumData)
-    {
-        var enumItem = await _context.TestEnums.FirstOrDefaultAsync(e => e.TestId == id && e.Value == enumId);
-        if (enumItem == null) throw new ArgumentException("Enum not found");
-
-        if (enumItem.Value != enumData.Value)
-        {
-            var newEnum = new TestEnum
-            {
-                TestId = id,
-                Value = enumData.Value,
-                Name = enumData.Name,
-                NrOrd = enumData.NrOrd,
-                IsObsolete = enumItem.IsObsolete
-            };
-            _context.TestEnums.Add(newEnum);
-            _context.TestEnums.Remove(enumItem);
-        }
-        else
-        {
-            enumItem.Name = enumData.Name;
-            enumItem.NrOrd = enumData.NrOrd;
-        }
-
-        await _context.SaveChangesAsync();
-    }
-
-    // DELETE /tests/{id}/enums/{enum_id}
-    public async Task DeleteTestEnum(long id, long enumId)
-    {
-        var enumItem = await _context.TestEnums.FirstOrDefaultAsync(e => e.TestId == id && e.Value == enumId);
-        if (enumItem != null)
-        {
-            _context.TestEnums.Remove(enumItem);
-            await _context.SaveChangesAsync();
-        }
+        return MapTestToDto(test);
     }
 
     // POST /tests
     public async Task<IdDto> CreateTest(CreateTestDto newTest)
     {
         var isParam = newTest.ForEnvironmentalControl ? true : newTest.IsParam;
+        var structureTypeId = newTest.StructureTypeId > 0 ? newTest.StructureTypeId : 1;
+
         var test = new Test
         {
             Name = newTest.Name,
             Code = newTest.Code,
             Description = newTest.Description,
-            TypeId = newTest.TypeId,
-            IsArray = newTest.IsArray,
+            StructureTypeId = structureTypeId,
             IsParam = isParam,
             ForEnvironmentalControl = newTest.ForEnvironmentalControl,
             ForCertification = isParam ? false : newTest.ForCertification,
-            RelativeUncertaintyPct = (!isParam && newTest.ForCertification) ? newTest.RelativeUncertaintyPct : null,
-            DefaultCoverageFactorK = (!isParam && newTest.ForCertification) ? newTest.DefaultCoverageFactorK : null,
-            ForCertifiedReference = (newTest.IsArray || isParam || newTest.ForEnvironmentalControl) ? false : newTest.ForCertifiedReference,
-            UnitId = newTest.UnitId,
+            ForCertifiedReference = (structureTypeId != 1 || isParam || newTest.ForEnvironmentalControl) ? false : newTest.ForCertifiedReference,
             NormId = newTest.NormId,
             NormRef = newTest.NormRef,
             SopId = newTest.SopId,
@@ -362,15 +204,40 @@ public class TestsService : ITestsService
             DateCreated = DateTime.UtcNow
         };
 
-        if (newTest.TypeId == 4 && newTest.Enums != null && newTest.Enums.Count > 0)
+        if (newTest.TestValues != null && newTest.TestValues.Count > 0)
         {
-            foreach (var e in newTest.Enums)
+            int keyIdx = 0;
+            foreach (var tvDto in newTest.TestValues)
             {
-                test.TestEnums.Add(new TestEnum
+                List<string>? tvEnums = null;
+                if (tvDto.TypeId == 4)
                 {
-                    Value = e.Value,
-                    Name = e.Name,
-                    NrOrd = e.NrOrd
+                    tvEnums = new();
+                    if (tvDto.Enums != null && tvDto.Enums.Count > 0)
+                    {
+                        tvEnums = tvDto.Enums.Select(e => e.Trim()).Where(e => !string.IsNullOrEmpty(e)).Distinct().ToList();
+                    }
+                    else if (!string.IsNullOrEmpty(tvDto.EnumListString))
+                    {
+                        tvEnums = tvDto.EnumListString
+                            .Split(new[] { '\n', '\r', ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                            .Select(s => s.Trim())
+                            .Where(s => !string.IsNullOrEmpty(s))
+                            .Distinct()
+                            .ToList();
+                    }
+                }
+
+                test.TestValues.Add(new TestValue
+                {
+                    KeyIdx = keyIdx++,
+                    Key = structureTypeId == 3 ? (tvDto.Key ?? string.Empty) : string.Empty,
+                    Note = structureTypeId == 3 ? tvDto.Note : null,
+                    TypeId = tvDto.TypeId,
+                    Enums = tvEnums,
+                    UnitId = tvDto.UnitId,
+                    RelativeUncertaintyPct = (!isParam && newTest.ForCertification) ? tvDto.RelativeUncertaintyPct : null,
+                    DefaultCoverageFactorK = (!isParam && newTest.ForCertification) ? tvDto.DefaultCoverageFactorK : null
                 });
             }
         }
@@ -411,32 +278,65 @@ public class TestsService : ITestsService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            var test = await _context.Tests.Include(t => t.TestEnums).FirstOrDefaultAsync(t => t.Id == id);
+            var test = await _context.Tests.Include(t => t.TestValues).FirstOrDefaultAsync(t => t.Id == id);
             if (test == null) throw new ArgumentException("Test not found");
 
             var isParam = testData.ForEnvironmentalControl ? true : testData.IsParam;
+            var structureTypeId = testData.StructureTypeId > 0 ? testData.StructureTypeId : 1;
 
             test.Name = testData.Name;
             test.Code = testData.Code;
             test.Description = testData.Description;
-            test.TypeId = testData.TypeId;
-            test.IsArray = testData.IsArray;
+            test.StructureTypeId = structureTypeId;
             test.IsParam = isParam;
             test.ForEnvironmentalControl = testData.ForEnvironmentalControl;
             test.ForCertification = isParam ? false : testData.ForCertification;
-            test.RelativeUncertaintyPct = (!isParam && testData.ForCertification) ? testData.RelativeUncertaintyPct : null;
-            test.DefaultCoverageFactorK = (!isParam && testData.ForCertification) ? testData.DefaultCoverageFactorK : null;
-            test.ForCertifiedReference = (testData.IsArray || isParam || testData.ForEnvironmentalControl) ? false : testData.ForCertifiedReference;
-            test.UnitId = testData.UnitId;
+            test.ForCertifiedReference = (structureTypeId != 1 || isParam || testData.ForEnvironmentalControl) ? false : testData.ForCertifiedReference;
             test.NormId = testData.NormId;
             test.NormRef = testData.NormRef;
             test.SopId = testData.SopId;
             test.NrOrd = testData.NrOrd;
             test.IsObsolete = testData.IsObsolete;
 
-            if (test.TypeId != 4)
+            test.TestValues.Clear();
+
+            if (testData.TestValues != null && testData.TestValues.Count > 0)
             {
-                _context.TestEnums.RemoveRange(test.TestEnums);
+                int keyIdx = 0;
+                foreach (var tvDto in testData.TestValues)
+                {
+                    List<string>? tvEnums = null;
+                    if (tvDto.TypeId == 4)
+                    {
+                        tvEnums = new();
+                        if (tvDto.Enums != null && tvDto.Enums.Count > 0)
+                        {
+                            tvEnums = tvDto.Enums.Select(e => e.Trim()).Where(e => !string.IsNullOrEmpty(e)).Distinct().ToList();
+                        }
+                        else if (!string.IsNullOrEmpty(tvDto.EnumListString))
+                        {
+                            tvEnums = tvDto.EnumListString
+                                .Split(new[] { '\n', '\r', ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                                .Select(s => s.Trim())
+                                .Where(s => !string.IsNullOrEmpty(s))
+                                .Distinct()
+                                .ToList();
+                        }
+                    }
+
+                    test.TestValues.Add(new TestValue
+                    {
+                        TestId = test.Id,
+                        KeyIdx = keyIdx++,
+                        Key = structureTypeId == 3 ? (tvDto.Key ?? string.Empty) : string.Empty,
+                        Note = structureTypeId == 3 ? tvDto.Note : null,
+                        TypeId = tvDto.TypeId,
+                        Enums = tvEnums,
+                        UnitId = tvDto.UnitId,
+                        RelativeUncertaintyPct = (!isParam && testData.ForCertification) ? tvDto.RelativeUncertaintyPct : null,
+                        DefaultCoverageFactorK = (!isParam && testData.ForCertification) ? tvDto.DefaultCoverageFactorK : null
+                    });
+                }
             }
 
             await _context.SaveChangesAsync();
@@ -448,6 +348,7 @@ public class TestsService : ITestsService
             throw ex;
         }
     }
+
     public async Task ToggleObsolete(long id, ToggleObsoleteDto dto)
     {
         var test = await _context.Tests.FindAsync(id);
@@ -537,5 +438,18 @@ public class TestsService : ITestsService
             .ToListAsync();
 
         return valueTypes;
+    }
+
+    public async Task<List<TestStructureTypeDto>> GetAllTestStructureTypes()
+    {
+        var structureTypes = await _context.TestStructureTypes
+            .Select(st => new TestStructureTypeDto
+            {
+                Id = st.Id,
+                Name = st.Name
+            })
+            .ToListAsync();
+
+        return structureTypes;
     }
 }

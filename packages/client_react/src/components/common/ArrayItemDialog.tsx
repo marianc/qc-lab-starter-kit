@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from './ui';
-import type { FormParamDto } from '@/types/form';
-import type { TestEnumDto } from '@/types/test';
+import type { FormParamValueDto } from '@/types/form';
+import type { FormParamValueEnumDto } from '@/types/test';
 
 interface ArrayItemDialogProps {
   open: boolean;
-  groupedParams: FormParamDto[];
+  groupedParams: FormParamValueDto[];
   initialValues: Record<string, any>;
-  allFormParamEnums: TestEnumDto[];
+  allFormParamValueEnums: FormParamValueEnumDto[];
   isEditing: boolean;
   onSave: (values: Record<string, any>) => void;
   onClose: () => void;
@@ -17,7 +17,7 @@ const ArrayItemDialog: React.FC<ArrayItemDialogProps> = ({
   open,
   groupedParams,
   initialValues,
-  allFormParamEnums,
+  allFormParamValueEnums,
   isEditing,
   onSave,
   onClose
@@ -42,7 +42,7 @@ const ArrayItemDialog: React.FC<ArrayItemDialogProps> = ({
   };
 
   const getEnumsForParam = (testId: number) => {
-    return allFormParamEnums.filter(e => e.testId === testId);
+    return allFormParamValueEnums.filter(e => e.testId === testId);
   };
 
   const handleSubmit = () => {

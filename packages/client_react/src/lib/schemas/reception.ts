@@ -61,6 +61,7 @@ export const categoryVerificationSchema = z.object({
 
 export const measurementSchema = z.object({
   testId: z.coerce.number().min(1, 'Test is required'),
+  keyIdx: z.coerce.number().optional().default(0),
   note: z.string().optional().nullable(),
   value: z.any()
 }).refine((data) => {

@@ -21,6 +21,7 @@ This document is automatically generated from the live PostgreSQL database schem
 - [form_eval_params](#table-form-eval-params)
 - [form_evals](#table-form-evals)
 - [form_groups](#table-form-groups)
+- [form_param_values](#table-form-param-values)
 - [form_params](#table-form-params)
 - [forms](#table-forms)
 - [material_tests](#table-material-tests)
@@ -48,9 +49,10 @@ This document is automatically generated from the live PostgreSQL database schem
 - [spec_test_evals](#table-spec-test-evals)
 - [spec_tests](#table-spec-tests)
 - [specs](#table-specs)
-- [test_enums](#table-test-enums)
 - [test_equipments](#table-test-equipments)
 - [test_reagents](#table-test-reagents)
+- [test_structure_types](#table-test-structure-types)
+- [test_values](#table-test-values)
 - [tests](#table-tests)
 - [units](#table-units)
 - [users](#table-users)
@@ -367,11 +369,20 @@ This document is automatically generated from the live PostgreSQL database schem
 
 **Foreign Keys:**
 - `form_id` -> `forms(id)`
-- `form_id` -> `form_params(form_id)`
-- `form_id` -> `form_params(test_id)`
-- `test_id` -> `form_params(form_id)`
-- `test_id` -> `form_params(test_id)`
+- `form_id` -> `form_param_values(form_id)`
+- `form_id` -> `form_param_values(test_id)`
+- `form_id` -> `form_param_values(key_idx)`
+- `test_id` -> `form_param_values(form_id)`
+- `test_id` -> `form_param_values(test_id)`
+- `test_id` -> `form_param_values(key_idx)`
+- `key_idx` -> `form_param_values(form_id)`
+- `key_idx` -> `form_param_values(test_id)`
+- `key_idx` -> `form_param_values(key_idx)`
 - `test_id` -> `tests(id)`
+- `test_id` -> `test_values(test_id)`
+- `test_id` -> `test_values(key_idx)`
+- `key_idx` -> `test_values(test_id)`
+- `key_idx` -> `test_values(key_idx)`
 
 ### Columns
 
@@ -380,6 +391,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | `id` | `bigint NOT NULL` | Primary key. Unique 64-bit integer identifier for the condition evaluation test row. |
 | `form_id` | `bigint NOT NULL` | Foreign key referencing public.forms(id). The parent form template. |
 | `test_id` | `bigint NOT NULL` | Foreign key referencing public.tests(id). The parameter whose condition is being verified. |
+| `key_idx` | `integer NOT NULL DEFAULT 0` | Foreign key component referencing public.form_params(form_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition. |
 | `value` | `numeric NOT NULL` | Test input value passed into the condition expression. |
 | `result` | `numeric` | Actual boolean outcome evaluated by the rule engine (1 for true/conforming, 0 for false/non-conforming). |
 | `expected_result` | `numeric NOT NULL` | Expected outcome (1 for pass, 0 for fail) specified by the form author. |
@@ -457,16 +469,24 @@ This document is automatically generated from the live PostgreSQL database schem
 
 ---
 
-## Table: `form_params`
-<a id="table-form-params"></a>
+## Table: `form_param_values`
+<a id="table-form-param-values"></a>
 
 **Description:** Parameter definitions within a form template. Maps analytical tests (tests) into form fields as raw inputs or calculated formulas. Defines mathematical expressions evaluated by QCFormula, topological evaluation order (nr_ord_calc), array relationships, and conditional pass/fail criteria.
 
-**Primary Key:** `form_id, test_id`
+**Primary Key:** `form_id, test_id, key_idx`
 
 **Foreign Keys:**
 - `form_id` -> `forms(id)`
+- `form_id` -> `form_params(form_id)`
+- `form_id` -> `form_params(test_id)`
+- `test_id` -> `form_params(form_id)`
+- `test_id` -> `form_params(test_id)`
 - `test_id` -> `tests(id)`
+- `test_id` -> `test_values(test_id)`
+- `test_id` -> `test_values(key_idx)`
+- `key_idx` -> `test_values(test_id)`
+- `key_idx` -> `test_values(key_idx)`
 
 ### Columns
 
@@ -474,6 +494,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | :--- | :--- | :--- |
 | `form_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.forms(id). The parent form template. |
 | `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field. |
+| `key_idx` | `integer NOT NULL DEFAULT 0` | Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests). |
 | `is_calculated` | `boolean NOT NULL DEFAULT false` | Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false). |
 | `formula` | `text` | Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., 'ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)'). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true. |
 | `formula_dependencies` | `text` | Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver. |
@@ -485,6 +506,26 @@ This document is automatically generated from the live PostgreSQL database schem
 | `default_value` | `numeric` | Default preset numeric value (e.g., 1.000 for standard volume, or 0). |
 | `nr_ord_calc` | `bigint NOT NULL DEFAULT 0` | Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption. |
 | `nr_ord` | `bigint NOT NULL DEFAULT 0` | Visual display sequence order controlling the arrangement of parameter input rows in the user interface. |
+
+---
+
+## Table: `form_params`
+<a id="table-form-params"></a>
+
+**Description:** Table form_params in QC LIS database.
+
+**Primary Key:** `form_id, test_id`
+
+**Foreign Keys:**
+- `form_id` -> `forms(id)`
+- `test_id` -> `tests(id)`
+
+### Columns
+
+| Column Name | Data Type & Definition | Description |
+| :--- | :--- | :--- |
+| `form_id` | `bigint NOT NULL` | Column form_id. |
+| `test_id` | `bigint NOT NULL` | Column test_id. |
 
 ---
 
@@ -1092,9 +1133,18 @@ This document is automatically generated from the live PostgreSQL database schem
 - `spec_id` -> `specs(id)`
 - `spec_id` -> `spec_tests(spec_id)`
 - `spec_id` -> `spec_tests(test_id)`
+- `spec_id` -> `spec_tests(key_idx)`
 - `test_id` -> `spec_tests(spec_id)`
 - `test_id` -> `spec_tests(test_id)`
+- `test_id` -> `spec_tests(key_idx)`
+- `key_idx` -> `spec_tests(spec_id)`
+- `key_idx` -> `spec_tests(test_id)`
+- `key_idx` -> `spec_tests(key_idx)`
 - `test_id` -> `tests(id)`
+- `test_id` -> `test_values(test_id)`
+- `test_id` -> `test_values(key_idx)`
+- `key_idx` -> `test_values(test_id)`
+- `key_idx` -> `test_values(key_idx)`
 
 ### Columns
 
@@ -1103,6 +1153,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | `id` | `bigint NOT NULL` | Primary key. Unique 64-bit integer identifier for the evaluation test row. |
 | `spec_id` | `bigint NOT NULL` | Foreign key referencing public.specs(id). The parent specification. |
 | `test_id` | `bigint NOT NULL` | Foreign key referencing public.tests(id). The test being verified. |
+| `key_idx` | `integer NOT NULL DEFAULT 0` | Foreign key component referencing public.spec_tests(spec_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition. |
 | `value` | `numeric NOT NULL` | Test input value passed into the specification condition expression. |
 | `result` | `numeric` | Actual boolean result evaluated by the rule engine (1 for conforming, 0 for non-conforming). |
 | `expected_result` | `numeric NOT NULL` | Expected outcome (1 for pass, 0 for fail) defined by the specification author. |
@@ -1116,10 +1167,14 @@ This document is automatically generated from the live PostgreSQL database schem
 
 **Description:** Acceptance limits and testing criteria for each analytical test within a specification. Encapsulates executable boolean condition formulas, human-readable specification notes, testing frequency, and ISO/IEC 17025 measurement uncertainty guard-band evaluation rules.
 
-**Primary Key:** `spec_id, test_id`
+**Primary Key:** `spec_id, test_id, key_idx`
 
 **Foreign Keys:**
 - `spec_id` -> `specs(id)`
+- `test_id` -> `test_values(test_id)`
+- `test_id` -> `test_values(key_idx)`
+- `key_idx` -> `test_values(test_id)`
+- `key_idx` -> `test_values(key_idx)`
 - `test_id` -> `tests(id)`
 
 ### Columns
@@ -1128,8 +1183,9 @@ This document is automatically generated from the live PostgreSQL database schem
 | :--- | :--- | :--- |
 | `spec_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.specs(id). The parent specification. |
 | `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical test evaluated under this specification. |
+| `key_idx` | `integer NOT NULL DEFAULT 0` | Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests). |
 | `condition` | `character varying(255) NOT NULL` | Executable boolean expression string (maximum 255 characters, e.g., '[value] >= 98.0 && [value] <= 102.0', '[value] == 1'). Validated on blur in SpecTestDialog.tsx via SpecificationsService.ValidateCondition. Evaluated during certificate generation. |
-| `note` | `character varying(150) NOT NULL` | Human-readable specification limit text (maximum 150 characters, e.g., '98.0% - 102.0%', 'Clear colorless liquid', 'NMT 0.5%'). Printed on analytical test reports and Quality Certificates. |
+| `condition_note` | `character varying(150) NOT NULL` | Human-readable specification limit text (maximum 150 characters, e.g., '98.0% - 102.0%', 'Clear colorless liquid', 'NMT 0.5%'). Printed on analytical test reports and Quality Certificates. |
 | `use_uncertainty` | `boolean NOT NULL DEFAULT false` | Boolean flag implementing ISO/IEC 17025 / ILAC-G8 decision rules. When true, certificate evaluation takes expanded measurement uncertainty into account by verifying that both the lower bound [value - U] and upper bound [value + U] satisfy the condition. |
 | `test_frequency` | `integer NOT NULL` | Integer testing frequency rule (e.g., 1 indicates testing is performed on every batch; 5 indicates skip-lot testing every 5 batches). |
 
@@ -1163,30 +1219,6 @@ This document is automatically generated from the live PostgreSQL database schem
 | `user_cancelled_id` | `bigint` | Foreign key referencing public.users(id) (nullable). The user who cancelled the specification. |
 | `date_cancelled` | `timestamp with time zone` | Timestamp with time zone when the specification was cancelled. |
 | `comments_cancelled` | `text` | Mandatory documented explanation explaining why the specification was cancelled. |
-
----
-
-## Table: `test_enums`
-<a id="table-test-enums"></a>
-
-**Description:** Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.
-
-**Primary Key:** `test_id, value`
-
-**Unique Constraints:** `test_enums_test_id_name_key(test_id, name)`
-
-**Foreign Keys:**
-- `test_id` -> `tests(id)`
-
-### Columns
-
-| Column Name | Data Type & Definition | Description |
-| :--- | :--- | :--- |
-| `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The parent test to which this enumeration item belongs. |
-| `value` | `bigint NOT NULL` | Primary key. Integer numeric code stored in measurement tables (measurement_tests.value, measurement_params.value) when this enum option is selected (e.g., 1 for 'Clear', 2 for 'Slightly Opalescent', 3 for 'Turbid'). |
-| `name` | `character varying(50) NOT NULL` | Human-readable display label (1 to 50 characters, e.g., 'Conforms', 'Positive', 'Clear colorless liquid') shown in dropdowns and printed on analytical certificates. |
-| `nr_ord` | `bigint NOT NULL DEFAULT 0` | Numeric display order index (defaults to 0) controlling the sequence of options in client select menus. |
-| `is_obsolete` | `boolean NOT NULL DEFAULT false` | Soft-deletion flag. When true, hides this enum option from future selection while preserving historical test result interpretation. |
 
 ---
 
@@ -1230,6 +1262,52 @@ This document is automatically generated from the live PostgreSQL database schem
 
 ---
 
+## Table: `test_structure_types`
+<a id="table-test-structure-types"></a>
+
+**Description:** Lookup table defining test structure types (1 = scalar, 2 = array, 3 = dictionary).
+
+**Primary Key:** `id`
+
+### Columns
+
+| Column Name | Data Type & Definition | Description |
+| :--- | :--- | :--- |
+| `id` | `bigint NOT NULL` | Column id. |
+| `name` | `character varying(50) NOT NULL` | Column name. |
+
+---
+
+## Table: `test_values`
+<a id="table-test-values"></a>
+
+**Description:** Table test_values in QC LIS database.
+
+**Primary Key:** `test_id, key_idx`
+
+**Unique Constraints:** `test_values_test_id_key_key(test_id, key)`
+
+**Foreign Keys:**
+- `test_id` -> `tests(id)`
+- `type_id` -> `value_types(id)`
+- `unit_id` -> `units(id)`
+
+### Columns
+
+| Column Name | Data Type & Definition | Description |
+| :--- | :--- | :--- |
+| `test_id` | `bigint NOT NULL` | Column test_id. |
+| `key_idx` | `integer NOT NULL DEFAULT 0` | Column key_idx. |
+| `key` | `character varying(50) NOT NULL` | Column key. |
+| `note` | `character varying(20)` | Column note. |
+| `type_id` | `bigint NOT NULL` | Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true. |
+| `enums` | `ARRAY` | Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx. |
+| `unit_id` | `bigint` | Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results. |
+| `relative_uncertainty_pct` | `numeric` | Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false. |
+| `default_coverage_factor_k` | `numeric` | Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false. |
+
+---
+
 ## Table: `tests`
 <a id="table-tests"></a>
 
@@ -1242,26 +1320,21 @@ This document is automatically generated from the live PostgreSQL database schem
 **Foreign Keys:**
 - `norm_id` -> `norms(id)`
 - `sop_id` -> `sops(id)`
-- `unit_id` -> `units(id)`
-- `type_id` -> `value_types(id)`
+- `structure_type_id` -> `test_structure_types(id)`
 
 ### Columns
 
 | Column Name | Data Type & Definition | Description |
 | :--- | :--- | :--- |
 | `id` | `bigint NOT NULL` | Primary key. Unique 64-bit integer identifier for the test/parameter definition. |
-| `name` | `character varying(50) NOT NULL` | Unique descriptive name of the test (3 to 50 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25°C'). Locked from editing if is_form_validated is true. |
 | `code` | `character varying(50) NOT NULL` | Unique identifier token (2 to 50 characters) used as a mathematical variable in QC formulas (e.g., 'assay', 'lod_wt_loss', 'ph_val'). Must conform to regex /^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$/ (starts with letter, ends with alphanumeric, only alphanumeric and single underscores). Locked from editing if is_form_validated is true to maintain formula AST parsing validity. |
+| `name` | `character varying(50) NOT NULL` | Unique descriptive name of the test (3 to 50 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25°C'). Locked from editing if is_form_validated is true. |
 | `description` | `text` | Extended explanatory text describing the test scope, analytical principle, or sampling preparation. |
-| `type_id` | `bigint NOT NULL` | Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true. |
-| `is_array` | `boolean NOT NULL DEFAULT false` | Boolean flag indicating whether the test yields multiple replicated measurement determinations (e.g., parallel injections, duplicate titrations) rather than a single scalar value. In formulas, arrays are referenced as [[code]]. In TestDialog.tsx, setting is_array to true automatically resets and disables for_certified_reference. Locked from editing if is_form_validated is true. |
+| `structure_type_id` | `bigint NOT NULL DEFAULT 1` | Column structure_type_id. |
 | `is_param` | `boolean NOT NULL DEFAULT false` | Boolean flag designating this test as an intermediate calculation parameter or raw input (e.g. tare weight, sample mass, dilution factor) rather than a reportable specification test. In TestDialog.tsx, setting is_param to true resets and disables for_certification and for_certified_reference; when for_environmental_control is true, is_param is always set to true. Locked from editing if is_form_validated is true. |
 | `for_environmental_control` | `boolean NOT NULL DEFAULT false` | Boolean flag designating this test for cleanroom and environmental monitoring (e.g., ambient temperature, relative humidity, air particulates). In TestDialog.tsx, enabling this flag enforces that is_param is always set to true, and resets for_certification and for_certified_reference to false. |
 | `for_certification` | `boolean NOT NULL DEFAULT false` | Boolean flag indicating that this is a critical specification test that must be reported on official Quality Certificates / Certificates of Analysis (COA). In TestDialog.tsx, checking this box automatically defaults relative_uncertainty_pct to 3.00% and default_coverage_factor_k to 2.0 (if null/0), and resets for_environmental_control and is_param to false. Unchecking it resets uncertainty fields to NULL. |
-| `relative_uncertainty_pct` | `numeric` | Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false. |
-| `default_coverage_factor_k` | `numeric` | Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false. |
 | `for_certified_reference` | `boolean NOT NULL DEFAULT false` | Boolean flag enforcing strict metrological traceability. When true, during worksheet execution (SelectCrmDialog.tsx), the analyst cannot manually type an arbitrary numeric value; they must select an active, certified value from a Certified Reference Material (CRM) inventory lot or prior CRM certificate. In TestDialog.tsx, enabling this flag resets and disables is_array, is_param, and for_environmental_control. |
-| `unit_id` | `bigint` | Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results. |
 | `norm_id` | `bigint` | Foreign key referencing public.norms(id) (nullable). Identifies the governing compendial standard. In TestDialog.tsx, selecting a norm filters available SOPs to those belonging to that norm, and clearing the norm resets norm_ref to NULL, sop_id to NULL, and empties the SOP list. |
 | `norm_ref` | `character varying(50)` | Textual citation (maximum 50 characters) identifying the exact clause, section, or monograph within the governing norm (e.g., 'Ph. Eur. 2.2.3', 'USP <621>'). Enabled in TestDialog.tsx only when norm_id is selected. |
 | `sop_id` | `bigint` | Foreign key referencing public.sops(id) (nullable). Links the test definition to its approved operating procedure. Filtered by norm_id in the client UI. |

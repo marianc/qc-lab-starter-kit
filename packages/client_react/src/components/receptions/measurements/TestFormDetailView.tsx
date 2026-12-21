@@ -15,19 +15,21 @@ import SelectDialog from '@/components/common/SelectDialog';
 import SelectSopVersionsDialog, { type SopVersionSelectItem } from './SelectSopVersionsDialog';
 import SelectReagentLotsDialog from './SelectReagentLotsDialog';
 import SelectCrmDialog from './SelectCrmDialog';
-import type { TestDto, TestEnumDto, TestEquipmentDto } from '@/types/test';
+import type { TestDto, FormParamValueEnumDto, TestEquipmentDto } from '@/types/test';
+import { isArrayTest, getTestTypeId, getTestUnitName, getTestEnums, formatTestDisplayName, formatTestLabelWithUnit, formatTestNameWithUnit } from '@/types/test';
 import type { MeasurementSopVersionDto, SopDto } from '@/types/sop';
 import type { EquipmentDto } from '@/types/equipment';
-import type { FormDto, FormParamDto } from '@/types/form';
+import type { FormDto, FormParamValueDto } from '@/types/form';
 import type { ReceptionDetailDto } from '@/types/reception';
 import type { MeasurementParamDetailDto, MeasurementReagentLotDto, MeasurementApplicableReagentLotDto, CrmValueItemDto, CrmSelectionDto } from '@/types/measurement';
 import measurementsService from '@/services/measurementsService';
 import testsService from '@/services/testsService';
+import formsService from '@/services/formsService';
 import equipmentsService from '@/services/equipmentsService';
 import reagentsService from '@/services/reagentsService';
 import CertificateDetailView from '@/components/certificates/CertificateDetailView';
 import SupplierLotDetailView from '@/components/reagents/SupplierLotDetailView';
-import { formatDate } from '@/lib/utils';
+import { formatDate, getEnumItems, cleanNumeric } from '@/lib/utils';
 import styles from './TestFormDetailView.module.css';
 
 interface Props {
@@ -54,9 +56,9 @@ const TestFormDetailView: React.FC<Props> = ({
   const { user: currentUser } = useAuthStore();
   const [measurement, setMeasurement] = useState<MeasurementParamDetailDto | null>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
-  const [formParams, setFormParams] = useState<FormParamDto[]>([]);
+  const [formParamValues, setFormParamValues] = useState<FormParamValueDto[]>([]);
   const [formName, setFormName] = useState('');
-  const [allFormParamEnums, setAllFormParamEnums] = useState<TestEnumDto[]>([]);
+  const [allFormParamValueEnums, setAllFormParamValueEnums] = useState<FormParamValueEnumDto[]>([]);
   const [associatedEquipments, setAssociatedEquipments] = useState<TestEquipmentDto[]>([]);
   const [associatedSopVersions, setAssociatedSopVersions] = useState<MeasurementSopVersionDto[]>([]);
   const [associatedReagentLots, setAssociatedReagentLots] = useState<MeasurementReagentLotDto[]>([]);
@@ -74,17 +76,17 @@ const TestFormDetailView: React.FC<Props> = ({
   const [applicableSopVersions, setApplicableSopVersions] = useState<SopVersionSelectItem[]>([]);
   const [applicableReagentLots, setApplicableReagentLots] = useState<MeasurementApplicableReagentLotDto[]>([]);
   
-  const [groupedParamsForDialog, setGroupedParamsForDialog] = useState<FormParamDto[]>([]);
+  const [groupedParamsForDialog, setGroupedParamsForDialog] = useState<FormParamValueDto[]>([]);
   const [editingArrayIndex, setEditingArrayIndex] = useState<number>(-1);
   const [initialArrayItemValue, setInitialArrayItemValue] = useState<Record<string, any>>({});
   
   const [crmSelections, setCrmSelections] = useState<Record<string, CrmSelectionDto>>({});
   const [showCrmDialog, setShowCrmDialog] = useState(false);
-  const [activeCrmParam, setActiveCrmParam] = useState<FormParamDto | null>(null);
+  const [activeCrmParam, setActiveCrmParam] = useState<FormParamValueDto | null>(null);
   const [crmValues, setCrmValues] = useState<CrmValueItemDto[]>([]);
   const [crmLoading, setCrmLoading] = useState(false);
 
-  const openCrmDialog = async (param: FormParamDto) => {
+  const openCrmDialog = async (param: FormParamValueDto) => {
     setActiveCrmParam(param);
     setShowCrmDialog(true);
     setCrmLoading(true);
@@ -101,7 +103,23 @@ const TestFormDetailView: React.FC<Props> = ({
 
   const handleSelectCrmValue = (item: CrmValueItemDto) => {
     if (!activeCrmParam) return;
-    handleFormChange(activeCrmParam.code, item.value);
+    const test = allTests.find(t => t.id === activeCrmParam.testId);
+    const isDict = test?.structureTypeId === 3;
+    const tv = isDict ? test.testValues?.find(v => v.keyIdx === activeCrmParam.keyIdx) : null;
+    const dictKey = tv?.key || (isDict ? `k${activeCrmParam.keyIdx}` : null);
+
+    if (isDict && dictKey) {
+      setFormData(prev => ({
+        ...prev,
+        [activeCrmParam.code]: {
+          ...(prev[activeCrmParam.code] || {}),
+          [dictKey]: item.value
+        }
+      }));
+    } else {
+      handleFormChange(activeCrmParam.code, item.value);
+    }
+
     setCrmSelections(prev => ({
       ...prev,
       [activeCrmParam.code]: {
@@ -125,41 +143,18 @@ const TestFormDetailView: React.FC<Props> = ({
 
     setFormName(f.name);
     
-    const params: FormParamDto[] = f.formParams.map(fp => {
-      const test = allTests.find(t => t.id === fp.testId);
-      return {
-        formId: f.id,
-        testId: fp.testId,
-        isCalculated: fp.isCalculated,
-        formula: null, // Not needed for saving
-        codeRelatedArrays: fp.codeRelatedArrays,
-        isRequired: fp.isRequired,
-        defaultValue: fp.defaultValue,
-        nrOrd: fp.nrOrd,
-        nrOrdCalc: 0,
-        code: test?.code || 'Unknown',
-        name: test?.name || 'Unknown',
-        typeId: test?.typeId || 0,
-        isArray: test?.isArray || false,
-        unitName: test?.unitName || null,
-        dependencies: '',
-        isFormSubmitted: false,
-        hasCondition: false,
-        condition: null,
-        conditionNote: null,
-        evals: []
-      };
-    })
-    .filter(p => !p.isCalculated)
-    .sort((a, b) => a.nrOrd - b.nrOrd);
+    const rawParams = await formsService.getFormParamValues(formId);
+    const params: FormParamValueDto[] = rawParams
+      .filter(p => !p.isCalculated)
+      .sort((a, b) => a.nrOrd - b.nrOrd);
 
-    setFormParams(params);
+    setFormParamValues(params);
 
     const enumParamTestIds = params.filter(p => p.typeId === 4).map(p => p.testId);
     const enums = allTests
-      .filter(t => enumParamTestIds.includes(t.id) && t.enums)
-      .flatMap(t => t.enums!);
-    setAllFormParamEnums(enums);
+      .filter(t => enumParamTestIds.includes(t.id) && getTestEnums(t))
+      .flatMap(t => getEnumItems(getTestEnums(t)!).map(e => ({ ...e, testId: t.id })));
+    setAllFormParamValueEnums(enums);
 
     if (measurementId === 0) {
       setMeasurement({
@@ -181,7 +176,17 @@ const TestFormDetailView: React.FC<Props> = ({
       });
       const initialData: Record<string, any> = {};
       params.forEach(p => {
-        if (p.isArray) initialData[p.code] = [];
+        const test = allTests.find(t => t.id === p.testId);
+        if (p.structureTypeId === 2) {
+          initialData[p.code] = [];
+        } else if (test?.structureTypeId === 3) {
+          if (!initialData[p.code]) initialData[p.code] = {};
+          const tv = test.testValues?.find(v => v.keyIdx === p.keyIdx);
+          const dictKey = tv?.key || `k${p.keyIdx}`;
+          initialData[p.code][dictKey] = null;
+        } else {
+          initialData[p.code] = null;
+        }
       });
       setFormData(initialData);
       setAssociatedEquipments([]);
@@ -192,10 +197,20 @@ const TestFormDetailView: React.FC<Props> = ({
         setCrmSelections(data.crmSelections || {});
         const combinedData = { ...data.measurementData, ...data.calculatedResults };
         
-        // Ensure all array params have at least an empty array
+        // Ensure all array and dict params have correct initial structure with all keys populated
         params.forEach(p => {
-          if (p.isArray && (!combinedData[p.code] || !Array.isArray(combinedData[p.code]))) {
+          const test = allTests.find(t => t.id === p.testId);
+          if (p.structureTypeId === 2 && (!combinedData[p.code] || !Array.isArray(combinedData[p.code]))) {
             combinedData[p.code] = [];
+          } else if (test?.structureTypeId === 3) {
+            if (!combinedData[p.code] || typeof combinedData[p.code] !== 'object') {
+              combinedData[p.code] = {};
+            }
+            const tv = test.testValues?.find(v => v.keyIdx === p.keyIdx);
+            const dictKey = tv?.key || `k${p.keyIdx}`;
+            if (combinedData[p.code][dictKey] === undefined) {
+              combinedData[p.code][dictKey] = null;
+            }
           }
         });
         setFormData(combinedData);
@@ -270,17 +285,17 @@ const TestFormDetailView: React.FC<Props> = ({
     }
   };
 
-  const nonArrayParams = useMemo(() => formParams.filter(p => !p.isArray), [formParams]);
-  const standaloneArrayParams = useMemo(() => formParams.filter(p => p.isArray && !p.codeRelatedArrays), [formParams]);
+  const nonArrayParams = useMemo(() => formParamValues.filter(p => p.structureTypeId !== 2), [formParamValues]);
+  const standaloneArrayParams = useMemo(() => formParamValues.filter(p => p.structureTypeId === 2 && !p.codeRelatedArrays), [formParamValues]);
   const groupedArrayParams = useMemo(() => {
-    const groups: Record<string, FormParamDto[]> = {};
-    formParams.filter(p => p.isArray && p.codeRelatedArrays).forEach(p => {
+    const groups: Record<string, FormParamValueDto[]> = {};
+    formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays).forEach(p => {
       const key = p.codeRelatedArrays!;
       if (!groups[key]) groups[key] = [];
       groups[key].push(p);
     });
     return groups;
-  }, [formParams]);
+  }, [formParamValues]);
 
   const handleFormChange = (code: string, val: any) => {
     setFormData(prev => ({ ...prev, [code]: val }));
@@ -308,13 +323,24 @@ const TestFormDetailView: React.FC<Props> = ({
         finalId = res.id;
       }
 
-      // Filter out calculated fields - formParams only contains non-calculated ones
+      // Filter out calculated fields - formParamValues only contains non-calculated ones
       const dataToSave: Record<string, any> = {};
-      formParams.forEach(p => {
-        if (formData[p.code] !== undefined) {
-          dataToSave[p.code] = cleanNumericData(formData[p.code], p.isArray);
-        } else if (p.isArray) {
-          dataToSave[p.code] = [];
+      formParamValues.forEach(p => {
+        const test = allTests.find(t => t.id === p.testId);
+        if (test?.structureTypeId === 3) {
+          if (!dataToSave[p.code]) {
+            dataToSave[p.code] = {};
+          }
+          const valObj = formData[p.code] || {};
+          const tv = test.testValues?.find(v => v.keyIdx === p.keyIdx);
+          const dictKey = tv?.key || `k${p.keyIdx}`;
+          if (valObj[dictKey] !== undefined) {
+            dataToSave[p.code][dictKey] = cleanNumeric(valObj[dictKey]);
+          }
+        } else if (p.structureTypeId === 2) {
+          dataToSave[p.code] = cleanNumeric(formData[p.code] || []);
+        } else {
+          dataToSave[p.code] = cleanNumeric(formData[p.code]);
         }
       });
 
@@ -331,12 +357,22 @@ const TestFormDetailView: React.FC<Props> = ({
     }
   };
 
-  const cleanNumericData = (val: any, isArray: boolean) => {
-    if (isArray) {
+  const cleanNumericData = (val: any, structureTypeId: number) => {
+    if (structureTypeId === 2) {
       if (Array.isArray(val)) {
         return val.map(item => toDouble(item));
       }
       return val !== null && val !== undefined ? [toDouble(val)] : [];
+    }
+    if (structureTypeId === 3) {
+      if (val && typeof val === 'object') {
+        const cleaned: Record<string, any> = {};
+        Object.entries(val).forEach(([k, v]) => {
+          cleaned[k] = toDouble(v);
+        });
+        return cleaned;
+      }
+      return val;
     }
     return toDouble(val);
   };
@@ -357,26 +393,62 @@ const TestFormDetailView: React.FC<Props> = ({
     }
   };
 
-  const getDisplayValue = (param: FormParamDto, val: any) => {
-    if (val === null || val === undefined || val === '') return '-';
-    if (param.typeId === 3) return val === 1 || val === true || val.toString() === '1' ? 'Yes' : 'No';
-    if (param.typeId === 4) {
-      return allFormParamEnums.find(e => e.testId === param.testId && e.value.toString() === val.toString())?.name || val.toString();
-    }
-    return val.toString();
+  const getParamEnums = (param: FormParamValueDto) => {
+    const test = allTests.find(t => t.id === param.testId);
+    const tv = test?.testValues?.find(v => v.keyIdx === (param.keyIdx ?? 0)) || test?.testValues?.[param.keyIdx ?? 0] || test?.testValues?.[0];
+    return getEnumItems(tv?.enums);
   };
 
-  const renderControl = (param: FormParamDto, disabled: boolean = false) => {
-    const value = formData[param.code] ?? '';
+  const getDisplayValue = (param: FormParamValueDto, val: any) => {
+    const test = allTests.find(t => t.id === param.testId);
+    const isDict = test?.structureTypeId === 3;
+    const tv = isDict ? test.testValues?.find(v => v.keyIdx === param.keyIdx) : null;
+    const dictKey = tv?.key || (isDict ? `k${param.keyIdx}` : null);
+    
+    const actualVal = isDict 
+      ? (val && typeof val === 'object' ? val[dictKey!] : null)
+      : val;
+
+    if (actualVal === null || actualVal === undefined || actualVal === '') return '-';
+    if (param.typeId === 3) return actualVal === 1 || actualVal === true || actualVal.toString() === '1' ? 'Yes' : 'No';
+    if (param.typeId === 4) {
+      const enums = getParamEnums(param);
+      return enums.find(e => e.value.toString() === actualVal.toString())?.name || actualVal.toString();
+    }
+    return actualVal.toString();
+  };
+
+  const renderControl = (param: FormParamValueDto, disabled: boolean = false) => {
+    const test = allTests.find(t => t.id === param.testId);
+    const isDict = test?.structureTypeId === 3;
+    const tv = isDict ? test.testValues?.find(v => v.keyIdx === param.keyIdx) : null;
+    const dictKey = tv?.key || (isDict ? `k${param.keyIdx}` : null);
+
+    const value = isDict 
+      ? (formData[param.code] || {})[dictKey!] ?? ''
+      : formData[param.code] ?? '';
+
+    const typeId = isDict ? (tv?.typeId ?? param.typeId) : param.typeId;
+
     const onChange = (e: React.ChangeEvent<any>) => {
       let val = e.target.value;
-      if (param.typeId === 1 || param.typeId === 2) {
+      if (typeId === 1 || typeId === 2) {
         val = val === '' ? null : parseFloat(val);
       }
-      handleFormChange(param.code, val);
+      if (isDict) {
+        setFormData(prev => ({
+          ...prev,
+          [param.code]: {
+            ...(prev[param.code] || {}),
+            [dictKey!]: val
+          }
+        }));
+      } else {
+        handleFormChange(param.code, val);
+      }
     };
 
-    switch (param.typeId) {
+    switch (typeId) {
       case 1: // Integer
         return <input type="number" step="1" value={value ?? ''} onChange={onChange} disabled={disabled} className="form-control" />;
       case 2: // Real
@@ -393,8 +465,8 @@ const TestFormDetailView: React.FC<Props> = ({
         return (
           <select value={value ?? ''} onChange={onChange} disabled={disabled} className="form-control">
             <option value="">-- Select --</option>
-            {allFormParamEnums.filter(e => e.testId === param.testId).map(e => (
-              <option key={e.value} value={e.value}>{e.name}</option>
+            {getParamEnums(param).map(enumItem => (
+              <option key={enumItem.value} value={enumItem.value}>{enumItem.name}</option>
             ))}
           </select>
         );
@@ -403,21 +475,21 @@ const TestFormDetailView: React.FC<Props> = ({
     }
   };
 
-  const openArrayItemDialog = (param: FormParamDto) => {
+  const openArrayItemDialog = (param: FormParamValueDto) => {
     setEditingArrayIndex(-1);
     setInitialArrayItemValue({});
     if (param.codeRelatedArrays) {
-      setGroupedParamsForDialog(formParams.filter(p => p.isArray && p.codeRelatedArrays === param.codeRelatedArrays));
+      setGroupedParamsForDialog(formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays === param.codeRelatedArrays));
     } else {
       setGroupedParamsForDialog([param]);
     }
     setShowArrayItemDialog(true);
   };
 
-  const editArrayItem = (param: FormParamDto, idx: number) => {
+  const editArrayItem = (param: FormParamValueDto, idx: number) => {
     setEditingArrayIndex(idx);
     const group = param.codeRelatedArrays 
-      ? formParams.filter(p => p.isArray && p.codeRelatedArrays === param.codeRelatedArrays)
+      ? formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays === param.codeRelatedArrays)
       : [param];
     
     setGroupedParamsForDialog(group);
@@ -444,10 +516,10 @@ const TestFormDetailView: React.FC<Props> = ({
     setShowArrayItemDialog(false);
   };
 
-  const deleteArrayItem = (param: FormParamDto, idx: number) => {
+  const deleteArrayItem = (param: FormParamValueDto, idx: number) => {
     const newFormData = { ...formData };
     const group = param.codeRelatedArrays 
-      ? formParams.filter(p => p.isArray && p.codeRelatedArrays === param.codeRelatedArrays)
+      ? formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays === param.codeRelatedArrays)
       : [param];
     
     group.forEach(p => {
@@ -493,9 +565,9 @@ const TestFormDetailView: React.FC<Props> = ({
             const test = allTests.find(t => t.id === param.testId);
             const isCrm = test?.forCertifiedReference;
             return (
-              <div key={param.testId} className="form-group">
+              <div key={`${param.testId}-${param.keyIdx ?? 0}`} className="form-group">
                 <label htmlFor={param.code}>
-                  {param.name}{param.unitName ? ` [${param.unitName}]` : ''}:
+                  {formatTestLabelWithUnit(test, param.keyIdx ?? 0, param.name, param.unitName)}
                 </label>
                 {measurement.isReadonly ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -556,9 +628,11 @@ const TestFormDetailView: React.FC<Props> = ({
             );
           })}
 
-          {standaloneArrayParams.map(param => (
-            <div key={param.testId} className="form-group">
-              <p>Array parameter: {param.name}{param.unitName ? ` [${param.unitName}]` : ''}</p>
+          {standaloneArrayParams.map(param => {
+            const test = allTests.find(t => t.id === param.testId);
+            return (
+              <div key={param.testId} className="form-group">
+                <p>Array parameter: {formatTestNameWithUnit(test, param.keyIdx ?? 0, param.name)}</p>
               {!measurement.isReadonly && (
                 <button type="button" onClick={() => openArrayItemDialog(param)} className="action-button primary small-button">+</button>
               )}
@@ -578,7 +652,8 @@ const TestFormDetailView: React.FC<Props> = ({
                 </tbody>
               </table>
             </div>
-          ))}
+            );
+          })}
 
           {Object.entries(groupedArrayParams).map(([groupKey, group]) => (
             <div key={groupKey} className="form-group">
@@ -589,7 +664,10 @@ const TestFormDetailView: React.FC<Props> = ({
               <table className="data-table">
                 <thead>
                   <tr>
-                    {group.map(p => <th key={p.testId}>{p.name}{p.unitName ? ` [${p.unitName}]` : ''}</th>)}
+                    {group.map(p => {
+                      const test = allTests.find(t => t.id === p.testId);
+                      return <th key={p.testId}>{formatTestNameWithUnit(test, p.keyIdx ?? 0, p.name)}</th>;
+                    })}
                     {!measurement.isReadonly && <th>Actions</th>}
                   </tr>
                 </thead>
@@ -685,7 +763,7 @@ const TestFormDetailView: React.FC<Props> = ({
             open={true}
             groupedParams={groupedParamsForDialog}
             initialValues={initialArrayItemValue}
-            allFormParamEnums={allFormParamEnums}
+            allFormParamValueEnums={allFormParamValueEnums}
             isEditing={editingArrayIndex !== -1}
             onSave={handleArrayItemSave}
             onClose={() => setShowArrayItemDialog(false)}

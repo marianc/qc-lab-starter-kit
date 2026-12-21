@@ -197,11 +197,11 @@ namespace QCLab
                 return Results.Ok(new { is_unique = isUnique });
             });
 
-            apiGroup.MapGet("/validate/formula", async (long formId, long testId, bool isCalculated, string? formula, IFormsService s) =>
+            apiGroup.MapGet("/validate/formula", async (long formId, long testId, bool isCalculated, string? formula, int? keyIdx, IFormsService s) =>
             {
                 try
                 {
-                    await s.ValidateFormula(formId, testId, isCalculated, formula);
+                    await s.ValidateFormula(formId, testId, isCalculated, formula, keyIdx ?? 0);
                     return Results.Ok(new { valid = true });
                 }
                 catch (Exception ex)
@@ -348,22 +348,32 @@ namespace QCLab
                 long userId = QCLab.Utils.AuthUtils.GetCurrentUserId(httpContext);
                 return s.UpdateForm(id, dto, userId);
             }).RequireQcPers();
-            apiGroup.MapGet("/forms/{id}/params", (long id, IFormsService s) => s.GetFormParams(id));
-            apiGroup.MapPut("/forms/{id}/params/reorder", (long id, [FromBody] List<ReorderFormParamDto> dtos, IFormsService s) => s.ReorderFormParams(id, dtos)).RequireQcPers();
-            apiGroup.MapPut("/forms/{id}/params/batch-update", (long id, [FromBody] List<BatchUpdateFormParamDto> dtos, IFormsService s) => s.BatchUpdateFormParams(id, dtos)).RequireQcPers();
-            apiGroup.MapPost("/forms/{id}/params", async (long id, [FromBody] CreateFormParamDto dto, IFormsService s) =>
+            apiGroup.MapGet("/forms/{id}/params", (long id, IFormsService s) => s.GetFormParamValues(id));
+            apiGroup.MapPut("/forms/{id}/params/reorder", (long id, [FromBody] List<ReorderFormParamValueDto> dtos, IFormsService s) => s.ReorderFormParamValues(id, dtos)).RequireQcPers();
+            apiGroup.MapPut("/forms/{id}/params/batch-update", (long id, [FromBody] List<BatchUpdateFormParamValueDto> dtos, IFormsService s) => s.BatchUpdateFormParamValues(id, dtos)).RequireQcPers();
+            apiGroup.MapPost("/forms/{id}/params", async (long id, [FromBody] CreateFormParamValueDto dto, IFormsService s) =>
             {
-                try { return Results.Ok(await s.AddFormParam(id, dto)); }
+                try { return Results.Ok(await s.AddFormParamValue(id, dto)); }
                 catch (Exception ex) { return Results.BadRequest(new { msg = ex.Message }); }
             }).RequireQcPers();
-            apiGroup.MapPut("/forms/{id}/params/{testId}", async (long id, long testId, [FromBody] UpdateFormParamDto dto, IFormsService s) =>
+            apiGroup.MapPut("/forms/{id}/params/{testId}", async (long id, long testId, [FromBody] UpdateFormParamValueDto dto, IFormsService s) =>
             {
-                try { await s.UpdateFormParam(id, testId, dto); return Results.Ok(); }
+                try { await s.UpdateFormParamValue(id, testId, dto); return Results.Ok(); }
+                catch (Exception ex) { return Results.BadRequest(new { msg = ex.Message }); }
+            }).RequireQcPers();
+            apiGroup.MapPut("/forms/{id}/params/{testId}/{keyIdx}", async (long id, long testId, int keyIdx, [FromBody] UpdateFormParamValueDto dto, IFormsService s) =>
+            {
+                try { await s.UpdateFormParamValue(id, testId, keyIdx, dto); return Results.Ok(); }
                 catch (Exception ex) { return Results.BadRequest(new { msg = ex.Message }); }
             }).RequireQcPers();
             apiGroup.MapDelete("/forms/{id}/params/{testId}", async (long id, long testId, IFormsService s) =>
             {
-                try { await s.DeleteFormParam(id, testId); return Results.Ok(); }
+                try { await s.DeleteFormParamValue(id, testId); return Results.Ok(); }
+                catch (Exception ex) { return Results.BadRequest(new { msg = ex.Message }); }
+            }).RequireQcPers();
+            apiGroup.MapDelete("/forms/{id}/params/{testId}/{keyIdx}", async (long id, long testId, int keyIdx, IFormsService s) =>
+            {
+                try { await s.DeleteFormParamValue(id, testId, keyIdx); return Results.Ok(); }
                 catch (Exception ex) { return Results.BadRequest(new { msg = ex.Message }); }
             }).RequireQcPers();
             apiGroup.MapPut("/forms/{id}/submit", async (long id, [FromBody] FormActionDto dto, IFormsService s, HttpContext httpContext) =>
@@ -795,8 +805,10 @@ namespace QCLab
             apiGroup.MapPost("/specs", ([FromBody] CreateSpecDto dto, ISpecsService s, HttpContext httpContext) => s.CreateSpec(dto, AuthUtils.GetCurrentUserId(httpContext))).RequireQcPers();
             apiGroup.MapPut("/specs/{id}", (long id, [FromBody] UpdateSpecDto dto, ISpecsService s, HttpContext httpContext) => s.UpdateSpec(id, dto, AuthUtils.GetCurrentUserId(httpContext))).RequireQcPers();
             apiGroup.MapPost("/specs/{id}/tests", (long id, [FromBody] CreateSpecTestDto dto, ISpecsService s) => s.AddSpecTest(id, dto)).RequireQcPers();
-            apiGroup.MapPut("/specs/{id}/tests/{testId}", (long id, long testId, [FromBody] UpdateSpecTestDto dto, ISpecsService s) => s.UpdateSpecTest(id, testId, dto)).RequireQcPers();
-            apiGroup.MapDelete("/specs/{id}/tests/{testId}", (long id, long testId, ISpecsService s) => s.DeleteSpecTest(id, testId)).RequireQcPers();
+            apiGroup.MapPut("/specs/{id}/tests/{testId}/{keyIdx:int}", (long id, long testId, int keyIdx, [FromBody] UpdateSpecTestDto dto, ISpecsService s) => s.UpdateSpecTest(id, testId, keyIdx, dto)).RequireQcPers();
+            apiGroup.MapPut("/specs/{id}/tests/{testId}", (long id, long testId, [FromBody] UpdateSpecTestDto dto, ISpecsService s) => s.UpdateSpecTest(id, testId, 0, dto)).RequireQcPers();
+            apiGroup.MapDelete("/specs/{id}/tests/{testId}/{keyIdx:int}", (long id, long testId, int keyIdx, ISpecsService s) => s.DeleteSpecTest(id, testId, keyIdx)).RequireQcPers();
+            apiGroup.MapDelete("/specs/{id}/tests/{testId}", (long id, long testId, ISpecsService s) => s.DeleteSpecTest(id, testId, 0)).RequireQcPers();
             apiGroup.MapDelete("/specs/{id}", (long id, ISpecsService s) => s.DeleteSpec(id)).RequireQcPers();
             apiGroup.MapPut("/specs/{id}/submit", async (long id, [FromBody] SpecActionDto dto, ISpecsService s, HttpContext httpContext) =>
             {
@@ -865,11 +877,6 @@ namespace QCLab
             apiGroup.MapGet("/tests/{id}/certified_reference_values", (long id, ITestsService s) => s.GetCertifiedReferenceValues(id));
             apiGroup.MapGet("/tests/check_code_uniqueness", (ITestsService s, string code, long? id) => s.CheckCodeUniqueness(code, id).ContinueWith(t => new { is_unique = t.Result }));
             apiGroup.MapGet("/tests/{id}", (long id, ITestsService s) => s.GetTest(id));
-            apiGroup.MapGet("/tests/{id}/enums", (long id, ITestsService s) => s.GetTestEnums(id));
-            apiGroup.MapPost("/tests/{id}/enums", (long id, [FromBody] CreateTestEnumDto dto, ITestsService s) => s.AddTestEnum(id, dto)).RequireQcPers();
-            apiGroup.MapPut("/tests/{id}/enums/reorder", (long id, [FromBody] List<ReorderTestEnumDto> dtos, ITestsService s) => s.ReorderTestEnums(id, dtos)).RequireQcPers();
-            apiGroup.MapPut("/tests/{id}/enums/{enumId}", (long id, long enumId, [FromBody] UpdateTestEnumDto dto, ITestsService s) => s.UpdateTestEnum(id, enumId, dto)).RequireQcPers();
-            apiGroup.MapDelete("/tests/{id}/enums/{enumId}", (long id, long enumId, ITestsService s) => s.DeleteTestEnum(id, enumId)).RequireQcPers();
             apiGroup.MapPost("/tests", ([FromBody] CreateTestDto dto, ITestsService s) => s.CreateTest(dto)).RequireQcPers();
             apiGroup.MapPut("/tests/reorder", ([FromBody] List<ReorderTestDto> dtos, ITestsService s) => s.ReorderTests(dtos)).RequireQcPers();
             apiGroup.MapPut("/tests/{id}", (long id, [FromBody] UpdateTestDto dto, ITestsService s) => s.UpdateTest(id, dto)).RequireQcPers();
@@ -972,6 +979,9 @@ namespace QCLab
 
             // Value Types
             apiGroup.MapGet("/value_types", (ITestsService s) => s.GetAllValueTypes());
+
+            // Test Structure Types
+            apiGroup.MapGet("/test_structure_types", (ITestsService s) => s.GetAllTestStructureTypes());
 
             // Worksheet Playground
             apiGroup.MapPost("/worksheet/calculate", async ([FromBody] WorksheetCalculateRequestDto dto, IWorksheetService s) =>

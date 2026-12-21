@@ -125,9 +125,10 @@ def register_report_routes(app):
                     measurement_item_blocks = []
                     for meas in group["measurements"]:
                         max_lines = 1
-                        test_val_map = {tv.testId: tv.values for tv in meas.testValues}
+                        test_val_map = {(tv.testId, getattr(tv, 'idx', 0)): tv.values for tv in meas.testValues}
                         for t in sheet_data.tests:
-                            vals = test_val_map.get(t.testId, [""])
+                            col_key = (t.testId, getattr(t, 'idx', 0))
+                            vals = test_val_map.get(col_key, test_val_map.get(t.testId, [""]))
                             if not vals:
                                 vals = [""]
                             if len(vals) > max_lines:
@@ -157,7 +158,8 @@ def register_report_routes(app):
                             ]
 
                             for t in sheet_data.tests:
-                                vals = test_val_map.get(t.testId, [""])
+                                col_key = (t.testId, getattr(t, 'idx', 0))
+                                vals = test_val_map.get(col_key, test_val_map.get(t.testId, [""]))
                                 if line_idx < len(vals):
                                     row_data.append(vals[line_idx])
                                 else:

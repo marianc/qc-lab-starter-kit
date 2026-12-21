@@ -6,11 +6,12 @@ export interface FormDto {
   isCancelled: boolean;
   isSubmitted: boolean;
   isValidated: boolean;
-  formParams: FormParamSimpleDto[];
+  formParamValues: FormParamValueSimpleDto[];
 }
 
-export interface FormParamSimpleDto {
+export interface FormParamValueSimpleDto {
   testId: number;
+  keyIdx: number;
   isCalculated: boolean;
   codeRelatedArrays: string | null;
   isRequired: boolean;
@@ -70,9 +71,10 @@ export interface FormConditionEvalDto {
   note: string | null;
 }
 
-export interface FormParamDto {
+export interface FormParamValueDto {
   formId: number;
   testId: number;
+  keyIdx: number;
   isCalculated: boolean;
   formula: string | null;
   codeRelatedArrays: string | null;
@@ -82,8 +84,9 @@ export interface FormParamDto {
   nrOrdCalc: number;
   code: string;
   name: string;
+  key: string;
   typeId: number;
-  isArray: boolean;
+  structureTypeId: number;
   unitName?: string | null;
   dependencies: string;
   isFormSubmitted: boolean;
@@ -93,13 +96,15 @@ export interface FormParamDto {
   evals: FormConditionEvalDto[];
 }
 
-export interface ReorderFormParamDto {
+export interface ReorderFormParamValueDto {
   testId: number;
+  keyIdx: number;
   nrOrd: number;
 }
 
-export interface BatchUpdateFormParamDto {
+export interface BatchUpdateFormParamValueDto {
   testId: number;
+  keyIdx: number;
   isCalculated: boolean;
   formula: string | null;
   codeRelatedArrays: string | null;
@@ -113,9 +118,9 @@ export interface BatchUpdateFormParamDto {
   evals: FormConditionEvalDto[];
 }
 
-export interface CreateFormParamDto extends BatchUpdateFormParamDto { }
+export interface CreateFormParamValueDto extends BatchUpdateFormParamValueDto { }
 
-export interface UpdateFormParamDto extends BatchUpdateFormParamDto { }
+export interface UpdateFormParamValueDto extends BatchUpdateFormParamValueDto { }
 
 export interface FormActionDto {
   commentsValidated?: string | null;

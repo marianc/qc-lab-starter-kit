@@ -24,6 +24,11 @@ public partial class FormConditionEval
     public long TestId { get; set; }
 
     /// <summary>
+    /// Foreign key component referencing public.form_params(form_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.
+    /// </summary>
+    public int KeyIdx { get; set; }
+
+    /// <summary>
     /// Test input value passed into the condition expression.
     /// </summary>
     public decimal Value { get; set; }
@@ -50,7 +55,9 @@ public partial class FormConditionEval
 
     public virtual Form Form { get; set; } = null!;
 
-    public virtual FormParam FormParam { get; set; } = null!;
+    public virtual FormParamValue FormParamValue { get; set; } = null!;
 
     public virtual Test Test { get; set; } = null!;
+
+    public virtual TestValue TestValue { get; set; } = null!;
 }

@@ -121,11 +121,11 @@ public class ReportsService : IReportsService
         var reportTests = await _context.ReportTests
             .Include(rt => rt.Measurement)
             .Include(rt => rt.Test)
-                .ThenInclude(t => t.Unit)
+                .ThenInclude(t => t.TestValues)
+                    .ThenInclude(tv => tv.Unit)
             .Include(rt => rt.Test)
-                .ThenInclude(t => t.TestEnums)
-            .Include(rt => rt.Test)
-                .ThenInclude(t => t.Type)
+                .ThenInclude(t => t.TestValues)
+                    .ThenInclude(tv => tv.Type)
             .Where(rt => rt.ReportId == id)
             .ToListAsync();
 
@@ -143,48 +143,107 @@ public class ReportsService : IReportsService
             {
                 var first = tGroup.First();
                 var test = first.Test;
-                string typeName = test.Type?.Name ?? "";
                 long nrOrd = test.NrOrd;
 
-                var dto = new ReportTestDto
+                if (test.StructureTypeId == 3) // Dictionary: each rt is an individual dictionary item (idx = key_idx)
                 {
-                    MeasurementId = mId,
-                    HasForm = hasForm,
-                    NrOrd = nrOrd,
-                    TestName = test.Name,
-                    TypeName = test.IsArray ? $"[{typeName}]" : typeName,
-                    UnitName = test.Unit?.Name,
-                };
+                    foreach (var rt in tGroup.OrderBy(r => r.Idx))
+                    {
+                        var tv = test.TestValues?.FirstOrDefault(v => v.KeyIdx == rt.Idx);
+                        string typeName = tv?.Type?.Name ?? "";
+                        string testName = test.GetFormattedName(rt.Idx);
 
-                var sortedResults = tGroup.OrderBy(rt => rt.Idx).ToList();
-                foreach (var rt in sortedResults)
-                {
-                    string displayVal = rt.Value.ToString();
-                    if (test.TypeId == 4) // Enum
-                    {
-                        var intVal = (long)rt.Value;
-                        var enumVal = test.TestEnums.FirstOrDefault(e => e.Value == intVal);
-                        if (enumVal != null) displayVal = enumVal.Name;
-                    }
-                    else if (test.TypeId == 3) // Boolean
-                    {
-                        displayVal = rt.Value == 1 ? "Yes" : "No";
-                    }
-                    else if (rt.Value % 1 == 0)
-                    {
-                        displayVal = rt.Value.ToString("F1");
-                    }
-                    dto.FormattedValues.Add(displayVal);
+                        var dto = new ReportTestDto
+                        {
+                            MeasurementId = mId,
+                            HasForm = hasForm,
+                            NrOrd = nrOrd,
+                            TestId = test.Id,
+                            Idx = (int)rt.Idx,
+                            TestName = testName,
+                            TypeName = typeName,
+                            UnitName = tv?.Unit?.Name
+                        };
 
-                    string uncertaintyDisplay = "";
-                    if (rt.UncertaintyValue.HasValue && rt.CoverageFactorK.HasValue)
-                    {
-                        uncertaintyDisplay = $"±{rt.UncertaintyValue.Value.ToString("G29")} (k = {rt.CoverageFactorK.Value.ToString("G29")})";
+                        string displayVal = rt.Value.ToString();
+                        if (tv?.TypeId == 4) // Enum
+                        {
+                            var intVal = (long)rt.Value;
+                            if (tv?.Enums != null && intVal >= 1 && intVal <= tv.Enums.Count)
+                            {
+                                displayVal = tv.Enums[(int)intVal - 1];
+                            }
+                        }
+                        else if (tv?.TypeId == 3) // Boolean
+                        {
+                            displayVal = rt.Value == 1 ? "Yes" : "No";
+                        }
+                        else if (rt.Value % 1 == 0)
+                        {
+                            displayVal = rt.Value.ToString("F1");
+                        }
+                        dto.FormattedValues.Add(displayVal);
+                        dto.Value = displayVal;
+
+                        string uncertaintyDisplay = "";
+                        if (rt.UncertaintyValue.HasValue && rt.CoverageFactorK.HasValue)
+                        {
+                            uncertaintyDisplay = $"±{rt.UncertaintyValue.Value.ToString("G29")} (k = {rt.CoverageFactorK.Value.ToString("G29")})";
+                        }
+                        dto.UncertaintyValues.Add(uncertaintyDisplay);
+
+                        processedTests.Add(dto);
                     }
-                    dto.UncertaintyValues.Add(uncertaintyDisplay);
                 }
-                dto.Value = string.Join(", ", dto.FormattedValues);
-                processedTests.Add(dto);
+                else // Scalar or Array
+                {
+                    var tv0 = test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+                    string typeName = tv0?.Type?.Name ?? "";
+                    if (test.StructureTypeId == 2) typeName = $"[{typeName}]";
+
+                    var sortedResults = tGroup.OrderBy(rt => rt.Idx).ToList();
+                    var dto = new ReportTestDto
+                    {
+                        MeasurementId = mId,
+                        HasForm = hasForm,
+                        NrOrd = nrOrd,
+                        TestId = test.Id,
+                        Idx = (int)(sortedResults.FirstOrDefault()?.Idx ?? 0),
+                        TestName = test.Name,
+                        TypeName = typeName,
+                        UnitName = tv0?.Unit?.Name,
+                    };
+                    foreach (var rt in sortedResults)
+                    {
+                        string displayVal = rt.Value.ToString();
+                        if (tv0?.TypeId == 4) // Enum
+                        {
+                            var intVal = (long)rt.Value;
+                            if (tv0?.Enums != null && intVal >= 1 && intVal <= tv0.Enums.Count)
+                            {
+                                displayVal = tv0.Enums[(int)intVal - 1];
+                            }
+                        }
+                        else if (tv0?.TypeId == 3) // Boolean
+                        {
+                            displayVal = rt.Value == 1 ? "Yes" : "No";
+                        }
+                        else if (rt.Value % 1 == 0)
+                        {
+                            displayVal = rt.Value.ToString("F1");
+                        }
+                        dto.FormattedValues.Add(displayVal);
+
+                        string uncertaintyDisplay = "";
+                        if (rt.UncertaintyValue.HasValue && rt.CoverageFactorK.HasValue)
+                        {
+                            uncertaintyDisplay = $"±{rt.UncertaintyValue.Value.ToString("G29")} (k = {rt.CoverageFactorK.Value.ToString("G29")})";
+                        }
+                        dto.UncertaintyValues.Add(uncertaintyDisplay);
+                    }
+                    dto.Value = string.Join(", ", dto.FormattedValues);
+                    processedTests.Add(dto);
+                }
             }
         }
 
@@ -350,18 +409,14 @@ public class ReportsService : IReportsService
             var tests = await _context.Materials
                 .Where(m => m.Id == mat.Id)
                 .SelectMany(m => m.Tests)
-                .Include(t => t.Type)
-                .Include(t => t.Unit)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Type)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Unit)
                 .OrderBy(t => t.NrOrd)
                 .ToListAsync();
 
-            var testColumns = tests.Select(t => new TestColumnDto
-            {
-                TestId = t.Id,
-                Name = t.Name,
-                NrOrd = t.NrOrd
-            }).ToList();
-
+            var testColumns = BuildTestColumns(tests);
             var rows = await BuildExportRows(matGroup.ToList(), tests);
 
             sheets.Add(new SheetExportDto
@@ -391,18 +446,14 @@ public class ReportsService : IReportsService
             var tests = await _context.Materials
                 .Where(m => m.Id == mat.Id)
                 .SelectMany(m => m.Tests)
-                .Include(t => t.Type)
-                .Include(t => t.Unit)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Type)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Unit)
                 .OrderBy(t => t.NrOrd)
                 .ToListAsync();
 
-            var testColumns = tests.Select(t => new TestColumnDto
-            {
-                TestId = t.Id,
-                Name = t.Name,
-                NrOrd = t.NrOrd
-            }).ToList();
-
+            var testColumns = BuildTestColumns(tests);
             var rows = await BuildExportRows(matGroup.ToList(), tests);
 
             sheets.Add(new SheetExportDto
@@ -432,18 +483,14 @@ public class ReportsService : IReportsService
             var tests = await _context.Categories
                 .Where(c => c.Id == cat.Id)
                 .SelectMany(c => c.Tests)
-                .Include(t => t.Type)
-                .Include(t => t.Unit)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Type)
+                .Include(t => t.TestValues)
+                    .ThenInclude(tv => tv.Unit)
                 .OrderBy(t => t.NrOrd)
                 .ToListAsync();
 
-            var testColumns = tests.Select(t => new TestColumnDto
-            {
-                TestId = t.Id,
-                Name = t.Name,
-                NrOrd = t.NrOrd
-            }).ToList();
-
+            var testColumns = BuildTestColumns(tests);
             var rows = await BuildExportRows(catGroup.ToList(), tests, isCategory: true);
 
             sheets.Add(new SheetExportDto
@@ -474,13 +521,44 @@ public class ReportsService : IReportsService
         return await response.Content.ReadAsByteArrayAsync();
     }
 
+    private static List<TestColumnDto> BuildTestColumns(IEnumerable<Test> tests)
+    {
+        var testColumns = new List<TestColumnDto>();
+        foreach (var t in tests)
+        {
+            if (t.StructureTypeId == 3 && t.TestValues != null && t.TestValues.Any())
+            {
+                foreach (var tv in t.TestValues.OrderBy(v => v.KeyIdx))
+                {
+                    testColumns.Add(new TestColumnDto
+                    {
+                        TestId = t.Id,
+                        Idx = tv.KeyIdx,
+                        Name = t.GetFormattedName(tv.KeyIdx),
+                        NrOrd = t.NrOrd
+                    });
+                }
+            }
+            else
+            {
+                testColumns.Add(new TestColumnDto
+                {
+                    TestId = t.Id,
+                    Idx = 0,
+                    Name = t.Name,
+                    NrOrd = t.NrOrd
+                });
+            }
+        }
+        return testColumns;
+    }
+
     private async Task<List<ReportExportRowDto>> BuildExportRows(List<Report> reports, List<Test> applicableTests, bool isCategory = false)
     {
         var reportIds = reports.Select(r => r.Id).ToList();
         var reportTests = await _context.ReportTests
             .Include(rt => rt.Measurement)
             .Include(rt => rt.Test)
-                .ThenInclude(t => t.TestEnums)
             .Where(rt => reportIds.Contains(rt.ReportId))
             .ToListAsync();
 
@@ -507,39 +585,86 @@ public class ReportsService : IReportsService
 
                 foreach (var test in applicableTests)
                 {
-                    var tResults = mGroup.Where(rt => rt.TestId == test.Id).OrderBy(rt => rt.Idx).ToList();
-                    var formattedValues = new List<string>();
-
-                    foreach (var rt in tResults)
+                    var tv0 = test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+                    if (test.StructureTypeId == 3 && test.TestValues != null && test.TestValues.Any())
                     {
-                        string displayVal = rt.Value.ToString();
-                        if (test.TypeId == 4) // Enum
+                        foreach (var tv in test.TestValues.OrderBy(v => v.KeyIdx))
                         {
-                            var intVal = (long)rt.Value;
-                            var enumVal = test.TestEnums.FirstOrDefault(e => e.Value == intVal);
-                            if (enumVal != null) displayVal = enumVal.Name;
+                            var rt = mGroup.FirstOrDefault(r => r.TestId == test.Id && r.Idx == tv.KeyIdx);
+                            var formattedValues = new List<string>();
+                            if (rt != null)
+                            {
+                                string displayVal = rt.Value.ToString();
+                                if (tv.TypeId == 4) // Enum
+                                {
+                                    var intVal = (long)rt.Value;
+                                    if (tv.Enums != null && intVal >= 1 && intVal <= tv.Enums.Count)
+                                    {
+                                        displayVal = tv.Enums[(int)intVal - 1];
+                                    }
+                                }
+                                else if (tv.TypeId == 3) // Boolean
+                                {
+                                    displayVal = rt.Value == 1 ? "Yes" : "No";
+                                }
+                                else if (rt.Value % 1 == 0)
+                                {
+                                    displayVal = rt.Value.ToString("F1");
+                                }
+                                formattedValues.Add(displayVal);
+                            }
+                            else
+                            {
+                                formattedValues.Add("");
+                            }
+
+                            testValueDtos.Add(new ReportTestValueDto
+                            {
+                                TestId = test.Id,
+                                Idx = tv.KeyIdx,
+                                Values = formattedValues
+                            });
                         }
-                        else if (test.TypeId == 3) // Boolean
-                        {
-                            displayVal = rt.Value == 1 ? "Yes" : "No";
-                        }
-                        else if (rt.Value % 1 == 0)
-                        {
-                            displayVal = rt.Value.ToString("F1");
-                        }
-                        formattedValues.Add(displayVal);
                     }
-
-                    if (!formattedValues.Any())
+                    else
                     {
-                        formattedValues.Add("");
+                        var tResults = mGroup.Where(rt => rt.TestId == test.Id).OrderBy(rt => rt.Idx).ToList();
+                        var formattedValues = new List<string>();
+
+                        foreach (var rt in tResults)
+                        {
+                            string displayVal = rt.Value.ToString();
+                            if (tv0?.TypeId == 4) // Enum
+                            {
+                                var intVal = (long)rt.Value;
+                                if (tv0?.Enums != null && intVal >= 1 && intVal <= tv0.Enums.Count)
+                                {
+                                    displayVal = tv0.Enums[(int)intVal - 1];
+                                }
+                            }
+                            else if (tv0?.TypeId == 3) // Boolean
+                            {
+                                displayVal = rt.Value == 1 ? "Yes" : "No";
+                            }
+                            else if (rt.Value % 1 == 0)
+                            {
+                                displayVal = rt.Value.ToString("F1");
+                            }
+                            formattedValues.Add(displayVal);
+                        }
+
+                        if (!formattedValues.Any())
+                        {
+                            formattedValues.Add("");
+                        }
+
+                        testValueDtos.Add(new ReportTestValueDto
+                        {
+                            TestId = test.Id,
+                            Idx = 0,
+                            Values = formattedValues
+                        });
                     }
-
-                    testValueDtos.Add(new ReportTestValueDto
-                    {
-                        TestId = test.Id,
-                        Values = formattedValues
-                    });
                 }
 
                 resultRows.Add(new ReportExportRowDto

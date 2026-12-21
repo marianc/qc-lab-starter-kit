@@ -25,8 +25,26 @@ public class WorksheetTestItemDto
     [JsonPropertyName("enums")]
     public List<string>? Enums { get; set; }
 
+    [JsonPropertyName("structure_type_id")]
+    public int StructureTypeId { get; set; } = 1; // 1 = scalar, 2 = array, 3 = dictionary
+
     [JsonPropertyName("is_array")]
     public bool IsArray { get; set; }
+
+    [JsonPropertyName("dictionary_code")]
+    public string? DictionaryCode { get; set; }
+
+    [JsonPropertyName("dictionary_name")]
+    public string? DictionaryName { get; set; }
+
+    [JsonPropertyName("dictionary_description")]
+    public string? DictionaryDescription { get; set; }
+
+    [JsonPropertyName("key")]
+    public string? Key { get; set; }
+
+    [JsonPropertyName("note")]
+    public string? Note { get; set; }
 
     [JsonPropertyName("for_certification")]
     public bool ForCertification { get; set; }

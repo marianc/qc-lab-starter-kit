@@ -16,6 +16,7 @@ import SelectReagentLotsDialog from './SelectReagentLotsDialog';
 import MeasurementTestDialog from './MeasurementTestDialog';
 import MeasurementMultipleTestsDialog from './MeasurementMultipleTestsDialog';
 import type { TestDto, TestEquipmentDto } from '@/types/test';
+import { isArrayTest, getTestTypeName, getTestUnitName, getTestTypeId, getTestEnums, formatTestDisplayName, getTestValueTypeName, getTestValueTypeId, getTestValueEnums } from '@/types/test';
 import type { MeasurementSopVersionDto, SopDto } from '@/types/sop';
 import type { EquipmentDto } from '@/types/equipment';
 import type { FormDto } from '@/types/form';
@@ -23,7 +24,7 @@ import type { ReceptionDetailDto } from '@/types/reception';
 import type { MeasurementTestDetailDto, MeasurementTestDto, MeasurementReagentLotDto, MeasurementApplicableReagentLotDto } from '@/types/measurement';
 import measurementsService from '@/services/measurementsService';
 import equipmentsService from '@/services/equipmentsService';
-import { formatDate } from '@/lib/utils';
+import { formatDate, getEnumItems } from '@/lib/utils';
 import styles from './TestResultsDetailView.module.css';
 
 interface Props {
@@ -45,7 +46,7 @@ const TestResultsDetailView: React.FC<Props> = ({
 }) => {
   const { user: currentUser } = useAuthStore();
   const [measurement, setMeasurement] = useState<MeasurementTestDetailDto | null>(null);
-  const [applicableTests, setApplicableTests] = useState<{id: number, name: string}[]>([]);
+  const [applicableTests, setApplicableTests] = useState<{id: number, keyIdx: number, name: string}[]>([]);
   const [associatedEquipments, setAssociatedEquipments] = useState<TestEquipmentDto[]>([]);
   const [associatedSopVersions, setAssociatedSopVersions] = useState<MeasurementSopVersionDto[]>([]);
   const [associatedReagentLots, setAssociatedReagentLots] = useState<MeasurementReagentLotDto[]>([]);
@@ -73,12 +74,28 @@ const TestResultsDetailView: React.FC<Props> = ({
       const data = await measurementsService.getMeasurementTest(measurementId);
       setMeasurement(data);
       
-      const appTests = allTests
-        .filter(t => reception.applicableTests.includes(t.id))
-        .map(t => ({ 
-          id: t.id, 
-          name: `${t.name} (${t.isArray ? `[${t.typeName}]` : t.typeName})` 
-        }));
+      const appTests: { id: number; keyIdx: number; name: string }[] = [];
+      for (const t of allTests.filter(t => reception.applicableTests.includes(t.id))) {
+        if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
+          for (const tv of t.testValues) {
+            const displayName = formatTestDisplayName(t, tv.keyIdx);
+            const typeName = getTestValueTypeName(t, tv.keyIdx);
+            appTests.push({
+              id: t.id,
+              keyIdx: tv.keyIdx,
+              name: `${displayName} (${typeName})`
+            });
+          }
+        } else {
+          const displayName = formatTestDisplayName(t, 0);
+          const typeName = getTestValueTypeName(t, 0);
+          appTests.push({
+            id: t.id,
+            keyIdx: 0,
+            name: `${displayName} (${typeName})`
+          });
+        }
+      }
       setApplicableTests(appTests);
 
       const equipments = await measurementsService.getMeasurementEquipments(measurementId);
@@ -145,28 +162,36 @@ const TestResultsDetailView: React.FC<Props> = ({
     }
   };
 
-  const getTestName = (testId: number) => {
+  const getTestName = (testId: number, keyIdx: number = 0) => {
     const test = allTests.find(t => t.id === testId);
     if (!test) return 'Unknown';
-    return `${test.name} (${test.isArray ? `[${test.typeName}]` : test.typeName})`;
+    const displayName = formatTestDisplayName(test, keyIdx);
+    const typeName = getTestValueTypeName(test, keyIdx);
+    return `${displayName} (${typeName})`;
   };
 
-  const getTestUnit = (testId: number) => {
+  const getTestUnit = (testId: number, keyIdx: number = 0) => {
     const test = allTests.find(t => t.id === testId);
-    return test?.unitName || '';
+    if (!test) return '-';
+    const tv = test.testValues?.find(v => v.keyIdx === keyIdx) || test.testValues?.[keyIdx];
+    const unitName = tv?.unitName;
+    return unitName && unitName.trim() !== '' ? unitName : '-';
   };
 
   const getFormattedValues = (test: MeasurementTestDto) => {
     const details = allTests.find(t => t.id === test.testId);
+    const keyIdx = test.keyIdx ?? 0;
     let values: any[] = Array.isArray(test.value) ? test.value : [test.value];
 
     if (!details) return values.map(v => v?.toString() || '-');
 
     return values.map(v => {
       if (v === null || v === undefined || v === '') return '-';
-      if (details.typeId === 3) return v === 1 || v === true || v.toString().toLowerCase() === 'true' ? 'Yes' : 'No';
-      if (details.typeId === 4 && details.enums) {
-        const entry = details.enums.find(e => e.value.toString() === v.toString());
+      const tid = getTestValueTypeId(details, keyIdx);
+      if (tid === 3) return v === 1 || v === true || v.toString().toLowerCase() === 'true' ? 'Yes' : 'No';
+      const enums = getTestValueEnums(details, keyIdx);
+      if (tid === 4 && enums) {
+        const entry = getEnumItems(enums).find(e => e.value.toString() === v.toString());
         return entry ? entry.name : v.toString();
       }
       return v.toString();
@@ -174,7 +199,7 @@ const TestResultsDetailView: React.FC<Props> = ({
   };
 
   const openAddDialog = () => {
-    setEditableTest({ testId: 0, value: 0, note: null });
+    setEditableTest({ testId: 0, keyIdx: 0, value: 0, note: null });
     setShowDialog(true);
   };
 
@@ -188,7 +213,7 @@ const TestResultsDetailView: React.FC<Props> = ({
     
     try {
       const tests = [...(measurement.tests || [])];
-      const existingIdx = tests.findIndex(t => t.testId === savedTest.testId);
+      const existingIdx = tests.findIndex(t => t.testId === savedTest.testId && (t.keyIdx ?? 0) === (savedTest.keyIdx ?? 0));
       if (existingIdx > -1) {
         tests[existingIdx] = savedTest;
       } else {
@@ -244,7 +269,7 @@ const TestResultsDetailView: React.FC<Props> = ({
     if (!measurement || !currentUser || !testToDelete) return;
 
     try {
-      const newTests = measurement.tests?.filter(t => t.testId !== testToDelete.testId) || [];
+      const newTests = measurement.tests?.filter(t => !(t.testId === testToDelete.testId && (t.keyIdx ?? 0) === (testToDelete.keyIdx ?? 0))) || [];
       if (newTests.length === 0) {
         // On deleting the last test record, delete the entire measurement and close detail view
         await measurementsService.deleteMeasurement(measurement.id);
@@ -299,7 +324,8 @@ const TestResultsDetailView: React.FC<Props> = ({
   if (!measurement) return <div>Loading measurement details...</div>;
 
   const availableTestsForDialog = applicableTests.filter(t => 
-    t.id === editableTest?.testId || !measurement.tests?.some(mt => mt.testId === t.id)
+    (t.id === editableTest?.testId && t.keyIdx === (editableTest?.keyIdx ?? 0)) || 
+    !measurement.tests?.some(mt => mt.testId === t.id && (mt.keyIdx ?? 0) === t.keyIdx)
   );
 
   return (
@@ -348,24 +374,27 @@ const TestResultsDetailView: React.FC<Props> = ({
               </tr>
             </thead>
             <tbody>
-              {measurement.tests?.map((test, idx) => (
-                <tr key={idx}>
-                  <td>{getTestName(test.testId)}</td>
-                  <td>{getTestUnit(test.testId)}</td>
-                  <td>
-                    {getFormattedValues(test).map((val, vidx) => (
-                      <div key={vidx}>{val}</div>
-                    ))}
-                  </td>
-                  <td>{test.note}</td>
-                  {!measurement.isReadonly && (
+              {measurement.tests?.map((test, idx) => {
+                const keyIdx = test.keyIdx ?? 0;
+                return (
+                  <tr key={idx}>
+                    <td>{getTestName(test.testId, keyIdx)}</td>
+                    <td>{getTestUnit(test.testId, keyIdx)}</td>
                     <td>
-                      <button onClick={() => openEditDialog(test)} className="action-button edit-button small-button">Edit</button>
-                      <button onClick={() => promptDeleteTest(test)} className="action-button delete-button small-button">Delete</button>
+                      {getFormattedValues(test).map((val, vidx) => (
+                        <div key={vidx}>{val}</div>
+                      ))}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    <td>{test.note}</td>
+                    {!measurement.isReadonly && (
+                      <td>
+                        <button onClick={() => openEditDialog(test)} className="action-button edit-button small-button">Edit</button>
+                        <button onClick={() => promptDeleteTest(test)} className="action-button delete-button small-button">Delete</button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
 

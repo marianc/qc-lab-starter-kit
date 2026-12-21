@@ -26,7 +26,7 @@ export interface CategoryTestDto {
   name: string;
   code: string;
   typeId: number;
-  isArray: boolean;
+  structureTypeId: number;
   typeName: string;
   nrOrd: number;
 }

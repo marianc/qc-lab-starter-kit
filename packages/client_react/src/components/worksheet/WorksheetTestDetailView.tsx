@@ -8,6 +8,7 @@ import {
   DetailItem
 } from '@/components/common/ui';
 import type { WorksheetTestItem } from '@/types/worksheet';
+import { getStructureTypeLabel } from '@/types/worksheet';
 import styles from './WorksheetTestDetailView.module.css';
 import worksheetStyles from '@/pages/worksheet/WorksheetPage.module.css';
 
@@ -40,8 +41,16 @@ const WorksheetTestDetailView: React.FC<WorksheetTestDetailViewProps> = ({
                   value={item.enums.map((en, idx) => `[${idx + 1}] ${en}`).join('\n')} 
                 />
               )}
-              <DetailItem label="Is Array" value={item.is_array ? "Yes" : "No"} />
-              {item.is_array && !item.formula && (
+              <DetailItem label="Structure Type" value={getStructureTypeLabel(item.structure_type_id)} />
+              {item.structure_type_id === 3 && (
+                <>
+                  <DetailItem label="Dictionary Name" value={item.dictionary_name || '-'} />
+                  <DetailItem label="Dictionary Code" value={item.dictionary_code || '-'} />
+                  <DetailItem label="Dictionary Key" value={item.key || '-'} />
+                  <DetailItem label="Dictionary Note" value={item.note || '-'} />
+                </>
+              )}
+              {item.structure_type_id === 2 && !item.formula && (
                 <DetailItem label="Code Related Arrays" value={item.code_related_arrays || '-'} />
               )}
             </DetailColumn>

@@ -4,6 +4,7 @@ from typing import List, Optional
 class SpecTestItemDto(BaseModel):
     model_config = ConfigDict(extra='allow')
     testName: Optional[str] = ""
+    keyIdx: Optional[int] = 0
     unitName: Optional[str] = None
     condition: Optional[str] = ""
     note: Optional[str] = None

@@ -51,27 +51,28 @@ public class MeasurementsService : IMeasurementsService
                 .ThenBy(mt => mt.Idx)
                 .ToListAsync();
 
-            var testsGrouped = testsRows.GroupBy(t => t.TestId);
-            foreach (var group in testsGrouped)
+            var arrayGroups = testsRows.Where(tr => tr.Test.StructureTypeId == 2).GroupBy(tr => tr.TestId);
+            foreach (var group in arrayGroups)
             {
                 var first = group.First();
-                var isArray = first.Test.IsArray;
-                object finalValue;
-                
-                if (isArray)
-                {
-                    finalValue = group.Select(g => g.Value).ToList();
-                }
-                else
-                {
-                    finalValue = group.Any() ? group.First().Value : 0;
-                }
-
                 dto.Tests.Add(new MeasurementTestDto
                 {
                     TestId = first.TestId,
+                    KeyIdx = 0,
                     Note = first.Note,
-                    Value = finalValue
+                    Value = group.Select(g => g.Value).ToList()
+                });
+            }
+
+            var nonArrayRows = testsRows.Where(tr => tr.Test.StructureTypeId != 2);
+            foreach (var tr in nonArrayRows)
+            {
+                dto.Tests.Add(new MeasurementTestDto
+                {
+                    TestId = tr.TestId,
+                    KeyIdx = tr.Idx,
+                    Note = tr.Note,
+                    Value = tr.Value
                 });
             }
 
@@ -107,7 +108,7 @@ public class MeasurementsService : IMeasurementsService
             };
 
             var formId = measurement.FormId.Value;
-            var formParamsSchema = await _formsService.GetFormParams(formId);
+            var formParamsSchema = await _formsService.GetFormParamValues(formId);
 
             var measurementParams = await _context.MeasurementParams
                 .Where(mp => mp.MeasurementId == measurementId && mp.FormId == formId)
@@ -125,12 +126,29 @@ public class MeasurementsService : IMeasurementsService
                 else dto.MeasurementData[param.Code] = value;
             }
 
+            var flatCondParams = measurementParams.Select(mp => new MeasurementFlatData { 
+                TestId = mp.TestId, 
+                Idx = mp.Idx, 
+                Value = mp.IsConformingCondition ? 1m : 0m 
+            }).ToList();
+
+            var condDataDict = FormEvalMapper.MapFlatToDict(flatCondParams, formParamsSchema.Where(fps => fps.HasCondition).ToList());
+
+            foreach (var param in formParamsSchema)
+            {
+                if (param.HasCondition && !string.IsNullOrEmpty(param.Condition))
+                {
+                    object? condVal = condDataDict.TryGetValue(param.Code, out var cval) ? cval : null;
+                    dto.ConditionPass[param.Code] = FormEvalMapper.ConvertToConditionPassValue(condVal);
+                }
+            }
+
             var crmSelections = new Dictionary<string, CrmSelectionDto>();
             foreach (var mp in measurementParams)
             {
                 if (mp.CertifiedReferenceCertificateId.HasValue || mp.CertifiedReferenceControlCodeId.HasValue)
                 {
-                    var paramSchema = formParamsSchema.FirstOrDefault(p => p.TestId == mp.TestId);
+                    var paramSchema = formParamsSchema.FirstOrDefault(p => p.TestId == mp.TestId && (p.StructureTypeId == 2 || p.KeyIdx == mp.Idx));
                     if (paramSchema != null)
                     {
                         crmSelections[paramSchema.Code] = new CrmSelectionDto
@@ -224,7 +242,7 @@ public class MeasurementsService : IMeasurementsService
                 foreach (var testDto in dto.Tests)
                 {
                     var testInfo = await _context.Tests.FindAsync(testDto.TestId);
-                    var isArray = testInfo?.IsArray ?? false;
+                    var isArray = testInfo?.StructureTypeId == 2;
 
                     if (isArray && testDto.Value != null)
                     {
@@ -255,13 +273,13 @@ public class MeasurementsService : IMeasurementsService
                         else if (testDto.Value is JsonElement jes && jes.ValueKind == JsonValueKind.String) decimal.TryParse(jes.GetString(), out val);
                         else if (decimal.TryParse(testDto.Value.ToString(), out decimal parsedVal)) val = parsedVal;
 
-                        targetItems.Add((testDto.TestId, 0, val, testDto.Note));
+                        targetItems.Add((testDto.TestId, testDto.KeyIdx, val, testDto.Note));
                     }
                 }
             }
 
             var existingDict = existingTests.ToDictionary(mt => (mt.TestId, mt.Idx));
-            var targetDict = targetItems.ToDictionary(t => (t.TestId, t.Idx));
+            var targetDict = targetItems.GroupBy(t => (t.TestId, t.Idx)).ToDictionary(g => g.Key, g => g.First());
 
             // Step 3 & 4: Analyze 'existing' records
             foreach (var key in existingDict.Keys)
@@ -474,11 +492,11 @@ public class MeasurementsService : IMeasurementsService
             if (measurement.IsReadonly) throw new InvalidOperationException("Cannot modify a readonly measurement.");
 
             var testInfo = await _context.Tests.FindAsync(dto.TestId);
-            var isArray = testInfo?.IsArray ?? false;
+            var isArray = testInfo?.StructureTypeId == 2;
 
-            // Remove existing tests for this measurement and test ID to avoid conflicts
+            // Remove existing tests for this measurement and test ID and KeyIdx to avoid conflicts
             var existingTests = await _context.MeasurementTests
-                .Where(mt => mt.MeasurementId == id && mt.TestId == dto.TestId)
+                .Where(mt => mt.MeasurementId == id && mt.TestId == dto.TestId && (isArray || mt.Idx == dto.KeyIdx))
                 .ToListAsync();
             _context.MeasurementTests.RemoveRange(existingTests);
 
@@ -526,7 +544,7 @@ public class MeasurementsService : IMeasurementsService
                 {
                     MeasurementId = id,
                     TestId = dto.TestId,
-                    Idx = 0,
+                    Idx = isArray ? 0 : dto.KeyIdx,
                     Value = val,
                     Note = dto.Note,
                     UserCreatedId = userId,
@@ -936,7 +954,7 @@ public class MeasurementsService : IMeasurementsService
         measurement.DateReported = null;
         await _context.SaveChangesAsync();
 
-        var formParamsSchema = await _formsService.GetFormParams(formId);
+        var formParamsSchema = await _formsService.GetFormParamValues(formId);
 
         // 1. Prepare measurementData (Inputs)
         var inputParams = formParamsSchema.Where(p => !p.IsCalculated).ToList();
@@ -964,7 +982,7 @@ public class MeasurementsService : IMeasurementsService
             bool isConforming = true;
             long? certId = null;
             long? controlCodeId = null;
-            var formParam = formParamsSchema.FirstOrDefault(p => p.TestId == item.TestId);
+            var formParam = formParamsSchema.FirstOrDefault(p => p.TestId == item.TestId && (p.StructureTypeId == 2 || p.KeyIdx == item.Idx));
             if (formParam != null)
             {
                 if (formParam.HasCondition && !string.IsNullOrEmpty(formParam.Condition))
@@ -985,7 +1003,7 @@ public class MeasurementsService : IMeasurementsService
             bool isConforming = true;
             long? certId = null;
             long? controlCodeId = null;
-            var formParam = formParamsSchema.FirstOrDefault(p => p.TestId == item.TestId);
+            var formParam = formParamsSchema.FirstOrDefault(p => p.TestId == item.TestId && (p.StructureTypeId == 2 || p.KeyIdx == item.Idx));
             if (formParam != null)
             {
                 if (formParam.HasCondition && !string.IsNullOrEmpty(formParam.Condition))

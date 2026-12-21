@@ -18,6 +18,8 @@ export interface ReportTestDto {
   measurementId: number;
   hasForm: boolean;
   nrOrd: number;
+  testId: number;
+  idx?: number;
   testName: string;
   typeName: string;
   unitName?: string | null;
@@ -54,6 +56,7 @@ export interface PreviewTestRowDto {
   hasForm: boolean;
   nrOrd: number;
   testId: number;
+  idx?: number;
   testName: string;
   typeName: string;
   unitName?: string | null;

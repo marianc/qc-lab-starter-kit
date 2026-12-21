@@ -35,12 +35,12 @@ const specificationsService = {
     return response.data;
   },
 
-  updateSpecTest: async (id: number, testId: number, dto: UpdateSpecTestDto): Promise<void> => {
-    await apiClient.put<void>(`/api/specs/${id}/tests/${testId}`, dto);
+  updateSpecTest: async (id: number, testId: number, keyIdx: number = 0, dto: UpdateSpecTestDto): Promise<void> => {
+    await apiClient.put<void>(`/api/specs/${id}/tests/${testId}/${keyIdx}`, dto);
   },
 
-  deleteSpecTest: async (id: number, testId: number): Promise<void> => {
-    await apiClient.delete<void>(`/api/specs/${id}/tests/${testId}`);
+  deleteSpecTest: async (id: number, testId: number, keyIdx: number = 0): Promise<void> => {
+    await apiClient.delete<void>(`/api/specs/${id}/tests/${testId}/${keyIdx}`);
   },
 
   deleteSpec: async (id: number): Promise<void> => {

@@ -171,25 +171,34 @@ public class MaterialsService : IMaterialsService
     // GET /materials/{id}/tests
     public async Task<List<MaterialTestDto>> GetMaterialTests(long id)
     {
-        var tests = await _context.Materials
+        var material = await _context.Materials
             .Where(m => m.Id == id)
-            .SelectMany(m => m.Tests)
-            .Where(t => !t.IsParam)
-            .Include(t => t.Type)
-            .OrderBy(t => t.NrOrd)
-            .Select(t => new MaterialTestDto
-            {
-                Id = t.Id,
-                Name = t.Name,
-                Code = t.Code,
-                TypeId = t.TypeId,
-                IsArray = t.IsArray,
-                TypeName = t.Type.Name,
-                NrOrd = t.NrOrd
-            })
-            .ToListAsync();
+            .Include(m => m.Tests)
+                .ThenInclude(t => t.TestValues)
+                    .ThenInclude(tv => tv.Type)
+            .Include(m => m.Tests)
+                .ThenInclude(t => t.StructureType)
+            .FirstOrDefaultAsync();
 
-        return tests;
+        if (material == null) return new();
+
+        return material.Tests
+            .Where(t => !t.IsParam)
+            .OrderBy(t => t.NrOrd)
+            .Select(t => {
+                var firstTv = t.TestValues?.OrderBy(tv => tv.KeyIdx).FirstOrDefault();
+                return new MaterialTestDto
+                {
+                    Id = t.Id,
+                    Name = t.Name,
+                    Code = t.Code,
+                    TypeId = firstTv?.TypeId ?? 1,
+                    StructureTypeId = t.StructureTypeId,
+                    TypeName = firstTv?.Type?.Name ?? "",
+                    NrOrd = t.NrOrd
+                };
+            })
+            .ToList();
     }
 
     // PUT /materials/{id}/tests

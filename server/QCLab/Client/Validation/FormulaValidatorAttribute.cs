@@ -8,7 +8,7 @@ public class FormulaValidatorAttribute : ValidationAttribute
 {
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
-        var dto = (FormParamDto)validationContext.ObjectInstance;
+        var dto = (FormParamValueDto)validationContext.ObjectInstance;
         
         // 2. The formula is required only if 'is_calculated' field is true
         string? formula = value as string;

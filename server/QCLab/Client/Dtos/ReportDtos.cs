@@ -47,6 +47,8 @@ public class ReportTestDto
     public long MeasurementId { get; set; }
     public bool HasForm { get; set; }
     public long NrOrd { get; set; }
+    public long TestId { get; set; }
+    public int Idx { get; set; }
     public string TestName { get; set; } = string.Empty;
     public string TypeName { get; set; } = string.Empty;
     public string? UnitName { get; set; }
@@ -77,6 +79,7 @@ public class PreviewTestRowDto
     public bool HasForm { get; set; }
     public long NrOrd { get; set; }
     public long TestId { get; set; }
+    public int Idx { get; set; }
     public string TestName { get; set; } = string.Empty;
     public string TypeName { get; set; } = string.Empty;
     public string? UnitName { get; set; }
@@ -95,6 +98,7 @@ public class CancelReportDto
 public class TestColumnDto
 {
     public long TestId { get; set; }
+    public int Idx { get; set; }
     public string Name { get; set; } = string.Empty;
     public long NrOrd { get; set; }
 }
@@ -102,6 +106,7 @@ public class TestColumnDto
 public class ReportTestValueDto
 {
     public long TestId { get; set; }
+    public int Idx { get; set; }
     public List<string> Values { get; set; } = new();
 }
 

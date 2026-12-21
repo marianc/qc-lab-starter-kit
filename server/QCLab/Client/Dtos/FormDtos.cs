@@ -75,6 +75,7 @@ public class FormConditionEvalDto
     public long Id { get; set; }
     public long FormId { get; set; }
     public long TestId { get; set; }
+    public int KeyIdx { get; set; }
     public decimal Value { get; set; }
     public decimal? Result { get; set; }
     public decimal ExpectedResult { get; set; }
@@ -82,10 +83,11 @@ public class FormConditionEvalDto
     public string? Note { get; set; }
 }
 
-public class FormParamDto
+public class FormParamValueDto
 {
     public long FormId { get; set; }
     public long TestId { get; set; }
+    public int KeyIdx { get; set; }
     public bool IsCalculated { get; set; }
 
     [FormulaValidator]
@@ -99,8 +101,9 @@ public class FormParamDto
     public long NrOrdCalc { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string Key { get; set; } = string.Empty;
     public long TypeId { get; set; }
-    public bool IsArray { get; set; }
+    public long StructureTypeId { get; set; }
     public string Dependencies { get; set; } = string.Empty;
     public bool IsFormSubmitted { get; set; }
 
@@ -111,15 +114,17 @@ public class FormParamDto
     public List<FormConditionEvalDto> Evals { get; set; } = new();
 }
 
-public class ReorderFormParamDto
+public class ReorderFormParamValueDto
 {
     public long TestId { get; set; }
+    public int KeyIdx { get; set; }
     public long NrOrd { get; set; }
 }
 
-public class BatchUpdateFormParamDto
+public class BatchUpdateFormParamValueDto
 {
     public long TestId { get; set; }
+    public int KeyIdx { get; set; }
     public bool IsCalculated { get; set; }
     public string? Formula { get; set; }
     [RegularExpression(@"^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$" , ErrorMessage = "Code must start with a letter, end with an alphanumeric character, contain only alphanumeric characters and underscores, and cannot have consecutive underscores.")]
@@ -136,9 +141,9 @@ public class BatchUpdateFormParamDto
     public List<FormConditionEvalDto> Evals { get; set; } = new();
 }
 
-public class CreateFormParamDto : BatchUpdateFormParamDto { }
+public class CreateFormParamValueDto : BatchUpdateFormParamValueDto { }
 
-public class UpdateFormParamDto : BatchUpdateFormParamDto { }
+public class UpdateFormParamValueDto : BatchUpdateFormParamValueDto { }
 
 public class FormActionDto
 {

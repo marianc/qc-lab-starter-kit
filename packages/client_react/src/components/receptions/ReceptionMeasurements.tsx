@@ -13,10 +13,13 @@ import TestingFormA from './measurements/TestingFormA';
 import styles from './ReceptionMeasurements.module.css';
 import type { ApplicableFormDto, ReceptionDetailDto } from '@/types/reception';
 import type { TestDto } from '@/types/test';
+import { isArrayTest, getTestTypeName, getTestUnitName, getTestTypeId, getTestEnums, formatTestDisplayName, getTestValueTypeName, getTestValueTypeId, getTestValueEnums, getTestDisplayLabel } from '@/types/test';
 import type { FormDto } from '@/types/form';
 import type { MeasurementFormParamSchemaDto, MeasurementParamDetailDto, MeasurementTestDetailDto, MeasurementTestDto } from '@/types/measurement';
 import receptionsService from '@/services/receptionsService';
 import measurementsService from '@/services/measurementsService';
+import formsService from '@/services/formsService';
+import { getEnumItems } from '@/lib/utils';
 
 interface Props {
   reception: ReceptionDetailDto;
@@ -42,7 +45,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
   const [measurementTests, setMeasurementTests] = useState<MeasurementTestDetailDto[]>([]);
   const [measurementParams, setMeasurementParams] = useState<MeasurementParamDetailDto[]>([]);
   const [applicableForms, setApplicableForms] = useState<ApplicableFormDto[]>([]);
-  const [applicableTests, setApplicableTests] = useState<{id: number, name: string}[]>([]);
+  const [applicableTests, setApplicableTests] = useState<{id: number, keyIdx: number, name: string}[]>([]);
   const [selectedFormId, setSelectedFormId] = useState<number>(0);
   const [showAddTestDialog, setShowAddTestDialog] = useState(false);
   const [showAddMultipleTestsDialog, setShowAddMultipleTestsDialog] = useState(false);
@@ -63,28 +66,34 @@ const ReceptionMeasurements: React.FC<Props> = ({
       const tests = await receptionsService.getMeasurementTests(reception.id);
       const params = await receptionsService.getMeasurementParams(reception.id);
 
-      const enrichedParams = params.map(m => {
-        const form = allForms.find(f => f.id === m.formId); // Fixed Id to id
-        if (form) {
-          m.formParamsSchema = form.formParams.map(fp => { // Fixed FormParams to formParams
-            const test = allTests.find(t => t.id === fp.testId);
-            return {
-              testId: fp.testId,
-              code: test?.code || 'Unknown',
-              name: test?.name || 'Unknown',
-              typeId: test?.typeId || 0,
-              isParam: test?.isParam || false,
-              isArray: test?.isArray || false,
-              isCalculated: fp.isCalculated,
-              defaultValue: fp.defaultValue,
-              nrOrd: fp.nrOrd,
-              codeRelatedArrays: fp.codeRelatedArrays,
-              conditionNote: fp.conditionNote
-            } as MeasurementFormParamSchemaDto;
-          });
+      const enrichedParams = await Promise.all(params.map(async m => {
+        if (m.formId) {
+          try {
+            const formParams = await formsService.getFormParamValues(m.formId);
+            m.formParamsSchema = formParams.map(fp => {
+              const test = allTests.find(t => t.id === fp.testId);
+              return {
+                testId: fp.testId,
+                keyIdx: fp.keyIdx,
+                code: fp.code,
+                name: formatTestDisplayName(test, fp.keyIdx),
+                typeId: fp.typeId || (test ? (getTestTypeId(test) || 0) : 0),
+                isParam: test?.isParam || false,
+                structureTypeId: fp.structureTypeId || test?.structureTypeId || 1,
+                isCalculated: fp.isCalculated,
+                formula: fp.formula || null,
+                defaultValue: fp.defaultValue,
+                nrOrd: fp.nrOrd,
+                codeRelatedArrays: fp.codeRelatedArrays,
+                conditionNote: fp.conditionNote
+              } as MeasurementFormParamSchemaDto;
+            });
+          } catch (err) {
+            console.error(`Failed to fetch form param values for form ${m.formId}:`, err);
+          }
         }
         return m;
-      });
+      }));
 
       setMeasurementTests(tests);
       setMeasurementParams(enrichedParams);
@@ -109,12 +118,28 @@ const ReceptionMeasurements: React.FC<Props> = ({
   };
 
   const fetchApplicableTests = () => {
-    const tests = allTests
-      .filter(t => reception.applicableTests.includes(t.id))
-      .map(t => ({ 
-        id: t.id, 
-        name: `${t.name} (${t.isArray ? `[${t.typeName}]` : t.typeName})`
-      }));
+    const tests: { id: number; keyIdx: number; name: string }[] = [];
+    for (const t of allTests.filter(t => reception.applicableTests.includes(t.id))) {
+      if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
+        for (const tv of t.testValues) {
+          const displayName = formatTestDisplayName(t, tv.keyIdx);
+          const typeName = getTestValueTypeName(t, tv.keyIdx);
+          tests.push({
+            id: t.id,
+            keyIdx: tv.keyIdx,
+            name: `${displayName} (${typeName})`
+          });
+        }
+      } else {
+        const displayName = formatTestDisplayName(t, 0);
+        const typeName = getTestValueTypeName(t, 0);
+        tests.push({
+          id: t.id,
+          keyIdx: 0,
+          name: `${displayName} (${typeName})`
+        });
+      }
+    }
     setApplicableTests(tests);
   };
 
@@ -129,28 +154,32 @@ const ReceptionMeasurements: React.FC<Props> = ({
     }
   };
 
-  const getTestName = (testId: number) => {
-    const test = allTests.find(t => t.id === testId);
-    if (!test) return 'Unknown';
-    return `${test.name} (${test.isArray ? `[${test.typeName}]` : test.typeName})`;
+  const getTestName = (testId: number, keyIdx: number = 0) => {
+    return getTestDisplayLabel(allTests, testId, keyIdx);
   };
 
-  const getTestUnit = (testId: number) => {
+  const getTestUnit = (testId: number, keyIdx: number = 0) => {
     const test = allTests.find(t => t.id === testId);
-    return test?.unitName || '';
+    if (!test) return '-';
+    const tv = test.testValues?.find(v => v.keyIdx === keyIdx) || test.testValues?.[keyIdx];
+    const unitName = tv?.unitName;
+    return unitName && unitName.trim() !== '' ? unitName : '-';
   };
 
   const getFormattedValues = (test: MeasurementTestDto) => {
     const details = allTests.find(t => t.id === test.testId);
+    const keyIdx = test.keyIdx ?? 0;
     let values: any[] = Array.isArray(test.value) ? test.value : [test.value];
 
     if (!details) return values.map(v => v?.toString() || '-');
 
     return values.map(v => {
       if (v === null || v === undefined || v === '') return '-';
-      if (details.typeId === 3) return v === 1 || v === true || v.toString().toLowerCase() === 'true' ? 'Yes' : 'No';
-      if (details.typeId === 4 && details.enums) {
-        const entry = details.enums.find(e => e.value.toString() === v.toString());
+      const tid = getTestValueTypeId(details, keyIdx);
+      if (tid === 3) return v === 1 || v === true || v.toString().toLowerCase() === 'true' ? 'Yes' : 'No';
+      const enums = getTestValueEnums(details, keyIdx);
+      if (tid === 4 && enums) {
+        const entry = getEnumItems(enums).find(e => e.value.toString() === v.toString());
         return entry ? entry.name : v.toString();
       }
       return v.toString();
@@ -158,21 +187,39 @@ const ReceptionMeasurements: React.FC<Props> = ({
   };
 
   const getDisplayValues = (m: MeasurementParamDetailDto, p: MeasurementFormParamSchemaDto) => {
-    const val = m.measurementData[p.code] ?? m.calculatedResults[p.code];
+    const rawVal = p.isCalculated 
+      ? m.calculatedResults[p.code] 
+      : (m.measurementData[p.code] ?? m.calculatedResults[p.code]);
     const pass = m.conditionPass[p.code];
+
+    const test = allTests.find(t => t.id === p.testId);
+    const isDict = test?.structureTypeId === 3;
+    const tv = isDict ? test.testValues?.find(v => v.keyIdx === p.keyIdx) : null;
+    const dictKey = tv?.key || (isDict ? `k${p.keyIdx}` : null);
+
+    let val = isDict 
+      ? (rawVal && typeof rawVal === 'object' ? rawVal[dictKey!] : null)
+      : rawVal;
 
     if (val === null || val === undefined) return [{ value: '-', conditionPass: null }];
 
     let values: any[] = Array.isArray(val) ? val : [val];
-    let passes: any[] = Array.isArray(pass) ? pass : [pass];
+    let passes: any[] = [];
+    if (isDict) {
+      const pVal = (pass && typeof pass === 'object' && dictKey) ? pass[dictKey] : pass;
+      passes = [pVal];
+    } else {
+      passes = Array.isArray(pass) ? pass : [pass];
+    }
 
     return values.map((v, i) => {
       let displayValue = '-';
       if (v !== null && v !== undefined && v !== '') {
         if (p.typeId === 3) displayValue = v === 1 || v === true || v.toString().toLowerCase() === 'true' ? 'Yes' : 'No';
         else if (p.typeId === 4) {
-          const test = allTests.find(t => t.id === p.testId);
-          const entry = test?.enums?.find(e => e.value.toString() === v.toString());
+          const tvEnum = isDict ? tv : test?.testValues?.find(t => t.keyIdx === p.keyIdx) || test?.testValues?.[0];
+          const enums = tvEnum?.enums || (test ? getTestEnums(test) : null);
+          const entry = getEnumItems(enums).find(e => e.value.toString() === v.toString());
           displayValue = entry ? entry.name : v.toString();
         } else {
           displayValue = v.toString();
@@ -226,6 +273,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
       });
       await measurementsService.addMeasurementTest(res.id, {
         testId: t.testId,
+        keyIdx: t.keyIdx,
         value: t.value,
         note: t.note
       });
@@ -330,42 +378,45 @@ const ReceptionMeasurements: React.FC<Props> = ({
             <tbody>
               {[...measurementTests].sort((a, b) => a.id - b.id).map(m => (
                 <React.Fragment key={m.id}>
-                  {(m.tests || []).map((t, idx) => (
-                    <tr key={`${m.id}-${idx}`}>
-                      {idx === 0 && <td rowSpan={m.tests?.length}>{m.id}</td>}
-                      <td>{getTestName(t.testId)}</td>
-                      <td>{getTestUnit(t.testId)}</td>
-                      <td>
-                        {getFormattedValues(t).map((val, vidx) => (
-                          <div key={vidx}>{val}</div>
-                        ))}
-                      </td>
-                      <td>{t.note}</td>
-                      {idx === 0 && (
-                        <>
-                          <td rowSpan={m.tests?.length} title={m.comments || ''}>
-                            {m.comments && m.comments.length > 15 ? m.comments.substring(0, 15) + '...' : m.comments}
-                          </td>
-                          <td rowSpan={m.tests?.length}>
-                            <button 
-                              onClick={() => toggleReportedStatus(m.id)}
-                              className={`action-button ${m.isReported ? styles.buttonGreen : styles.buttonGray}`}
-                            >
-                              {m.isReported ? 'Yes' : 'No'}
-                            </button>
-                          </td>
-                          <td rowSpan={m.tests?.length}>
-                            <button 
-                              onClick={() => setDetailViewConfig({ type: 'results', measurementId: m.id })}
-                              className={`action-button ${m.isReadonly ? 'secondary' : 'edit-button'} small-button`}
-                            >
-                              {m.isReadonly ? 'View' : 'Edit'}
-                            </button>
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  ))}
+                  {(m.tests || []).map((t, idx) => {
+                    const keyIdx = t.keyIdx ?? 0;
+                    return (
+                      <tr key={`${m.id}-${idx}`}>
+                        {idx === 0 && <td rowSpan={m.tests?.length}>{m.id}</td>}
+                        <td>{getTestName(t.testId, keyIdx)}</td>
+                        <td>{getTestUnit(t.testId, keyIdx)}</td>
+                        <td>
+                          {getFormattedValues(t).map((val, vidx) => (
+                            <div key={vidx}>{val}</div>
+                          ))}
+                        </td>
+                        <td>{t.note}</td>
+                        {idx === 0 && (
+                          <>
+                            <td rowSpan={m.tests?.length} title={m.comments || ''}>
+                              {m.comments && m.comments.length > 15 ? m.comments.substring(0, 15) + '...' : m.comments}
+                            </td>
+                            <td rowSpan={m.tests?.length}>
+                              <button 
+                                onClick={() => toggleReportedStatus(m.id)}
+                                className={`action-button ${m.isReported ? styles.buttonGreen : styles.buttonGray}`}
+                              >
+                                {m.isReported ? 'Yes' : 'No'}
+                              </button>
+                            </td>
+                            <td rowSpan={m.tests?.length}>
+                              <button 
+                                onClick={() => setDetailViewConfig({ type: 'results', measurementId: m.id })}
+                                className={`action-button ${m.isReadonly ? 'secondary' : 'edit-button'} small-button`}
+                              >
+                                {m.isReadonly ? 'View' : 'Edit'}
+                              </button>
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    );
+                  })}
                 </React.Fragment>
               ))}
             </tbody>
@@ -415,7 +466,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
                         <div className={styles.measurementId}>{m.id}</div>
                         <div className={styles.cardContent}>
                           {m.formParamsSchema?.map(p => (
-                            <div className={styles.cardItem} key={p.testId}>
+                            <div className={styles.cardItem} key={`${p.code}-${p.keyIdx}-${p.isCalculated ? 'calc' : 'input'}`}>
                               <span className={styles.cardItemLabel}>
                                 {p.name}{p.isCalculated ? '*' : ''}{!p.isParam ? '!' : ''}:
                               </span>
@@ -471,7 +522,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
                       </thead>
                       <tbody>
                         {items[0]?.formParamsSchema?.map(p => (
-                          <tr key={p.code}>
+                          <tr key={`${p.code}-${p.keyIdx}-${p.isCalculated ? 'calc' : 'input'}`}>
                             <td className={styles.tableTestHeaderCol}>
                               <strong>{p.name}</strong>
                               {p.isCalculated ? '*' : ''}

@@ -14,14 +14,16 @@ import {
   NotificationDialog 
 } from '../../common';
 import FormDialog from './FormDialog';
-import FormParamDialog from './FormParamDialog';
+import FormParamValueDialog from './FormParamValueDialog';
 import FormulaDialog from './FormulaDialog';
 import TestDialog from '../../tests/TestDialog';
 import FormValidationDetailView from './FormValidationDetailView';
 import SignatureManifestBlock from '@/components/common/SignatureManifestBlock';
 import styles from './FormDetailView.module.css';
-import type { TestDto, TestEnumDto } from '@/types/test';
-import type { FormDetailDto, FormParamDto, ReorderFormParamDto } from '@/types/form';
+import { getEnumItems } from '@/lib/utils';
+import type { TestDto, FormParamValueEnumDto } from '@/types/test';
+import { isArrayTest, getTestTypeId, getTestTypeName, getTestEnums, getTestUnitId, formatTestDisplayName, formatTestCode, getTestValueTypeName } from '@/types/test';
+import type { FormDetailDto, FormParamValueDto, ReorderFormParamValueDto } from '@/types/form';
 import type { FormEvalDto } from '@/types/formEval';
 import formsService from '@/services/formsService';
 import testsService from '@/services/testsService';
@@ -42,10 +44,10 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
   allTests: initialAllTests
 }) => {
   const [form, setForm] = useState<FormDetailDto | null>(null);
-  const [formParams, setFormParams] = useState<FormParamDto[]>([]);
+  const [formParamValues, setFormParamValues] = useState<FormParamValueDto[]>([]);
   const [allTests, setAllTests] = useState<TestDto[]>(initialAllTests);
   const [formEvals, setFormEvals] = useState<FormEvalDto[]>([]);
-  const [allFormParamEnums, setAllFormParamEnums] = useState<TestEnumDto[]>([]);
+  const [allFormParamValueEnums, setAllFormParamValueEnums] = useState<FormParamValueEnumDto[]>([]);
 
   const [showFormDialog, setShowFormDialog] = useState(false);
   const [showParamDialog, setShowParamDialog] = useState(false);
@@ -53,14 +55,14 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [showFormulaDialog, setShowFormulaDialog] = useState(false);
   const [selectedFormula, setSelectedFormula] = useState<string | null>(null);
-  const [editingParam, setEditingParam] = useState<FormParamDto | null>(null);
+  const [editingParam, setEditingParam] = useState<FormParamValueDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [commentType, setCommentType] = useState<"validate" | "cancel" | null>(null);
   const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
   const [isDragHandleActive, setIsDragHandleActive] = useState(false);
 
   const [showConfirmDeleteParam, setShowConfirmDeleteParam] = useState(false);
-  const [paramIdToDelete, setParamIdToDelete] = useState<number | null>(null);
+  const [paramToDelete, setParamToDelete] = useState<{ testId: number; keyIdx: number } | null>(null);
   const [showConfirmDeleteEval, setShowConfirmDeleteEval] = useState(false);
   const [evalIdToDelete, setEvalIdToDelete] = useState<number | null>(null);
   const [showConfirmReactivate, setShowConfirmReactivate] = useState(false);
@@ -75,8 +77,8 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
       const fetchedForm = await formsService.getForm(formId);
       setForm(fetchedForm);
       
-      const params = await formsService.getFormParams(formId);
-      setFormParams([...params].sort((a, b) => a.nrOrd - b.nrOrd));
+      const params = await formsService.getFormParamValues(formId);
+      setFormParamValues([...params].sort((a, b) => a.nrOrd - b.nrOrd));
       
       let currentTests = initialAllTests;
       if (!currentTests || currentTests.length === 0) {
@@ -89,10 +91,25 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
         setFormEvals(evals);
       }
 
-      const enums = currentTests
-        .filter(t => t.typeId === 4 && t.enums)
-        .flatMap(t => t.enums!);
-      setAllFormParamEnums(enums);
+      const enums: Array<{ testId: number; keyIdx: number; value: number; name: string }> = [];
+      currentTests.forEach(t => {
+        if (t.testValues && t.testValues.length > 0) {
+          t.testValues.forEach(tv => {
+            if (tv.enums) {
+              const items = getEnumItems(tv.enums);
+              items.forEach(item => {
+                enums.push({ ...item, testId: t.id, keyIdx: tv.keyIdx });
+              });
+            }
+          });
+        } else if (getTestEnums(t)) {
+          const items = getEnumItems(getTestEnums(t)!);
+          items.forEach(item => {
+            enums.push({ ...item, testId: t.id, keyIdx: 0 });
+          });
+        }
+      });
+      setAllFormParamValueEnums(enums as any);
     } catch (err) {
       console.error('Failed to load form details', err);
     }
@@ -109,27 +126,29 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     return "Draft";
   };
 
-  const getTestName = (testId: number) => {
+  const getTestName = (testId: number, keyIdx: number = 0) => {
     const test = allTests.find(t => t.id === testId);
     if (!test) return "-";
     const paramSuffix = !test.isParam ? "!" : "";
-    const typeName = test.isArray ? `[${test.typeName}]` : test.typeName;
-    return `${test.name}${paramSuffix} (${test.code}, ${typeName})`;
+    const displayName = formatTestDisplayName(test, keyIdx);
+    const codeStr = formatTestCode(test, keyIdx);
+    const typeName = getTestValueTypeName(test, keyIdx);
+    return `${displayName}${paramSuffix} (${codeStr}, ${typeName})`;
   };
 
-  const formatValue = (val: number, typeId: number, testId: number) => {
+  const formatValue = (val: number, typeId: number, testId: number, keyIdx: number = 0) => {
     if (typeId === 1) return val.toFixed(0);
     if (typeId === 3) return val === 1 ? "Yes" : "No";
     if (typeId === 4) {
-      const enumItem = allFormParamEnums.find(e => e.testId === testId && Math.abs(e.value - val) < 0.001);
+      const enumItem = allFormParamValueEnums.find((e: any) => e.testId === testId && (e.keyIdx === undefined || e.keyIdx === keyIdx) && Math.abs(e.value - val) < 0.001);
       return enumItem?.name ?? val.toString();
     }
     return val.toString();
   };
 
-  const getDefaultValueDisplay = (param: FormParamDto) => {
+  const getDefaultValueDisplay = (param: FormParamValueDto) => {
     if (param.defaultValue === null || param.defaultValue === undefined) return "-";
-    return formatValue(param.defaultValue, param.typeId, param.testId);
+    return formatValue(param.defaultValue, param.typeId, param.testId, param.keyIdx ?? 0);
   };
 
   const formatBoolean = (val: number | null | undefined) => {
@@ -144,11 +163,11 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
 
   const handleDragEnter = (index: number) => {
     if (draggedItemIndex === null || draggedItemIndex === index) return;
-    const newParams = [...formParams];
+    const newParams = [...formParamValues];
     const draggedItem = newParams[draggedItemIndex];
     newParams.splice(draggedItemIndex, 1);
     newParams.splice(index, 0, draggedItem);
-    setFormParams(newParams);
+    setFormParamValues(newParams);
     setDraggedItemIndex(index);
   };
 
@@ -156,12 +175,12 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     setDraggedItemIndex(null);
     setIsDragHandleActive(false);
     
-    const reordered = formParams.map((p, idx) => ({ ...p, nrOrd: idx + 1 }));
-    setFormParams(reordered);
+    const reordered = formParamValues.map((p, idx) => ({ ...p, nrOrd: idx + 1 }));
+    setFormParamValues(reordered);
 
     try {
-      const reorderData: ReorderFormParamDto[] = reordered.map(p => ({ testId: p.testId, nrOrd: p.nrOrd }));
-      await formsService.reorderFormParams(formId, reorderData);
+      const reorderData: ReorderFormParamValueDto[] = reordered.map(p => ({ testId: p.testId, keyIdx: p.keyIdx ?? 0, nrOrd: p.nrOrd }));
+      await formsService.reorderFormParamValues(formId, reorderData);
     } catch (err) {
       console.error('Failed to save parameter order', err);
       loadData();
@@ -185,13 +204,13 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     }
   };
 
-  const handleSaveParam = async (param: FormParamDto) => {
+  const handleSaveParam = async (param: FormParamValueDto) => {
     setError(null);
     try {
       if (editingParam) {
-        await formsService.updateFormParam(formId, param.testId, param);
+        await formsService.updateFormParamValue(formId, param.testId, param.keyIdx ?? 0, param);
       } else {
-        await formsService.addFormParam(formId, param);
+        await formsService.addFormParamValue(formId, param);
       }
       setShowParamDialog(false);
       loadData();
@@ -200,14 +219,14 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     }
   };
 
-  const handleRequestDeleteParam = (testId: number) => {
+  const handleRequestDeleteParam = (testId: number, keyIdx: number = 0) => {
     setError(null);
     const testToDelete = allTests.find(t => t.id === testId);
     if (testToDelete) {
       const codeSearch = `[${testToDelete.code}]`;
       const arrayCodeSearch = `[[${testToDelete.code}]]`;
       
-      const dependentParams = formParams.filter(p => p.isCalculated && p.dependencies && 
+      const dependentParams = formParamValues.filter(p => p.isCalculated && p.dependencies && 
         (p.dependencies.includes(codeSearch) || p.dependencies.includes(arrayCodeSearch)));
         
       if (dependentParams.length > 0) {
@@ -216,15 +235,15 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
         return;
       }
     }
-    setParamIdToDelete(testId);
+    setParamToDelete({ testId, keyIdx });
     setShowConfirmDeleteParam(true);
   };
 
   const handleDeleteParam = async () => {
-    if (paramIdToDelete !== null) {
+    if (paramToDelete !== null) {
       try {
-        await formsService.deleteFormParam(formId, paramIdToDelete);
-        setParamIdToDelete(null);
+        await formsService.deleteFormParamValue(formId, paramToDelete.testId, paramToDelete.keyIdx);
+        setParamToDelete(null);
         setShowConfirmDeleteParam(false);
         loadData();
       } catch (err: any) {
@@ -240,34 +259,73 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
         name: newTest.name,
         code: newTest.code,
         description: newTest.description,
-        typeId: newTest.typeId,
-        isArray: newTest.isArray,
+        structureTypeId: newTest.structureTypeId,
         isParam: newTest.isParam,
         forEnvironmentalControl: newTest.forEnvironmentalControl,
         forCertification: newTest.forCertification,
         forCertifiedReference: newTest.forCertifiedReference,
-        unitId: newTest.unitId,
         normId: newTest.normId,
         normRef: newTest.normRef,
         sopId: newTest.sopId,
         nrOrd: newTest.nrOrd,
         isObsolete: false,
-        enums: newTest.enums?.map(e => ({ name: e.name, value: e.value, nrOrd: e.nrOrd }))
+        testValues: newTest.testValues || [{
+          keyIdx: 0,
+          key: '',
+          typeId: getTestTypeId(newTest) || 1,
+          unitId: getTestUnitId(newTest) || null,
+          enums: getTestEnums(newTest) || null
+        }]
       });
       
       const fetched = await testsService.getTest(res.id);
       if (fetched) {
         setAllTests(prev => [...prev, fetched]);
         
-        // Update allFormParamEnums to include new enums if any
-        if (fetched.typeId === 4 && fetched.enums) {
-          setAllFormParamEnums(prev => {
-            const newEnums = fetched.enums!.filter(en => !prev.some(e => e.testId === fetched.id && e.value === en.value));
+        // Update allFormParamValueEnums to include new enums if any
+        if (getTestTypeId(fetched) === 4 && getTestEnums(fetched)) {
+          setAllFormParamValueEnums(prev => {
+            const newEnums = getEnumItems(getTestEnums(fetched)!).map(en => ({ ...en, testId: fetched.id })).filter(en => !prev.some(e => e.testId === fetched.id && e.value === en.value));
             return [...prev, ...newEnums];
           });
         }
 
-        await formsService.addFormParam(formId, { testId: fetched.id, nrOrd: formParams.length + 1 } as any);
+        if (fetched.structureTypeId === 3 && fetched.testValues && fetched.testValues.length > 0) {
+          for (let i = 0; i < fetched.testValues.length; i++) {
+            const tv = fetched.testValues[i];
+            await formsService.addFormParamValue(formId, {
+              testId: fetched.id,
+              keyIdx: tv.keyIdx,
+              isCalculated: false,
+              formula: null,
+              codeRelatedArrays: null,
+              isRequired: false,
+              defaultValue: null,
+              nrOrd: formParamValues.length + i + 1,
+              nrOrdCalc: 0,
+              hasCondition: false,
+              condition: null,
+              conditionNote: null,
+              evals: []
+            } as any);
+          }
+        } else {
+          await formsService.addFormParamValue(formId, {
+            testId: fetched.id,
+            keyIdx: 0,
+            isCalculated: false,
+            formula: null,
+            codeRelatedArrays: null,
+            isRequired: false,
+            defaultValue: null,
+            nrOrd: formParamValues.length + 1,
+            nrOrdCalc: 0,
+            hasCondition: false,
+            condition: null,
+            conditionNote: null,
+            evals: []
+          } as any);
+        }
         loadData();
       }
       setShowNewTestDialog(false);
@@ -353,22 +411,33 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     await loadData();
   };
 
-  const getEvalCellClass = (evalItem: FormEvalDto, param: FormParamDto) => {
+  const getEvalCellClass = (evalItem: FormEvalDto, param: FormParamValueDto) => {
     if (!param.isCalculated) return "";
     const res = evalItem.expectedResults?.[param.code];
     if (!res || res.isMatch === null) return "";
     
     let isMatch = true;
-    if (typeof res.isMatch === 'boolean') {
+    const test = allTests.find(t => t.id === param.testId);
+    if (test?.structureTypeId === 3) {
+      const tv = test.testValues?.find(v => v.keyIdx === (param.keyIdx ?? 0));
+      const dictKey = tv?.key;
+      if (res.isMatch && typeof res.isMatch === 'object' && dictKey) {
+        isMatch = !!(res.isMatch as Record<string, boolean>)[dictKey];
+      } else if (typeof res.isMatch === 'boolean') {
+        isMatch = res.isMatch;
+      }
+    } else if (typeof res.isMatch === 'boolean') {
       isMatch = res.isMatch;
     } else if (Array.isArray(res.isMatch)) {
       isMatch = res.isMatch.every(x => x === true);
+    } else if (res.isMatch && typeof res.isMatch === 'object') {
+      isMatch = Object.values(res.isMatch).every(x => x === true);
     }
     
     return isMatch ? styles.cellMatch : styles.cellMismatch;
   };
 
-  const renderEvalValue = (evalItem: FormEvalDto, param: FormParamDto) => {
+  const renderEvalValue = (evalItem: FormEvalDto, param: FormParamValueDto) => {
     let val: any = null;
     let expected: any = null;
     let isMatchObj: any = null;
@@ -387,11 +456,34 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     if (val === null || val === undefined) return "-";
 
     const formatSingle = (v: any) => {
-      if (typeof v === 'number') return formatValue(v, param.typeId, param.testId);
+      if (typeof v === 'number') return formatValue(v, param.typeId, param.testId, param.keyIdx ?? 0);
       return String(v);
     };
 
-    if (param.isArray && Array.isArray(val)) {
+    const test = allTests.find(t => t.id === param.testId);
+    if (test?.structureTypeId === 3 && typeof val === 'object' && val !== null) {
+      const tv = test.testValues?.find(v => v.keyIdx === (param.keyIdx ?? 0));
+      const dictKey = tv?.key;
+      const actualVal = dictKey ? val[dictKey] : undefined;
+      
+      let expectedVal = undefined;
+      if (expected && typeof expected === 'object' && dictKey) {
+        expectedVal = expected[dictKey];
+      }
+
+      if (actualVal === null || actualVal === undefined) return "-";
+
+      return (
+        <>
+          {formatSingle(actualVal)}
+          {param.isCalculated && expectedVal !== null && expectedVal !== undefined && (
+            <span style={{ marginLeft: '4px', color: "green" }}>({formatSingle(expectedVal)})</span>
+          )}
+        </>
+      );
+    }
+
+    if (param.structureTypeId === 2 && Array.isArray(val)) {
       const eList = Array.isArray(expected) ? expected : [];
       const mList = Array.isArray(isMatchObj) ? isMatchObj : [];
       
@@ -507,15 +599,15 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {formParams.map((param, index) => (
-                  <tr key={param.testId}
+                {formParamValues.map((param, index) => (
+                  <tr key={`${param.testId}-${param.keyIdx ?? 0}`}
                       className={draggedItemIndex === index ? "dragging" : ""}
                       draggable={!!canReorder}
                       onDragStart={() => handleDragStart(index)}
                       onDragOver={(e) => e.preventDefault()}
                       onDragEnter={() => handleDragEnter(index)}
                       onDragEnd={handleDragEnd}>
-                    <td>{getTestName(param.testId)}</td>
+                    <td>{getTestName(param.testId, param.keyIdx ?? 0)}</td>
                     <td>{param.isCalculated ? "Yes" : "No"}</td>
                     <td onClick={() => { if(param.formula) { setSelectedFormula(param.formula); setShowFormulaDialog(true); } }} className={param.formula ? styles.clickable : ""}>
                       {param.dependencies}
@@ -531,7 +623,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
                       <>
                         <td>
                           <button onClick={() => { setEditingParam(param); setShowParamDialog(true); }} className="action-button edit-button small-button">Edit</button>
-                          <button onClick={() => handleRequestDeleteParam(param.testId)} className="action-button delete-button small-button">Delete</button>
+                          <button onClick={() => handleRequestDeleteParam(param.testId, param.keyIdx ?? 0)} className="action-button delete-button small-button">Delete</button>
                         </td>
                         <td><DragHandle onMouseDown={() => setIsDragHandleActive(true)} onMouseUp={() => setIsDragHandleActive(false)} /></td>
                       </>
@@ -543,7 +635,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             {error && <div className={styles.errorMessage}>{error}</div>}
           </div>
 
-          {formParams.some(p => p.hasCondition) && (
+          {formParamValues.some(p => p.hasCondition) && (
             <div className={`form-group ${styles.evalDataSection}`}>
               <h3 className="section-title">Condition Evaluation Results</h3>
               <table className="data-table">
@@ -558,11 +650,11 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {formParams.filter(p => p.hasCondition).map(param => (
-                    <React.Fragment key={param.testId}>
+                  {formParamValues.filter(p => p.hasCondition).map(param => (
+                    <React.Fragment key={`${param.testId}-${param.keyIdx ?? 0}`}>
                       {param.evals?.map((evalItem, i) => (
                         <tr key={`${param.testId}-${i}`}>
-                          {i === 0 && <td rowSpan={param.evals.length}>{getTestName(param.testId)}</td>}
+                          {i === 0 && <td rowSpan={param.evals.length}>{getTestName(param.testId, param.keyIdx ?? 0)}</td>}
                           <td>{evalItem.value !== null && evalItem.value !== undefined ? formatValue(evalItem.value, param.typeId, param.testId) : '-'}</td>
                           <td>{formatBoolean(evalItem.result)}</td>
                           <td>{formatBoolean(evalItem.expectedResult)}</td>
@@ -601,10 +693,10 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {formParams.map(param => (
-                        <tr key={param.testId}>
+                      {formParamValues.map(param => (
+                        <tr key={`${param.testId}-${param.keyIdx ?? 0}`}>
                           <td>
-                            <strong>{getTestName(param.testId)}</strong>
+                            <strong>{getTestName(param.testId, param.keyIdx ?? 0)}</strong>
                             {param.isCalculated ? " *" : ""}
                           </td>
                           
@@ -664,13 +756,14 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             <ul className={styles.testNamingLegendList}>
               <li><strong>!</strong> - means this is a test; if missing, it is a parameter.</li>
               <li><strong>*</strong> - means this is a calculated field.</li>
-              <li><strong>[type]</strong> - means it is an array; otherwise, it is a scalar.</li>
+              <li><strong>[type]</strong> - means it is an array.</li>
+              <li><strong>{'{type}'}</strong> - means it is a dictionary.</li>
             </ul>
           </div>
         </div>
 
         {showFormDialog && <FormDialog open={true} formData={form} onSave={handleEditFormSave} onClose={() => setShowFormDialog(false)} />}
-        {showParamDialog && <FormParamDialog open={true} formId={formId} param={editingParam} formParameters={formParams} isFormSubmitted={form.isSubmitted} onSave={handleSaveParam} onClose={() => setShowParamDialog(false)} allTests={allTests} />}
+        {showParamDialog && <FormParamValueDialog open={true} formId={formId} param={editingParam} formParamValues={formParamValues} isFormSubmitted={form.isSubmitted} onSave={handleSaveParam} onClose={() => setShowParamDialog(false)} allTests={allTests} />}
         {showNewTestDialog && <TestDialog open={true} onSave={handleSaveNewTest} onClose={() => setShowNewTestDialog(false)} />}
         {showCommentDialog && <CommentDialog open={true} onSubmit={handleCommentSubmit} onClose={() => setShowCommentDialog(false)} />}
         {showFormulaDialog && <FormulaDialog formula={selectedFormula} onClose={() => setShowFormulaDialog(false)} />}
@@ -683,7 +776,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             breadcrumbs={[...breadcrumbs, `Form ${form.id}`]}
             allTests={allTests}
             form={form}
-            formParams={formParams}
+            formParamValues={formParamValues}
           />
         )}
 

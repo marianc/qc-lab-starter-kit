@@ -1,17 +1,35 @@
+export type WorksheetValueType = 'integer' | 'real' | 'boolean' | 'enum';
+export type WorksheetStructureTypeId = 1 | 2 | 3; // 1 = scalar, 2 = array, 3 = dictionary
+export type WorksheetPrimitiveValue = number | string | boolean | null;
+export type WorksheetValue = WorksheetPrimitiveValue | WorksheetPrimitiveValue[];
+
+export interface WorksheetDictionary {
+  name: string;
+  code: string;
+  description?: string | null;
+  for_certification: boolean;
+}
+
 export interface WorksheetTestItem {
   id: string; // client-side temporary unique id
   name: string;
   code: string;
   description?: string | null;
   measurement_unit: string;
-  value_type: 'integer' | 'real' | 'boolean' | 'enum';
+  value_type: WorksheetValueType;
   enums?: string[] | null;
+  structure_type_id: WorksheetStructureTypeId;
   is_array: boolean;
+  dictionary_code?: string | null;
+  dictionary_name?: string | null;
+  dictionary_description?: string | null;
+  key?: string | null;
+  note?: string | null;
   for_certification: boolean;
   formula?: string | null;
   formula_dependencies?: string | null;
   nr_ord_calc: number;
-  value?: any;
+  value?: WorksheetValue;
   code_related_arrays?: string | null;
   condition?: string | null;
   condition_note?: string | null;
@@ -19,7 +37,23 @@ export interface WorksheetTestItem {
   conforming_results?: (boolean | null)[];
 }
 
-export const formatWorksheetValue = (item: { value?: any; value_type?: string; enums?: string[] | null; is_array?: boolean }): string => {
+export const getStructureTypeLabel = (structureTypeId: number): string => {
+  switch (structureTypeId) {
+    case 2:
+      return 'array';
+    case 3:
+      return 'dictionary';
+    default:
+      return 'scalar';
+  }
+};
+
+export const formatWorksheetValue = (item: {
+  value?: WorksheetValue;
+  value_type?: string;
+  enums?: string[] | null;
+  is_array?: boolean;
+}): string => {
   if (item.value === null || item.value === undefined) return "-";
   
   if (item.value_type === 'enum' && item.enums && item.enums.length > 0) {

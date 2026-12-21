@@ -3,7 +3,8 @@ import { DragHandle } from '@/components/common/ui';
 import TestDialog from '@/components/tests/TestDialog';
 import TestDetailView from '@/components/tests/TestDetailView';
 import styles from './TestsPage.module.css';
-import type { CreateTestDto, ReorderTestDto, TestDto, ValueTypeDto } from '@/types/test';
+import type { CreateTestDto, ReorderTestDto, TestDto } from '@/types/test';
+import { getTestTypeName, getTestUnitName } from '@/types/test';
 import type { NormDto } from '@/types/norm';
 import testsService from '@/services/testsService';
 import normsService from '@/services/normsService';
@@ -11,7 +12,6 @@ import normsService from '@/services/normsService';
 const TestsPage: React.FC = () => {
   const [tests, setTests] = useState<TestDto[]>([]);
   const [norms, setNorms] = useState<NormDto[]>([]);
-  const [valueTypes, setValueTypes] = useState<ValueTypeDto[]>([]);
   const [selectedTestId, setSelectedTestId] = useState<number | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -31,7 +31,6 @@ const TestsPage: React.FC = () => {
   useEffect(() => {
     fetchTests();
     normsService.getAllNorms().then(setNorms);
-    testsService.getAllValueTypes().then(setValueTypes);
   }, []);
 
   const handleDragStart = (index: number) => {
@@ -67,8 +66,21 @@ const TestsPage: React.FC = () => {
   };
 
   const getValueTypeName = (test: TestDto) => {
-    const typeName = test.typeName;
-    return test.isArray ? `[${typeName}]` : typeName;
+    if (test.structureTypeId === 3) {
+      if (test.testValues && test.testValues.length > 0) {
+        const typeNames = test.testValues.map(tv => tv.typeName).filter(Boolean);
+        return `{${typeNames.join(', ')}}`;
+      }
+      return '{}';
+    }
+    return getTestTypeName(test);
+  };
+
+  const getTestUnitDisplay = (test: TestDto) => {
+    if (test.structureTypeId === 3) {
+      return '...';
+    }
+    return getTestUnitName(test) || '-';
   };
 
   const getNormName = (normId?: number | null) => {
@@ -93,28 +105,23 @@ const TestsPage: React.FC = () => {
 
   const handleAddSave = async (testData: TestDto) => {
     try {
-            const createDto: CreateTestDto = {
-              name: testData.name,
-              code: testData.code,
-              description: testData.description,
-              typeId: testData.typeId,
-              isArray: testData.isArray,
-              isParam: testData.isParam,
-              forEnvironmentalControl: testData.forEnvironmentalControl,
-              forCertification: testData.forCertification,
-              forCertifiedReference: testData.forCertifiedReference,
-              unitId: testData.unitId,
-              normId: testData.normId,
-              normRef: testData.normRef,
-              sopId: testData.sopId,
-              nrOrd: testData.nrOrd,
-              isObsolete: testData.isObsolete,
-              enums: testData.enumListString ? Array.from(new Set(testData.enumListString.split(/[\n\r,;]+/).map(s => s.trim()).filter(s => s !== ''))).map((name, idx) => ({
-                name: name,
-                value: idx + 1,
-                nrOrd: idx + 1
-              })) : null
-            };      const result = await testsService.createTest(createDto);
+      const createDto: CreateTestDto = {
+        name: testData.name,
+        code: testData.code,
+        description: testData.description,
+        structureTypeId: testData.structureTypeId,
+        isParam: testData.isParam,
+        forEnvironmentalControl: testData.forEnvironmentalControl,
+        forCertification: testData.forCertification,
+        forCertifiedReference: testData.forCertifiedReference,
+        normId: testData.normId,
+        normRef: testData.normRef,
+        sopId: testData.sopId,
+        nrOrd: testData.nrOrd,
+        isObsolete: testData.isObsolete,
+        testValues: testData.testValues
+      };
+      const result = await testsService.createTest(createDto);
       setLastEditedTestId(result.id);
       setShowAddDialog(false);
       fetchTests();
@@ -164,7 +171,7 @@ const TestsPage: React.FC = () => {
               <td>{test.name}</td>
               <td>{test.code}</td>
               <td>{getValueTypeName(test)}</td>
-              <td>{test.unitName}</td>
+              <td>{getTestUnitDisplay(test)}</td>
               <td>{getNormName(test.normId)}</td>
               <td>{test.isParam ? "Yes" : "No"}</td>
               <td>{test.forCertification ? "Yes" : "No"}</td>

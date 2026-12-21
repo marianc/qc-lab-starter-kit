@@ -3,30 +3,32 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from '../../common/ui';
-import styles from './FormParamDialog.module.css';
-import type { FormConditionEvalDto, FormParamDto } from '@/types/form';
+import styles from './FormParamValueDialog.module.css';
+import type { FormConditionEvalDto, FormParamValueDto } from '@/types/form';
 import type { TestDto } from '@/types/test';
+import { isArrayTest, formatTestDisplayName, formatTestCode, getTestValueTypeName, getTestValueTypeId, getTestValueEnums } from '@/types/test';
 import formsService from '@/services/formsService';
-import { formParamSchema } from '@/lib/schemas/formParam';
+import { formParamValueSchema } from '@/lib/schemas/formParamValue';
+import { getEnumItems, type EnumItem } from '@/lib/utils';
 
 interface FormParamDialogProps {
   open: boolean;
   formId: number;
-  param?: FormParamDto | null;
-  formParameters: FormParamDto[];
+  param?: FormParamValueDto | null;
+  formParamValues: FormParamValueDto[];
   isFormSubmitted: boolean;
   allTests: TestDto[];
-  onSave: (data: FormParamDto) => void;
+  onSave: (data: FormParamValueDto) => void;
   onClose: () => void;
 }
 
-type FormParamValues = z.infer<typeof formParamSchema>;
+type FormParamValues = z.infer<typeof formParamValueSchema>;
 
 const FormParamDialog: React.FC<FormParamDialogProps> = ({ 
   open, 
   formId,
   param, 
-  formParameters, 
+  formParamValues, 
   isFormSubmitted, 
   allTests,
   onSave, 
@@ -48,9 +50,10 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
     setError,
     formState: { errors }
   } = useForm<FormParamValues>({
-    resolver: zodResolver(formParamSchema) as any,
+    resolver: zodResolver(formParamValueSchema) as any,
     defaultValues: {
       testId: 0,
+      keyIdx: 0,
       isCalculated: false,
       formula: '',
       codeRelatedArrays: '',
@@ -72,20 +75,58 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
 
   const watchIsCalculated = watch('isCalculated');
   const watchTestId = watch('testId');
+  const watchKeyIdx = watch('keyIdx');
   const watchIsRequired = watch('isRequired');
   const watchHasCondition = watch('hasCondition');
 
   const selectedTest = allTests.find(t => t.id === Number(watchTestId));
-  const filteredAvailableTests = allTests
-    .filter(t => !formParameters.some(p => p.testId === t.id) || (param && t.id === param.testId))
-    .sort((a, b) => a.nrOrd - b.nrOrd);
 
-  const getTestName = (testId: number) => {
+  const availableTests: { id: number; keyIdx: number; name: string }[] = [];
+  const currentTestKeys = formParamValues.map(p => `${p.testId}_${p.keyIdx ?? 0}`);
+
+  for (const t of allTests) {
+    if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
+      for (const tv of t.testValues) {
+        const keyStr = `${t.id}_${tv.keyIdx}`;
+        const isCurrent = param && param.testId === t.id && (param.keyIdx ?? 0) === tv.keyIdx;
+        if (!currentTestKeys.includes(keyStr) || isCurrent) {
+          const paramSuffix = !t.isParam ? "!" : "";
+          const displayName = formatTestDisplayName(t, tv.keyIdx);
+          const codeStr = formatTestCode(t, tv.keyIdx);
+          const typeName = getTestValueTypeName(t, tv.keyIdx);
+          availableTests.push({
+            id: t.id,
+            keyIdx: tv.keyIdx,
+            name: `${displayName}${paramSuffix} (${codeStr}, ${typeName})`
+          });
+        }
+      }
+    } else {
+      const keyStr = `${t.id}_0`;
+      const isCurrent = param && param.testId === t.id && (param.keyIdx ?? 0) === 0;
+      if (!currentTestKeys.includes(keyStr) || isCurrent) {
+        const paramSuffix = !t.isParam ? "!" : "";
+        const displayName = formatTestDisplayName(t, 0);
+        const codeStr = formatTestCode(t, 0);
+        const typeName = getTestValueTypeName(t, 0);
+        availableTests.push({
+          id: t.id,
+          keyIdx: 0,
+          name: `${displayName}${paramSuffix} (${codeStr}, ${typeName})`
+        });
+      }
+    }
+  }
+  availableTests.sort((a, b) => a.name.localeCompare(b.name));
+
+  const getTestName = (testId: number, keyIdx: number = 0) => {
     const test = allTests.find(t => t.id === testId);
     if (!test) return "Unknown Test";
     const paramSuffix = !test.isParam ? "!" : "";
-    const typeName = test.isArray ? `[${test.typeName}]` : test.typeName;
-    return `${test.name}${paramSuffix} (${test.code}, ${typeName})`;
+    const displayName = formatTestDisplayName(test, keyIdx);
+    const codeStr = formatTestCode(test, keyIdx);
+    const typeName = getTestValueTypeName(test, keyIdx);
+    return `${displayName}${paramSuffix} (${codeStr}, ${typeName})`;
   };
 
   useEffect(() => {
@@ -93,6 +134,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
       if (param) {
         reset({
           testId: param.testId,
+          keyIdx: param.keyIdx ?? 0,
           isCalculated: param.isCalculated,
           formula: param.formula || '',
           codeRelatedArrays: param.codeRelatedArrays || '',
@@ -110,16 +152,17 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
             note: e.note
           })) || []
         });
-        handleTestIdChange(param.testId, false);
+        handleTestIdChange(param.testId, param.keyIdx ?? 0, false);
       } else {
         reset({
           testId: 0,
+          keyIdx: 0,
           isCalculated: false,
           formula: '',
           codeRelatedArrays: '',
           isRequired: false,
           defaultValue: null,
-          nrOrd: formParameters.length + 1,
+          nrOrd: formParamValues.length + 1,
           nrOrdCalc: 0,
           hasCondition: false,
           condition: '',
@@ -130,13 +173,15 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
       }
       setFormulaError(null);
     }
-  }, [open, param, reset, formParameters]);
+  }, [open, param, reset, formParamValues]);
 
-  const handleTestIdChange = (testId: number, clearDefault: boolean = true) => {
+  const handleTestIdChange = (testId: number, keyIdx: number = 0, clearDefault: boolean = true) => {
     if (clearDefault) setValue('defaultValue', null);
     const test = allTests.find(t => t.id === testId);
-    if (test?.typeId === 4 && test.enums) {
-      setTestEnums(test.enums);
+    const tid = getTestValueTypeId(test, keyIdx);
+    const enums = getTestValueEnums(test, keyIdx);
+    if (test && tid === 4 && enums) {
+      setTestEnums(getEnumItems(enums));
     } else {
       setTestEnums([]);
     }
@@ -149,11 +194,11 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
       setValue('isRequired', false);
       setValue('defaultValue', null);
 
-      const availableCodes = formParameters
-        .filter(fp => fp.testId !== Number(watchTestId))
+      const availableCodes = formParamValues
+        .filter(fp => fp.testId !== Number(watchTestId) || (fp.keyIdx ?? 0) !== Number(watchKeyIdx))
         .map(fp => {
           const test = allTests.find(t => t.id === fp.testId);
-          return test ? (test.isArray ? `[[${test.code}]]` : `[${test.code}]`) : "";
+          return test ? (isArrayTest(test) ? `[[${formatTestCode(test, fp.keyIdx ?? 0)}]]` : `[${formatTestCode(test, fp.keyIdx ?? 0)}]`) : "";
         })
         .filter(s => !!s);
 
@@ -188,9 +233,11 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
       setValue('conditionNote', '');
       let defaultVal = 0;
       if (selectedTest) {
-        if (selectedTest.typeId === 3) defaultVal = 1;
-        else if (selectedTest.typeId === 4 && selectedTest.enums?.length)
-          defaultVal = selectedTest.enums[0].value;
+        const tid = getTestValueTypeId(selectedTest, watchKeyIdx);
+        const enums = getTestValueEnums(selectedTest, watchKeyIdx);
+        if (tid === 3) defaultVal = 1;
+        else if (tid === 4 && enums?.length)
+          defaultVal = 1;
       }
       setValue('evals', [{ value: defaultVal, expectedResult: 1, note: '' }]);
     }
@@ -211,7 +258,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
     }
   };
 
-  const validateFormula = async (formula: string | null, isCalculated: boolean, testId: number): Promise<boolean> => {
+  const validateFormula = async (formula: string | null, isCalculated: boolean, testId: number, keyIdx: number = 0): Promise<boolean> => {
     if (!isCalculated) return true;
     if (!formula || formula.trim() === '') {
       setFormulaError("Formula is required for calculated parameters.");
@@ -220,7 +267,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
     setIsValidating(true);
     setFormulaError(null);
     try {
-      await formsService.validateFormula(formId, testId, isCalculated, formula);
+      await formsService.validateFormula(formId, testId, isCalculated, formula, keyIdx);
       return true;
     } catch (err: any) {
       setFormulaError(err.message);
@@ -233,15 +280,17 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
   const addEval = () => {
     let newVal = 0;
     if (selectedTest) {
-      if (selectedTest.typeId === 3) newVal = 1;
-      else if (selectedTest.typeId === 4 && selectedTest.enums?.length)
-        newVal = selectedTest.enums[0].value;
+      const tid = getTestValueTypeId(selectedTest, watchKeyIdx);
+      const enums = getTestValueEnums(selectedTest, watchKeyIdx);
+      if (tid === 3) newVal = 1;
+      else if (tid === 4 && enums?.length)
+        newVal = 1;
     }
     append({ value: newVal, expectedResult: 1, note: '' });
   };
 
   const onSubmit = async (values: FormParamValues) => {
-    const isFormulaValid = await validateFormula(values.formula || '', values.isCalculated, values.testId);
+    const isFormulaValid = await validateFormula(values.formula || '', values.isCalculated, values.testId, values.keyIdx);
     let isConditionValid = true;
 
     if (values.hasCondition && values.condition) {
@@ -258,9 +307,10 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
     }
 
     if (isFormulaValid && isConditionValid) {
-      const paramToSave: FormParamDto = {
+      const paramToSave: FormParamValueDto = {
         ...param!,
         testId: values.testId,
+        keyIdx: values.keyIdx,
         isCalculated: values.isCalculated,
         formula: values.formula || null,
         codeRelatedArrays: values.codeRelatedArrays || null,
@@ -271,7 +321,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
         code: param?.code || '',
         name: param?.name || '',
         typeId: param?.typeId || 0,
-        isArray: param?.isArray || false,
+        structureTypeId: param?.structureTypeId || 1,
         dependencies: param?.dependencies || '',
         isFormSubmitted: param?.isFormSubmitted || false,
         hasCondition: values.hasCondition,
@@ -281,6 +331,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
           id: e.id || 0,
           formId: formId,
           testId: values.testId,
+          keyIdx: values.keyIdx,
           value: e.value,
           result: null,
           expectedResult: e.expectedResult,
@@ -302,20 +353,23 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
           <div className="form-group">
             <label>Test:</label>
             {param ? (
-              <p className="form-control-static">{getTestName(watchTestId)}</p>
+              <p className="form-control-static">{getTestName(watchTestId, watchKeyIdx)}</p>
             ) : (
               <select 
-                {...register('testId')} 
+                value={`${watchTestId}_${watchKeyIdx}`}
                 className="form-control"
                 onChange={(e) => {
-                  const id = Number(e.target.value);
+                  const [idStr, keyIdxStr] = e.target.value.split('_');
+                  const id = Number(idStr);
+                  const keyIdx = Number(keyIdxStr);
                   setValue('testId', id);
-                  handleTestIdChange(id);
+                  setValue('keyIdx', keyIdx);
+                  handleTestIdChange(id, keyIdx);
                 }}
               >
-                <option value="0">-- Select Test --</option>
-                {filteredAvailableTests.map(t => (
-                  <option key={t.id} value={t.id}>{getTestName(t.id)}</option>
+                <option value="0_0">-- Select Test --</option>
+                {availableTests.map(t => (
+                  <option key={`${t.id}_${t.keyIdx}`} value={`${t.id}_${t.keyIdx}`}>{t.name}</option>
                 ))}
               </select>
             )}
@@ -340,13 +394,13 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
                 id="formula"
                 className={`form-control ${styles.formulaTextarea}`} 
                 rows={6}
-                onBlur={(e) => validateFormula(e.target.value, true, Number(watchTestId))}
+                onBlur={(e) => validateFormula(e.target.value, true, Number(watchTestId), Number(watchKeyIdx))}
               />
               {formulaError && <span className="text-danger">{formulaError}</span>}
             </div>
           )}
 
-          {!watchIsCalculated && selectedTest?.isArray && (
+          {!watchIsCalculated && selectedTest && isArrayTest(selectedTest) && (
             <div className="form-group">
               <label htmlFor="code_array_cols">Code Array Columns:</label>
               <input {...register('codeRelatedArrays')} id="code_array_cols" className="form-control" />
@@ -367,15 +421,15 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
           {!watchIsCalculated && (
             <div className="form-group">
               <label htmlFor="default_value">Default Value:</label>
-              {selectedTest?.typeId === 1 || selectedTest?.typeId === 2 ? (
+              {getTestValueTypeId(selectedTest, watchKeyIdx) === 1 || getTestValueTypeId(selectedTest, watchKeyIdx) === 2 ? (
                 <input type="number" step="any" {...register('defaultValue')} id="default_value" className="form-control" />
-              ) : selectedTest?.typeId === 3 ? (
+              ) : getTestValueTypeId(selectedTest, watchKeyIdx) === 3 ? (
                 <select {...register('defaultValue')} id="default_value" className="form-control">
                   <option value="">-- None --</option>
                   <option value="1">Yes</option>
                   <option value="0">No</option>
                 </select>
-              ) : selectedTest?.typeId === 4 ? (
+              ) : getTestValueTypeId(selectedTest, watchKeyIdx) === 4 ? (
                 <select {...register('defaultValue')} id="default_value" className="form-control">
                   <option value="">-- Select --</option>
                   {testEnums.map(e => (
@@ -446,26 +500,26 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
                         <td>
                           {selectedTest ? (
                             <>
-                              {selectedTest.typeId === 1 && (
+                              {getTestValueTypeId(selectedTest, watchKeyIdx) === 1 && (
                                 <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
                               )}
-                              {selectedTest.typeId === 2 && (
+                              {getTestValueTypeId(selectedTest, watchKeyIdx) === 2 && (
                                 <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
                               )}
-                              {selectedTest.typeId === 3 && (
+                              {getTestValueTypeId(selectedTest, watchKeyIdx) === 3 && (
                                 <select className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })}>
                                   <option value={1}>Yes</option>
                                   <option value={0}>No</option>
                                 </select>
                               )}
-                              {selectedTest.typeId === 4 && selectedTest.enums && (
+                              {getTestValueTypeId(selectedTest, watchKeyIdx) === 4 && getTestValueEnums(selectedTest, watchKeyIdx) && (
                                 <select className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })}>
-                                  {selectedTest.enums.map(e => (
+                                  {getEnumItems(getTestValueEnums(selectedTest, watchKeyIdx)!).map(e => (
                                     <option key={e.value} value={e.value}>{e.name}</option>
                                   ))}
                                 </select>
                               )}
-                              {![1, 2, 3, 4].includes(selectedTest.typeId) && (
+                              {![1, 2, 3, 4].includes(getTestValueTypeId(selectedTest, watchKeyIdx) || 0) && (
                                 <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
                               )}
                             </>

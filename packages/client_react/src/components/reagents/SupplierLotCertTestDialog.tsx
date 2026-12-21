@@ -3,12 +3,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from '@/components/common/ui';
 import type { TestDto } from '@/types/test';
+import { getTestTypeId, getTestUnitName, getTestEnums } from '@/types/test';
 import type { ReagentSupplierLotCertTestDto, UpsertReagentSupplierLotCertTestDto } from '@/types/reagent';
 import type { MaterialTestDto } from '@/types/material';
 import testsService from '@/services/testsService';
 import materialsService from '@/services/materialsService';
 import reagentsService from '@/services/reagentsService';
 import { supplierLotCertTestSchema } from '@/lib/schemas/reagent';
+import { getEnumItems } from '@/lib/utils';
 import styles from './SupplierLotCertTestDialog.module.css';
 
 interface SupplierLotCertTestDialogProps {
@@ -108,7 +110,7 @@ const SupplierLotCertTestDialog: React.FC<SupplierLotCertTestDialogProps> = ({
   const renderControl = () => {
     if (!testDetails) return <input type="text" className="form-control" disabled />;
 
-    switch (testDetails.typeId) {
+    switch (getTestTypeId(testDetails)) {
       case 1: // Integer
         return <input type="number" step="1" className={`form-control ${errors.value ? 'invalid' : ''}`} {...register('value')} />;
       case 2: // Real
@@ -125,7 +127,7 @@ const SupplierLotCertTestDialog: React.FC<SupplierLotCertTestDialogProps> = ({
         return (
           <select className={`form-control ${errors.value ? 'invalid' : ''}`} {...register('value')}>
             <option value="">-- Select --</option>
-            {testDetails.enums?.map(e => (
+            {getEnumItems(getTestEnums(testDetails))?.map(e => (
               <option key={e.value} value={e.value}>{e.name}</option>
             ))}
           </select>
@@ -138,10 +140,11 @@ const SupplierLotCertTestDialog: React.FC<SupplierLotCertTestDialogProps> = ({
   const onSubmit = async (values: CertTestFormValues) => {
     let finalValue = values.value;
     if (testDetails) {
-      if (testDetails.typeId === 1 || testDetails.typeId === 2) {
+      const tid = getTestTypeId(testDetails);
+      if (tid === 1 || tid === 2) {
         const num = parseFloat(finalValue);
         if (!isNaN(num)) finalValue = num;
-      } else if (testDetails.typeId === 3 || testDetails.typeId === 4) {
+      } else if (tid === 3 || tid === 4) {
         const num = parseInt(finalValue);
         if (!isNaN(num)) finalValue = num;
       }
@@ -188,7 +191,8 @@ const SupplierLotCertTestDialog: React.FC<SupplierLotCertTestDialogProps> = ({
               >
                 <option value={0} disabled>Select test...</option>
                 {availableTests.map((t) => {
-                  const displayName = t.unitName ? `${t.name} [${t.unitName}]` : t.name;
+                  const unitName = getTestUnitName(t);
+                  const displayName = unitName ? `${t.name} [${unitName}]` : t.name;
                   return (
                     <option key={t.id} value={t.id}>
                       {displayName}

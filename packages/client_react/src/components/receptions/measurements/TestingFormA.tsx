@@ -14,7 +14,8 @@ import SelectDialog from '@/components/common/SelectDialog';
 import SelectSopVersionsDialog, { type SopVersionSelectItem } from './SelectSopVersionsDialog';
 import SelectReagentLotsDialog from './SelectReagentLotsDialog';
 import styles from './TestingFormA.module.css';
-import type { TestDto, TestEnumDto, TestEquipmentDto } from '@/types/test';
+import type { TestDto, TestEquipmentDto } from '@/types/test';
+import { isArrayTest, getTestUnitName, getTestEnums, formatTestLabelWithUnit } from '@/types/test';
 import type { MeasurementSopVersionDto } from '@/types/sop';
 import type { EquipmentDto } from '@/types/equipment';
 import type { FormDto } from '@/types/form';
@@ -22,7 +23,7 @@ import type { ReceptionDetailDto } from '@/types/reception';
 import type { MeasurementParamDetailDto, MeasurementReagentLotDto, MeasurementApplicableReagentLotDto } from '@/types/measurement';
 import measurementsService from '@/services/measurementsService';
 import equipmentsService from '@/services/equipmentsService';
-import { formatDate } from '@/lib/utils';
+import { formatDate, getEnumItems, type EnumItem } from '@/lib/utils';
 
 interface Props {
   measurementId: number;
@@ -48,7 +49,7 @@ const TestingFormA: React.FC<Props> = ({
   const { user: currentUser } = useAuthStore();
   const [measurement, setMeasurement] = useState<MeasurementParamDetailDto | null>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
-  const [enumParamAc, setEnumParamAc] = useState<TestEnumDto[]>([]);
+  const [enumParamAc, setEnumParamAc] = useState<EnumItem[]>([]);
   const [associatedEquipments, setAssociatedEquipments] = useState<TestEquipmentDto[]>([]);
   const [associatedSopVersions, setAssociatedSopVersions] = useState<MeasurementSopVersionDto[]>([]);
   const [associatedReagentLots, setAssociatedReagentLots] = useState<MeasurementReagentLotDto[]>([]);
@@ -75,8 +76,9 @@ const TestingFormA: React.FC<Props> = ({
 
     // Retrieve enums for test ID 8
     const test8 = allTests.find(t => t.id === 8);
-    if (test8?.enums) {
-      setEnumParamAc(test8.enums);
+    const enums8 = test8 ? getTestEnums(test8) : null;
+    if (enums8) {
+      setEnumParamAc(getEnumItems(enums8));
     }
 
     if (measurementId === 0) {
@@ -215,11 +217,11 @@ const TestingFormA: React.FC<Props> = ({
       const dataToSave: Record<string, any> = {};
       const form = allForms.find(f => f.id === formId);
       if (form) {
-        const nonCalculatedParams = form.formParams
+        const nonCalculatedParams = form.formParamValues
           .filter(p => !p.isCalculated)
           .map(p => {
             const test = allTests.find(t => t.id === p.testId);
-            return { code: test?.code, isArray: test?.isArray ?? false };
+            return { code: test?.code, isArray: test ? isArrayTest(test) : false };
           })
           .filter(p => !!p.code);
 
@@ -283,16 +285,22 @@ const TestingFormA: React.FC<Props> = ({
   };
 
   const getParamLabel = (code: string, defaultLabel: string) => {
+    const test = allTests.find(t => t.code === code);
+    if (test) {
+      return formatTestLabelWithUnit(test, 0, defaultLabel);
+    }
     const f = allForms.find(form => form.id === formId);
-    if (!f || !f.formParams) return defaultLabel;
-    const fp = f.formParams.find(p => {
-      const test = allTests.find(t => t.id === p.testId);
-      return test?.code === code;
+    const fp = f?.formParamValues?.find(p => {
+      const t = allTests.find(dt => dt.id === p.testId);
+      return t?.code === code;
     });
-    if (!fp) return defaultLabel;
-    const test = allTests.find(t => t.id === fp.testId);
-    if (!test) return defaultLabel;
-    return `${test.name}${test.unitName ? ` [${test.unitName}]` : ''}:`;
+    if (fp) {
+      const foundTest = allTests.find(t => t.id === fp.testId);
+      if (foundTest) {
+        return formatTestLabelWithUnit(foundTest, fp.keyIdx ?? 0, defaultLabel);
+      }
+    }
+    return formatTestLabelWithUnit(null, 0, defaultLabel);
   };
 
   const getEnumName = (value: any) => {

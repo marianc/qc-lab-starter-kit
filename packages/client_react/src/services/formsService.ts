@@ -4,11 +4,11 @@ import type {
   FormDetailDto, 
   CreateFormDto, 
   UpdateFormDto, 
-  FormParamDto, 
-  ReorderFormParamDto, 
-  BatchUpdateFormParamDto, 
-  CreateFormParamDto, 
-  UpdateFormParamDto, 
+  FormParamValueDto, 
+  ReorderFormParamValueDto, 
+  BatchUpdateFormParamValueDto, 
+  CreateFormParamValueDto, 
+  UpdateFormParamValueDto, 
   FormActionDto 
 } from '../types/form';
 import type { IdDto } from '../types/models';
@@ -33,30 +33,30 @@ const formsService = {
     await apiClient.put(`api/forms/${id}`, dto);
   },
 
-  async getFormParams(id: number): Promise<FormParamDto[]> {
-    const response = await apiClient.get<FormParamDto[]>(`api/forms/${id}/params`);
+  async getFormParamValues(id: number): Promise<FormParamValueDto[]> {
+    const response = await apiClient.get<FormParamValueDto[]>(`api/forms/${id}/params`);
     return response.data;
   },
 
-  async reorderFormParams(id: number, reorderedParams: ReorderFormParamDto[]): Promise<void> {
+  async reorderFormParamValues(id: number, reorderedParams: ReorderFormParamValueDto[]): Promise<void> {
     await apiClient.put(`api/forms/${id}/params/reorder`, reorderedParams);
   },
 
-  async batchUpdateFormParams(id: number, paramsData: BatchUpdateFormParamDto[]): Promise<void> {
+  async batchUpdateFormParamValues(id: number, paramsData: BatchUpdateFormParamValueDto[]): Promise<void> {
     await apiClient.put(`api/forms/${id}/params/batch-update`, paramsData);
   },
 
-  async addFormParam(id: number, dto: CreateFormParamDto): Promise<IdDto> {
+  async addFormParamValue(id: number, dto: CreateFormParamValueDto): Promise<IdDto> {
     const response = await apiClient.post<IdDto>(`api/forms/${id}/params`, dto);
     return response.data;
   },
 
-  async updateFormParam(id: number, testId: number, dto: UpdateFormParamDto): Promise<void> {
-    await apiClient.put(`api/forms/${id}/params/${testId}`, dto);
+  async updateFormParamValue(id: number, testId: number, keyIdx: number, dto: UpdateFormParamValueDto): Promise<void> {
+    await apiClient.put(`api/forms/${id}/params/${testId}/${keyIdx}`, dto);
   },
 
-  async deleteFormParam(id: number, testId: number): Promise<void> {
-    await apiClient.delete(`api/forms/${id}/params/${testId}`);
+  async deleteFormParamValue(id: number, testId: number, keyIdx: number): Promise<void> {
+    await apiClient.delete(`api/forms/${id}/params/${testId}/${keyIdx}`);
   },
 
   async submitForm(id: number, dto: FormActionDto): Promise<void> {
@@ -80,8 +80,8 @@ const formsService = {
     return response.data;
   },
 
-  async validateFormula(formId: number, testId: number, isCalculated: boolean, formula: string | null): Promise<void> {
-    const url = `api/validate/formula?formId=${formId}&testId=${testId}&isCalculated=${isCalculated}&formula=${encodeURIComponent(formula ?? "")}`;
+  async validateFormula(formId: number, testId: number, isCalculated: boolean, formula: string | null, keyIdx: number = 0): Promise<void> {
+    const url = `api/validate/formula?formId=${formId}&testId=${testId}&isCalculated=${isCalculated}&keyIdx=${keyIdx}&formula=${encodeURIComponent(formula ?? "")}`;
     const response = await apiClient.get<{ valid: boolean; msg?: string }>(url);
     if (!response.data.valid) {
       throw new Error(response.data.msg ?? "Invalid formula.");

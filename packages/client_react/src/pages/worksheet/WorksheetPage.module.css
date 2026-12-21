@@ -64,3 +64,12 @@
   text-decoration: underline;
   color: #007bff;
 }
+
+.hiddenInput {
+  display: none;
+}
+
+.dependencyList {
+  margin: 10px 0 0 20px;
+  padding-left: 0;
+}

@@ -106,6 +106,8 @@ public partial class Form
 
     public virtual FormGroup FormGroup { get; set; } = null!;
 
+    public virtual ICollection<FormParamValue> FormParamValues { get; set; } = new List<FormParamValue>();
+
     public virtual ICollection<FormParam> FormParams { get; set; } = new List<FormParam>();
 
     public virtual ICollection<MeasurementParam> MeasurementParams { get; set; } = new List<MeasurementParam>();

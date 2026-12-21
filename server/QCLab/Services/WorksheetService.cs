@@ -349,64 +349,82 @@ public class WorksheetService : IWorksheetService
     {
         var formEval = await _context.FormEvals
             .Include(e => e.Form)
-                .ThenInclude(f => f.FormParams)
+                .ThenInclude(f => f.FormParamValues)
                     .ThenInclude(fp => fp.Test)
-                        .ThenInclude(t => t.Type)
+                        .ThenInclude(t => t.TestValues)
+                            .ThenInclude(tv => tv.Type)
             .Include(e => e.Form)
-                .ThenInclude(f => f.FormParams)
+                .ThenInclude(f => f.FormParamValues)
                     .ThenInclude(fp => fp.Test)
-                        .ThenInclude(t => t.Unit)
-            .Include(e => e.Form)
-                .ThenInclude(f => f.FormParams)
-                    .ThenInclude(fp => fp.Test)
-                        .ThenInclude(t => t.TestEnums)
+                        .ThenInclude(t => t.TestValues)
+                            .ThenInclude(tv => tv.Unit)
             .Include(e => e.FormEvalParams)
             .FirstOrDefaultAsync(e => e.Id == formEvalId);
 
-        if (formEval == null || formEval.Form == null || formEval.Form.FormParams == null)
+        if (formEval == null || formEval.Form == null || formEval.Form.FormParamValues == null)
             return new List<WorksheetTestItemDto>();
 
-        var formParams = formEval.Form.FormParams.OrderBy(fp => fp.NrOrd).ToList();
+        var formParamValues = formEval.Form.FormParamValues.OrderBy(fp => fp.NrOrd).ToList();
         var evalParams = formEval.FormEvalParams.ToList();
 
         var items = new List<WorksheetTestItemDto>();
 
-        foreach (var fp in formParams)
+        foreach (var fp in formParamValues)
         {
             var test = fp.Test;
             if (test == null) continue;
 
-            var paramRows = evalParams.Where(ep => ep.TestId == test.Id).OrderBy(ep => ep.Idx).ToList();
+            var tv = test.TestValues?.FirstOrDefault(v => v.KeyIdx == fp.KeyIdx);
+            var isDictionary = test.StructureTypeId == 3;
+            var isArray = test.StructureTypeId == 2;
 
             object? val = null;
 
-            if (paramRows.Any())
+            if (isArray)
             {
-                if (test.IsArray)
+                var paramRows = evalParams
+                    .Where(ep => ep.TestId == test.Id)
+                    .OrderBy(ep => ep.Idx)
+                    .ToList();
+                if (paramRows.Any())
                 {
                     val = paramRows.Select(ep => (object?)ep.Value).ToList();
                 }
-                else
-                {
-                    val = paramRows.First().Value;
-                }
+            }
+            else if (isDictionary)
+            {
+                val = evalParams
+                    .FirstOrDefault(ep => ep.TestId == test.Id && ep.Idx == fp.KeyIdx)?
+                    .Value;
+            }
+            else
+            {
+                val = evalParams
+                    .FirstOrDefault(ep => ep.TestId == test.Id)?
+                    .Value;
             }
 
             List<string>? enums = null;
-            if (test.Type?.Name?.ToLower() == "enum" && test.TestEnums != null && test.TestEnums.Any())
+            if (tv?.Type?.Name?.ToLower() == "enum" && tv?.Enums != null && tv.Enums.Any())
             {
-                enums = test.TestEnums.OrderBy(e => e.NrOrd).Select(e => e.Name).ToList();
+                enums = tv.Enums;
             }
 
             items.Add(new WorksheetTestItemDto
             {
-                Name = test.Name,
-                Code = test.Code,
+                Name = TestValue.FormatTestName(test, tv),
+                Code = TestValue.FormatTestCode(test, tv),
                 Description = test.Description,
-                MeasurementUnit = test.Unit?.Name ?? string.Empty,
-                ValueType = test.Type?.Name?.ToLower() ?? "real",
+                MeasurementUnit = tv?.Unit?.Name ?? string.Empty,
+                ValueType = tv?.Type?.Name?.ToLower() ?? "real",
                 Enums = enums,
-                IsArray = test.IsArray,
+                StructureTypeId = (int)test.StructureTypeId,
+                IsArray = isArray,
+                DictionaryCode = isDictionary ? test.Code : null,
+                DictionaryName = isDictionary ? test.Name : null,
+                DictionaryDescription = isDictionary ? test.Description : null,
+                Key = isDictionary ? tv?.Key : null,
+                Note = isDictionary ? tv?.Note : null,
                 ForCertification = test.ForCertification,
                 Formula = fp.Formula,
                 FormulaDependencies = fp.FormulaDependencies,

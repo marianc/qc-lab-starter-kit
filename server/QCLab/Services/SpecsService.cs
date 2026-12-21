@@ -107,14 +107,16 @@ public class SpecsService : ISpecsService
         {
             SpecId = id,
             TestId = dto.TestId,
+            KeyIdx = dto.KeyIdx,
             Condition = dto.Condition,
-            Note = dto.Note,
+            ConditionNote = dto.ConditionNote,
             UseUncertainty = dto.UseUncertainty,
             TestFrequency = dto.TestFrequency,
             SpecTestEvals = dto.Evals.Select(e => new SpecTestEval
             {
                 SpecId = id,
                 TestId = dto.TestId,
+                KeyIdx = dto.KeyIdx,
                 Value = e.Value,
                 ExpectedResult = e.ExpectedResult,
                 Note = e.Note
@@ -126,21 +128,24 @@ public class SpecsService : ISpecsService
         _context.SpecTests.Add(specTest);
         await _context.SaveChangesAsync();
 
-        var test = await _context.Tests.Include(t => t.Unit).FirstOrDefaultAsync(t => t.Id == dto.TestId);
+        var test = await _context.Tests.Include(t => t.TestValues).ThenInclude(tv => tv.Unit).FirstOrDefaultAsync(t => t.Id == dto.TestId);
+        var tv = test?.TestValues.FirstOrDefault(v => v.KeyIdx == dto.KeyIdx);
 
         return new SpecTestDto
         {
             TestId = specTest.TestId,
-            TestName = test?.Name ?? "",
-            UnitName = test?.Unit?.Name,
+            KeyIdx = specTest.KeyIdx,
+            TestName = test?.GetFormattedName(dto.KeyIdx) ?? "",
+            UnitName = tv?.Unit?.Name,
             NrOrd = test?.NrOrd ?? 0,
             Condition = specTest.Condition,
-            Note = specTest.Note,
+            ConditionNote = specTest.ConditionNote,
             UseUncertainty = specTest.UseUncertainty,
             TestFrequency = specTest.TestFrequency,
             Evals = specTest.SpecTestEvals.Select(e => new SpecTestEvalDto
             {
                 Id = e.Id,
+                KeyIdx = e.KeyIdx,
                 Value = e.Value.GetValueOrDefault(),
                 Result = e.Result,
                 ExpectedResult = e.ExpectedResult,
@@ -150,19 +155,19 @@ public class SpecsService : ISpecsService
         };
     }
 
-    // PUT /specs/{id}/tests/{testId}
-    public async Task UpdateSpecTest(long id, long testId, UpdateSpecTestDto dto)
+    // PUT /specs/{id}/tests/{testId}/{keyIdx}
+    public async Task UpdateSpecTest(long id, long testId, int keyIdx, UpdateSpecTestDto dto)
     {
         ValidateSpecTestCondition(dto.Condition);
 
         var specTest = await _context.SpecTests
             .Include(st => st.SpecTestEvals)
-            .FirstOrDefaultAsync(st => st.SpecId == id && st.TestId == testId);
+            .FirstOrDefaultAsync(st => st.SpecId == id && st.TestId == testId && st.KeyIdx == keyIdx);
             
         if (specTest == null) throw new ArgumentException("Spec test not found");
 
         specTest.Condition = dto.Condition;
-        specTest.Note = dto.Note;
+        specTest.ConditionNote = dto.ConditionNote;
         specTest.UseUncertainty = dto.UseUncertainty;
         specTest.TestFrequency = dto.TestFrequency;
 
@@ -172,6 +177,7 @@ public class SpecsService : ISpecsService
         {
             SpecId = id,
             TestId = testId,
+            KeyIdx = keyIdx,
             Value = e.Value,
             ExpectedResult = e.ExpectedResult,
             Note = e.Note
@@ -261,13 +267,13 @@ public class SpecsService : ISpecsService
         }
     }
 
-    // DELETE /specs/{id}/tests/{testId}
-    public async Task DeleteSpecTest(long id, long testId)
+    // DELETE /specs/{id}/tests/{testId}/{keyIdx}
+    public async Task DeleteSpecTest(long id, long testId, int keyIdx)
     {
-        var evals = await _context.SpecTestEvals.Where(e => e.SpecId == id && e.TestId == testId).ToListAsync();
+        var evals = await _context.SpecTestEvals.Where(e => e.SpecId == id && e.TestId == testId && e.KeyIdx == keyIdx).ToListAsync();
         _context.SpecTestEvals.RemoveRange(evals);
 
-        var specTest = await _context.SpecTests.FindAsync(id, testId);
+        var specTest = await _context.SpecTests.FindAsync(id, testId, keyIdx);
         if (specTest != null)
         {
             _context.SpecTests.Remove(specTest);
@@ -349,7 +355,7 @@ public class SpecsService : ISpecsService
             }
 
             // Prevent submission if any test is not for certification
-            var specTestIds = spec.SpecTests.Select(st => st.TestId).ToList();
+            var specTestIds = spec.SpecTests.Select(st => st.TestId).Distinct().ToList();
             var certifiedTestIds = await _context.Tests
                 .Where(t => t.ForCertification && specTestIds.Contains(t.Id) && !t.IsObsolete)
                 .Select(t => t.Id)
@@ -500,15 +506,16 @@ public class SpecsService : ISpecsService
                 {
                     SpecId = newSpec.Id,
                     TestId = test.TestId,
+                    KeyIdx = test.KeyIdx,
                     Condition = test.Condition,
-                    Note = test.Note,
+                    ConditionNote = test.ConditionNote,
                     UseUncertainty = test.UseUncertainty,
                     TestFrequency = test.TestFrequency
                 };
                 _context.SpecTests.Add(newTest);
 
                 var originalEvals = await _context.SpecTestEvals
-                    .Where(e => e.SpecId == id && e.TestId == test.TestId)
+                    .Where(e => e.SpecId == id && e.TestId == test.TestId && e.KeyIdx == test.KeyIdx)
                     .ToListAsync();
                 
                 foreach (var eval in originalEvals)
@@ -517,6 +524,7 @@ public class SpecsService : ISpecsService
                     {
                         SpecId = newSpec.Id,
                         TestId = test.TestId,
+                        KeyIdx = test.KeyIdx,
                         Value = eval.Value,
                         Result = eval.Result,
                         ExpectedResult = eval.ExpectedResult,
@@ -545,7 +553,8 @@ public class SpecsService : ISpecsService
             .Include(s => s.UserCancelled)
             .Include(s => s.SpecTests)
             .ThenInclude(st => st.Test)
-            .ThenInclude(t => t.Unit)
+            .ThenInclude(t => t.TestValues)
+            .ThenInclude(tv => tv.Unit)
             .Include(s => s.SpecTests)
             .ThenInclude(st => st.SpecTestEvals)
             .Include(s => s.Material)
@@ -588,16 +597,18 @@ public class SpecsService : ISpecsService
             Tests = spec.SpecTests.Select(st => new SpecTestDto
             {
                 TestId = st.TestId,
-                TestName = st.Test.Name,
-                UnitName = st.Test.Unit?.Name,
+                KeyIdx = st.KeyIdx,
+                TestName = st.Test.GetFormattedName(st.KeyIdx),
+                UnitName = st.Test.TestValues.FirstOrDefault(tv => tv.KeyIdx == st.KeyIdx)?.Unit?.Name,
                 NrOrd = st.Test.NrOrd,
                 Condition = st.Condition,
-                Note = st.Note,
+                ConditionNote = st.ConditionNote,
                 UseUncertainty = st.UseUncertainty,
                 TestFrequency = st.TestFrequency,
                 Evals = st.SpecTestEvals.Select(e => new SpecTestEvalDto
                 {
                     Id = e.Id,
+                    KeyIdx = e.KeyIdx,
                     Value = e.Value.GetValueOrDefault(),
                     Result = e.Result,
                     ExpectedResult = e.ExpectedResult,
@@ -618,7 +629,8 @@ public class SpecsService : ISpecsService
             .ThenInclude(m => m.Norm)
             .Include(s => s.SpecTests)
             .ThenInclude(st => st.Test)
-            .ThenInclude(t => t.Unit)
+            .ThenInclude(t => t.TestValues)
+            .ThenInclude(tv => tv.Unit)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         var specDto = await GetSpec(id);
@@ -649,14 +661,24 @@ public class SpecsService : ISpecsService
                 dateCancelled = specDto.DateCancelled?.ToString("yyyy-MM-dd HH:mm:ss"),
                 userCancelledTag = specDto.UserCancelledTag,
                 commentsCancelled = specDto.CommentsCancelled,
-                tests = specDto.Tests?.Select(t => new
-                {
-                    testName = t.TestName,
-                    unitName = t.UnitName,
-                    condition = t.Condition,
-                    note = t.Note,
-                    useUncertainty = t.UseUncertainty,
-                    testFrequency = t.TestFrequency
+                tests = specDto.Tests?.Select(t => {
+                    var stEntity = spec.SpecTests.FirstOrDefault(st => st.TestId == t.TestId && st.KeyIdx == t.KeyIdx);
+                    var tv = stEntity?.Test.TestValues.FirstOrDefault(v => v.KeyIdx == t.KeyIdx);
+                    var testName = t.TestName;
+                    if (stEntity?.Test?.StructureTypeId == 3 && tv != null && !string.IsNullOrEmpty(tv.Note))
+                    {
+                        testName = $"{stEntity.Test.Name} - {tv.Note}";
+                    }
+                    return new
+                    {
+                        testName = testName,
+                        keyIdx = t.KeyIdx,
+                        unitName = t.UnitName,
+                        condition = t.Condition,
+                        note = t.ConditionNote,
+                        useUncertainty = t.UseUncertainty,
+                        testFrequency = t.TestFrequency
+                    };
                 }).ToList()
             }
         };

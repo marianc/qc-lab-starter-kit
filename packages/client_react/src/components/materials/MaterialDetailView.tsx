@@ -102,10 +102,10 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
     }
 
     try {
-      // Gather all test IDs from the selected forms' formParams, filtering out test parameters (isParam === true)
+      // Gather all test IDs from the selected forms' formParamValues, filtering out test parameters (isParam === true)
       const formTestIdSet = new Set<number>();
       for (const formId of selectedFormIds) {
-        const params = await formsService.getFormParams(formId);
+        const params = await formsService.getFormParamValues(formId);
         params.forEach(p => {
           const testObj = allTests.find(t => t.id === p.testId);
           if (testObj && !testObj.isParam) {

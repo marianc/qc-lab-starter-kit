@@ -3,6 +3,7 @@ using QCLab.Client.Dtos;
 using QCLab.Client.Services.Interfaces;
 using QCLab.Models;
 using QCFormula;
+using QCLab.Utils;
 
 namespace QCLab.Services;
 
@@ -24,7 +25,7 @@ public class FormsService : IFormsService
     {
         var forms = await _context.Forms
             .Include(f => f.FormGroup)
-            .Include(f => f.FormParams)
+            .Include(f => f.FormParamValues)
             .Select(f => new FormDto
             {
                 Id = f.Id,
@@ -34,7 +35,7 @@ public class FormsService : IFormsService
                 IsCancelled = f.IsCancelled,
                 IsSubmitted = f.IsSubmitted,
                 IsValidated = f.IsValidated,
-                FormParams = f.FormParams.OrderBy(fp => fp.NrOrd).Select(fp => new FormParamSimpleDto
+                FormParams = f.FormParamValues.OrderBy(fp => fp.NrOrd).Select(fp => new FormParamSimpleDto
                 {
                     TestId = fp.TestId,
                     IsCalculated = fp.IsCalculated,
@@ -135,23 +136,30 @@ public class FormsService : IFormsService
     }
 
     // GET /forms/{id}/params
-    public async Task<List<FormParamDto>> GetFormParams(long id)
+    public async Task<List<FormParamValueDto>> GetFormParamValues(long id)
     {
-        var formParams = await _context.FormParams
-            .Include(fp => fp.Test)
+        return await GetFormParamValuesStatic(_context, id);
+    }
+
+    public static async Task<List<FormParamValueDto>> GetFormParamValuesStatic(QualityControlContext context, long id)
+    {
+        var formParamValues = await context.FormParamValues
+            .Include(fp => fp.TestValue)
+                .ThenInclude(tv => tv.Test)
             .Include(fp => fp.FormConditionEvals)
             .Where(fp => fp.FormId == id)
             .OrderBy(fp => fp.NrOrd)
             .ToListAsync();
 
-        var paramsList = new List<FormParamDto>();
+        var paramsList = new List<FormParamValueDto>();
 
-        foreach (var p in formParams)
+        foreach (var p in formParamValues)
         {
-            var dto = new FormParamDto
+            var dto = new FormParamValueDto
             {
                 FormId = p.FormId,
                 TestId = p.TestId,
+                KeyIdx = p.KeyIdx,
                 IsCalculated = p.IsCalculated,
                 Formula = p.Formula,
                 CodeRelatedArrays = p.CodeRelatedArrays,
@@ -159,10 +167,11 @@ public class FormsService : IFormsService
                 DefaultValue = p.DefaultValue,
                 NrOrd = p.NrOrd,
                 NrOrdCalc = p.NrOrdCalc,
-                Code = p.Test.Code,
+                Code = p.TestValue.Test.Code,
                 Name = p.Test.Name,
-                TypeId = p.Test.TypeId,
-                IsArray = p.Test.IsArray,
+                Key = p.TestValue.Key,
+                TypeId = p.TestValue.TypeId,
+                StructureTypeId = p.TestValue.Test.StructureTypeId,
                 HasCondition = p.HasCondition,
                 Condition = p.Condition,
                 ConditionNote = p.ConditionNote,
@@ -171,6 +180,7 @@ public class FormsService : IFormsService
                     Id = e.Id,
                     FormId = e.FormId,
                     TestId = e.TestId,
+                    KeyIdx = e.KeyIdx,
                     Value = e.Value,
                     Result = e.Result,
                     ExpectedResult = e.ExpectedResult,
@@ -200,14 +210,14 @@ public class FormsService : IFormsService
     }
 
     // PUT /forms/{id}/params/reorder
-    public async Task ReorderFormParams(long id, List<ReorderFormParamDto> reorderedParams)
+    public async Task ReorderFormParamValues(long id, List<ReorderFormParamValueDto> reorderedParams)
     {
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
             foreach (var param in reorderedParams)
             {
-                var formParam = await _context.FormParams.FindAsync(id, param.TestId);
+                var formParam = await _context.FormParamValues.FindAsync(id, param.TestId, param.KeyIdx);
                 if (formParam != null)
                 {
                     formParam.NrOrd = param.NrOrd;
@@ -225,7 +235,7 @@ public class FormsService : IFormsService
     }
 
     // PUT /forms/{id}/params/batch-update
-    public async Task BatchUpdateFormParams(long id, List<BatchUpdateFormParamDto> paramsData)
+    public async Task BatchUpdateFormParamValues(long id, List<BatchUpdateFormParamValueDto> paramsData)
     {
         var form = await _context.Forms.FindAsync(id);
         if (form == null) throw new ArgumentException("Form not found");
@@ -234,14 +244,14 @@ public class FormsService : IFormsService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            var existingParams = await _context.FormParams.Where(fp => fp.FormId == id).Select(fp => fp.TestId).ToListAsync();
+            var existingParams = await _context.FormParamValues.Where(fp => fp.FormId == id).Select(fp => fp.TestId).ToListAsync();
             var receivedTestIds = paramsData.Where(p => p.TestId != 0).Select(p => p.TestId).ToHashSet();
 
             var paramsToDelete = existingParams.Where(tid => !receivedTestIds.Contains(tid)).ToList();
             if (paramsToDelete.Count > 0)
             {
-                var toDelete = await _context.FormParams.Where(fp => fp.FormId == id && paramsToDelete.Contains(fp.TestId)).ToListAsync();
-                _context.FormParams.RemoveRange(toDelete);
+                var toDelete = await _context.FormParamValues.Where(fp => fp.FormId == id && paramsToDelete.Contains(fp.TestId)).ToListAsync();
+                _context.FormParamValues.RemoveRange(toDelete);
 
                 var evalsToDelete = await _context.FormConditionEvals.Where(e => e.FormId == id && paramsToDelete.Contains(e.TestId)).ToListAsync();
                 _context.FormConditionEvals.RemoveRange(evalsToDelete);
@@ -251,7 +261,7 @@ public class FormsService : IFormsService
             {
                 if (param.TestId == 0) continue;
 
-                var existing = await _context.FormParams
+                var existing = await _context.FormParamValues
                     .Include(fp => fp.FormConditionEvals)
                     .FirstOrDefaultAsync(fp => fp.FormId == id && fp.TestId == param.TestId);
 
@@ -300,7 +310,7 @@ public class FormsService : IFormsService
                 }
                 else
                 {
-                    var newParam = new FormParam
+                    var newParam = new FormParamValue
                     {
                         FormId = id,
                         TestId = param.TestId,
@@ -337,7 +347,7 @@ public class FormsService : IFormsService
                         RecalculateFormConditionEvaluations(newParam.Condition, newParam.FormConditionEvals.ToList());
                     }
 
-                    _context.FormParams.Add(newParam);
+                    _context.FormParamValues.Add(newParam);
                 }
             }
 
@@ -361,16 +371,24 @@ public class FormsService : IFormsService
     }
 
     // POST /forms/{id}/params
-    public async Task<IdDto> AddFormParam(long id, CreateFormParamDto dto)
+    public async Task<IdDto> AddFormParamValue(long id, CreateFormParamValueDto dto)
     {
         var form = await _context.Forms.FindAsync(id);
         if (form == null) throw new ArgumentException("Form not found");
         if (form.IsValidated) throw new InvalidOperationException("Cannot modify a validated form.");
 
-        var formParam = new FormParam
+        var parentParam = await _context.FormParams.FindAsync(id, dto.TestId);
+        if (parentParam == null)
+        {
+            parentParam = new FormParam { FormId = id, TestId = dto.TestId };
+            _context.FormParams.Add(parentParam);
+        }
+
+        var formParam = new FormParamValue
         {
             FormId = id,
             TestId = dto.TestId,
+            KeyIdx = dto.KeyIdx,
             IsCalculated = dto.IsCalculated,
             Formula = dto.Formula,
             CodeRelatedArrays = dto.CodeRelatedArrays,
@@ -396,6 +414,7 @@ public class FormsService : IFormsService
             {
                 FormId = id,
                 TestId = dto.TestId,
+                KeyIdx = dto.KeyIdx,
                 Value = e.Value,
                 ExpectedResult = e.ExpectedResult,
                 Note = e.Note
@@ -404,7 +423,7 @@ public class FormsService : IFormsService
             RecalculateFormConditionEvaluations(formParam.Condition, formParam.FormConditionEvals.ToList());
         }
 
-        _context.FormParams.Add(formParam);
+        _context.FormParamValues.Add(formParam);
         await SaveChangesWithDetailedException();
         await UpdateCalculationOrder(id);
 
@@ -417,8 +436,8 @@ public class FormsService : IFormsService
             }
             catch 
             { 
-                _context.FormParams.Remove(formParam); 
-                var evals = await _context.FormConditionEvals.Where(e => e.FormId == id && e.TestId == dto.TestId).ToListAsync();
+                _context.FormParamValues.Remove(formParam); 
+                var evals = await _context.FormConditionEvals.Where(e => e.FormId == id && e.TestId == dto.TestId && e.KeyIdx == dto.KeyIdx).ToListAsync();
                 _context.FormConditionEvals.RemoveRange(evals);
                 await _context.SaveChangesAsync(); 
                 throw; 
@@ -429,15 +448,18 @@ public class FormsService : IFormsService
     }
 
     // PUT /forms/{id}/params/{testId}
-    public async Task UpdateFormParam(long id, long testId, UpdateFormParamDto dto)
+    public async Task UpdateFormParamValue(long id, long testId, UpdateFormParamValueDto dto) => await UpdateFormParamValue(id, testId, 0, dto);
+
+    // PUT /forms/{id}/params/{testId}/{keyIdx}
+    public async Task UpdateFormParamValue(long id, long testId, int keyIdx, UpdateFormParamValueDto dto)
     {
         var form = await _context.Forms.FindAsync(id);
         if (form == null) throw new ArgumentException("Form not found");
         if (form.IsValidated) throw new InvalidOperationException("Cannot modify a validated form.");
 
-        var formParam = await _context.FormParams
+        var formParam = await _context.FormParamValues
             .Include(fp => fp.FormConditionEvals)
-            .FirstOrDefaultAsync(fp => fp.FormId == id && fp.TestId == testId);
+            .FirstOrDefaultAsync(fp => fp.FormId == id && fp.TestId == testId && fp.KeyIdx == keyIdx);
         if (formParam == null) throw new ArgumentException("Form parameter not found");
 
         var oldIsCalculated = formParam.IsCalculated;
@@ -471,6 +493,7 @@ public class FormsService : IFormsService
             {
                 FormId = id,
                 TestId = testId,
+                KeyIdx = keyIdx,
                 Value = e.Value,
                 ExpectedResult = e.ExpectedResult,
                 Note = e.Note
@@ -511,7 +534,7 @@ public class FormsService : IFormsService
         }
     }
 
-    private void SetFormulaDependencies(FormParam param)
+    private void SetFormulaDependencies(FormParamValue param)
     {
         if (param.IsCalculated && !string.IsNullOrWhiteSpace(param.Formula))
         {
@@ -543,39 +566,39 @@ public class FormsService : IFormsService
 
     private async Task UpdateCalculationOrder(long formId)
     {
-        var formParams = await _context.FormParams
+        var formParamValues = await _context.FormParamValues
             .Include(fp => fp.Test)
+            .Include(fp => fp.TestValue)
             .Where(fp => fp.FormId == formId)
             .OrderBy(fp => fp.NrOrd)
             .ToListAsync();
 
-        string GetParameterKeyName(string code, bool isArray) => code + (isArray ? "__" : "");
+        string GetParameterKeyName(FormParamValue fp)
+        {
+            var code = TestValue.FormatTestCode(fp.Test, fp.TestValue);
+            return code + (fp.Test.StructureTypeId == 2 ? "__" : "");
+        }
 
-        var testIdToCode = formParams.ToDictionary(p => p.TestId, p => GetParameterKeyName(p.Test.Code, p.Test.IsArray));
-        var orderedCodes = formParams.Select(p => GetParameterKeyName(p.Test.Code, p.Test.IsArray)).ToList();
+        var orderedCodes = formParamValues.Select(GetParameterKeyName).ToList();
 
         var dependencies = new Dictionary<string, List<string>>();
-        foreach (var p in formParams)
+        foreach (var p in formParamValues)
         {
-            var key = GetParameterKeyName(p.Test.Code, p.Test.IsArray);
+            var key = GetParameterKeyName(p);
             dependencies[key] = p.IsCalculated && !string.IsNullOrEmpty(p.Formula)
                 ? QCFormula.Formula.ExtractParameters(p.Formula)
                 : new List<string>();
         }
 
         var reorderedCodes = QCFormula.Formula.ReorderParametersByDependencies(orderedCodes, dependencies);
-        var codeToTestId = testIdToCode.ToDictionary(x => x.Value, x => x.Key);
 
         for (int i = 0; i < reorderedCodes.Count; i++)
         {
             var code = reorderedCodes[i];
-            if (codeToTestId.TryGetValue(code, out long testId))
+            var fp = formParamValues.FirstOrDefault(p => GetParameterKeyName(p) == code);
+            if (fp != null)
             {
-                var fp = await _context.FormParams.FindAsync(formId, testId);
-                if (fp != null)
-                {
-                    fp.NrOrdCalc = i + 1;
-                }
+                fp.NrOrdCalc = i + 1;
             }
         }
         await _context.SaveChangesAsync();
@@ -583,28 +606,34 @@ public class FormsService : IFormsService
 
     private async Task InternalValidateFormStructure(long formId)
     {
-        var formParams = await _context.FormParams
+        var formParamValues = await _context.FormParamValues
             .Include(fp => fp.Test)
+            .Include(fp => fp.TestValue)
             .Include(fp => fp.FormConditionEvals)
             .Where(fp => fp.FormId == formId)
             .OrderBy(fp => fp.NrOrd)
             .ToListAsync();
 
-        if (!formParams.Any(p => !p.Test.IsParam))
+        if (!formParamValues.Any(p => !p.Test.IsParam))
         {
             throw new Exception("Form must contain at least one test (!).");
         }
 
-        string GetParameterKeyName(string code, bool isArray) => code + (isArray ? "__" : "");
-        var availableCodes = formParams.Select(p => GetParameterKeyName(p.Test.Code, p.Test.IsArray)).ToHashSet();
-
-        foreach (var p in formParams)
+        string GetParameterKeyName(FormParamValue fp)
         {
+            var code = TestValue.FormatTestCode(fp.Test, fp.TestValue);
+            return code + (fp.Test.StructureTypeId == 2 ? "__" : "");
+        }
+        var availableCodes = formParamValues.Select(GetParameterKeyName).ToHashSet();
+
+        foreach (var p in formParamValues)
+        {
+            var paramCode = TestValue.FormatTestCode(p.Test, p.TestValue);
             if (p.IsCalculated && !string.IsNullOrEmpty(p.Formula))
             {
                 List<string> formulaParams;
                 try { formulaParams = QCFormula.Formula.ExtractParameters(p.Formula); }
-                catch (Exception e) { throw new Exception($"Syntax error in formula for '{p.Test.Code}': {e.Message}"); }
+                catch (Exception e) { throw new Exception($"Syntax error in formula for '{paramCode}': {e.Message}"); }
 
                 foreach (var fParam in formulaParams)
                 {
@@ -612,22 +641,22 @@ public class FormsService : IFormsService
                     {
                         var cleanCode = fParam.EndsWith("__") ? fParam.Substring(0, fParam.Length - 2) : fParam;
                         var expectedType = fParam.EndsWith("__") ? "array [[]]" : "scalar []";
-                        throw new Exception($"Formula for '{p.Test.Code}' references '{cleanCode}' as {expectedType}, but it's not found in the form.");
+                        throw new Exception($"Formula for '{paramCode}' references '{cleanCode}' as {expectedType}, but it's not found in the form.");
                     }
                 }
 
                 var returnType = QCFormula.Formula.GetFormulaReturnType(p.Formula);
-                if (!p.Test.IsArray && returnType == FormulaReturnType.Array)
-                    throw new Exception($"Calculated field '{p.Test.Code}' is scalar but returns an array.");
-                if (p.Test.IsArray && returnType == FormulaReturnType.Scalar)
-                    throw new Exception($"Calculated field '{p.Test.Code}' is an array but returns a scalar.");
+                if (p.Test.StructureTypeId != 2 && returnType == FormulaReturnType.Array)
+                    throw new Exception($"Calculated field '{paramCode}' is scalar but returns an array.");
+                if (p.Test.StructureTypeId == 2 && returnType == FormulaReturnType.Scalar)
+                    throw new Exception($"Calculated field '{paramCode}' is an array but returns a scalar.");
             }
 
             if (p.HasCondition)
             {
                 if (string.IsNullOrWhiteSpace(p.Condition))
                 {
-                    throw new Exception($"Condition is required for '{p.Test.Code}' because Has Condition is enabled.");
+                    throw new Exception($"Condition is required for '{paramCode}' because Has Condition is enabled.");
                 }
 
                 try
@@ -653,11 +682,11 @@ public class FormsService : IFormsService
         // Check for circular references
         try
         {
-            var orderedCodes = formParams.Select(p => GetParameterKeyName(p.Test.Code, p.Test.IsArray)).ToList();
+            var orderedCodes = formParamValues.Select(GetParameterKeyName).ToList();
             var dependencies = new Dictionary<string, List<string>>();
-            foreach (var p in formParams)
+            foreach (var p in formParamValues)
             {
-                var key = GetParameterKeyName(p.Test.Code, p.Test.IsArray);
+                var key = GetParameterKeyName(p);
                 dependencies[key] = p.IsCalculated && !string.IsNullOrEmpty(p.Formula) 
                     ? QCFormula.Formula.ExtractParameters(p.Formula) 
                     : new List<string>();
@@ -668,22 +697,30 @@ public class FormsService : IFormsService
     }
 
     // DELETE /forms/{id}/params/{testId}
-    public async Task DeleteFormParam(long id, long testId)
+    public async Task DeleteFormParamValue(long id, long testId) => await DeleteFormParamValue(id, testId, 0);
+
+    // DELETE /forms/{id}/params/{testId}/{keyIdx}
+    public async Task DeleteFormParamValue(long id, long testId, int keyIdx)
     {
         var form = await _context.Forms.FindAsync(id);
         if (form == null) throw new ArgumentException("Form not found");
 
-        var formParam = await _context.FormParams.Include(p => p.Test).FirstOrDefaultAsync(p => p.FormId == id && p.TestId == testId);
+        var formParam = await _context.FormParamValues
+            .Include(p => p.Test)
+            .Include(p => p.TestValue)
+            .FirstOrDefaultAsync(p => p.FormId == id && p.TestId == testId && p.KeyIdx == keyIdx);
         if (formParam == null) return;
 
         if (form.IsValidated) throw new InvalidOperationException("Cannot delete parameters from a validated form.");
+
+        var formParamCode = TestValue.FormatTestCode(formParam.Test, formParam.TestValue);
 
         if (form.IsSubmitted)
         {
             // 1. Cannot delete if it is the last test
             if (!formParam.Test.IsParam)
             {
-                var otherTestsCount = await _context.FormParams.CountAsync(fp => fp.FormId == id && fp.TestId != testId && !fp.Test.IsParam);
+                var otherTestsCount = await _context.FormParamValues.CountAsync(fp => fp.FormId == id && (fp.TestId != testId || fp.KeyIdx != keyIdx) && !fp.Test.IsParam);
                 if (otherTestsCount == 0)
                 {
                     throw new InvalidOperationException("A form must contain at least one test. Cannot delete the last test.");
@@ -691,9 +728,18 @@ public class FormsService : IFormsService
             }
 
             // 2. Cannot delete if referenced by other formulas
-            var allOtherParams = await _context.FormParams.Where(fp => fp.FormId == id && fp.TestId != testId && fp.IsCalculated && !string.IsNullOrEmpty(fp.Formula)).ToListAsync();
-            string GetParameterKeyName(string code, bool isArray) => code + (isArray ? "__" : "");
-            var targetParamKey = GetParameterKeyName(formParam.Test.Code, formParam.Test.IsArray);
+            var allOtherParams = await _context.FormParamValues
+                .Include(fp => fp.Test)
+                .Include(fp => fp.TestValue)
+                .Where(fp => fp.FormId == id && (fp.TestId != testId || fp.KeyIdx != keyIdx) && fp.IsCalculated && !string.IsNullOrEmpty(fp.Formula))
+                .ToListAsync();
+
+            string GetParameterKeyName(FormParamValue fp)
+            {
+                var code = TestValue.FormatTestCode(fp.Test, fp.TestValue);
+                return code + (fp.Test.StructureTypeId == 2 ? "__" : "");
+            }
+            var targetParamKey = GetParameterKeyName(formParam);
             foreach (var other in allOtherParams)
             {
                 try
@@ -701,31 +747,31 @@ public class FormsService : IFormsService
                     var formulaParams = QCFormula.Formula.ExtractParameters(other.Formula!);
                     if (formulaParams.Contains(targetParamKey))
                     {
-                        throw new InvalidOperationException($"Cannot delete '{formParam.Test.Code}' because it is referenced in the formula of '{other.TestId}'.");
+                        throw new InvalidOperationException($"Cannot delete '{formParamCode}' because it is referenced in the formula.");
                     }
                 }
                 catch (Exception ex) when (!(ex is InvalidOperationException))
                 {
-                    var searchCode = formParam.Test.IsArray ? $"[[{formParam.Test.Code}]]" : $"[{formParam.Test.Code}]";
+                    var searchCode = formParam.Test.StructureTypeId == 2 ? $"[[{formParamCode}]]" : $"[{formParamCode}]";
                     if (other.Formula!.Contains(searchCode))
                     {
-                        throw new InvalidOperationException($"Cannot delete '{formParam.Test.Code}' because it is referenced in the formula of '{other.TestId}'.");
+                        throw new InvalidOperationException($"Cannot delete '{formParamCode}' because it is referenced in the formula.");
                     }
                 }
             }
         }
 
-        // Cascade delete related records manually for SQLite
-        var evalParams = await _context.FormEvalParams.Where(ep => ep.FormId == id && ep.TestId == testId).ToListAsync();
+        // Cascade delete related records manually
+        var evalParams = await _context.FormEvalParams.Where(ep => ep.FormId == id && ep.TestId == testId && ep.Idx == keyIdx).ToListAsync();
         if (evalParams.Any()) _context.FormEvalParams.RemoveRange(evalParams);
 
-        var measParams = await _context.MeasurementParams.Where(mp => mp.FormId == id && mp.TestId == testId).ToListAsync();
+        var measParams = await _context.MeasurementParams.Where(mp => mp.FormId == id && mp.TestId == testId && mp.Idx == keyIdx).ToListAsync();
         if (measParams.Any()) _context.MeasurementParams.RemoveRange(measParams);
 
-        var condParams = await _context.FormConditionEvals.Where(ep => ep.FormId == id && ep.TestId == testId).ToListAsync();
+        var condParams = await _context.FormConditionEvals.Where(ep => ep.FormId == id && ep.TestId == testId && ep.KeyIdx == keyIdx).ToListAsync();
         if (condParams.Any()) _context.FormConditionEvals.RemoveRange(condParams);
 
-        _context.FormParams.Remove(formParam);
+        _context.FormParamValues.Remove(formParam);
         await SaveChangesWithDetailedException();
         await UpdateCalculationOrder(id);
 
@@ -743,28 +789,27 @@ public class FormsService : IFormsService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            var formParams = await _context.FormParams
+            var formParamValues = await _context.FormParamValues
                 .Include(fp => fp.Test)
                 .Where(fp => fp.FormId == id)
                 .OrderBy(fp => fp.NrOrd)
                 .ToListAsync();
 
             // 1. Must contain at least one test
-            if (!formParams.Any(p => !p.Test.IsParam))
+            if (!formParamValues.Any(p => !p.Test.IsParam))
             {
                 throw new Exception("Form must contain at least one test (!).");
             }
 
             string GetParameterKeyName(string code, bool isArray) => code + (isArray ? "__" : "");
 
-            var testIdToCode = formParams.ToDictionary(p => p.TestId, p => GetParameterKeyName(p.Test.Code, p.Test.IsArray));
-            var availableCodes = formParams.Select(p => GetParameterKeyName(p.Test.Code, p.Test.IsArray)).ToHashSet();
-            var orderedCodes = formParams.Select(p => GetParameterKeyName(p.Test.Code, p.Test.IsArray)).ToList();
+            var availableCodes = formParamValues.Select(p => GetParameterKeyName(p.Test.Code, p.Test.StructureTypeId == 2)).ToHashSet();
+            var orderedCodes = formParamValues.Select(p => GetParameterKeyName(p.Test.Code, p.Test.StructureTypeId == 2)).ToList();
 
             var dependencies = new Dictionary<string, List<string>>();
-            foreach (var p in formParams)
+            foreach (var p in formParamValues)
             {
-                var key = GetParameterKeyName(p.Test.Code, p.Test.IsArray);
+                var key = GetParameterKeyName(p.Test.Code, p.Test.StructureTypeId == 2);
                 if (p.IsCalculated && !string.IsNullOrEmpty(p.Formula))
                 {
                     List<string> formulaParams;
@@ -791,11 +836,11 @@ public class FormsService : IFormsService
 
                     // 3. Check return type
                     var returnType = QCFormula.Formula.GetFormulaReturnType(p.Formula);
-                    if (!p.Test.IsArray && returnType == FormulaReturnType.Array)
+                    if (p.Test.StructureTypeId != 2 && returnType == FormulaReturnType.Array)
                     {
                         throw new Exception($"Calculated field '{p.Test.Code}' is scalar but its formula returns an array.");
                     }
-                    if (p.Test.IsArray && returnType == FormulaReturnType.Scalar)
+                    if (p.Test.StructureTypeId == 2 && returnType == FormulaReturnType.Scalar)
                     {
                         throw new Exception($"Calculated field '{p.Test.Code}' is an array but its formula returns a scalar.");
                     }
@@ -841,22 +886,30 @@ public class FormsService : IFormsService
             // 1. Perform all submission validations again
             await InternalValidateFormStructure(id);
 
-            var formParams = await _context.FormParams
+            var formParamValues = await _context.FormParamValues
                 .Include(p => p.Test)
+                .Include(p => p.TestValue)
                 .Include(p => p.FormConditionEvals)
                 .Where(fp => fp.FormId == id)
                 .ToListAsync();
 
-            foreach (var p in formParams)
+            string GetParameterKeyName(FormParamValue fp)
             {
+                var code = TestValue.FormatTestCode(fp.Test, fp.TestValue);
+                return code + (fp.Test.StructureTypeId == 2 ? "__" : "");
+            }
+
+            foreach (var p in formParamValues)
+            {
+                var paramCode = TestValue.FormatTestCode(p.Test, p.TestValue);
                 if (p.HasCondition && p.FormConditionEvals != null && p.FormConditionEvals.Any(e => !e.IsMatch))
                 {
-                    throw new Exception($"Validation test failed for '{p.Test.Code}'. All condition verification tests must PASS.");
+                    throw new Exception($"Validation test failed for '{paramCode}'. All condition verification tests must PASS.");
                 }
             }
             
             // Validate: The form should have at least one calculated test ('is_param' = false)
-            if (!formParams.Any(p => p.IsCalculated && !p.Test.IsParam))
+            if (!formParamValues.Any(p => p.IsCalculated && !p.Test.IsParam))
             {
                 throw new Exception("The form should have at least one calculated test (!*).");
             }
@@ -868,24 +921,23 @@ public class FormsService : IFormsService
                 throw new Exception("Form must have at least one validation test case before validation.");
             }
 
-            var calculatedParams = formParams.Where(fp => fp.IsCalculated).ToList();
+            var calculatedParams = formParamValues.Where(fp => fp.IsCalculated).ToList();
 
             foreach (var ev in evals)
             {
                 foreach (var cp in calculatedParams)
                 {
-                    // For arrays, we might have multiple indices, but usually we expect at least the same number of elements as in the input
-                    // For simplicity and based on user request, we check if at least index 0 exists or if any element exists for this test
-                    var results = ev.FormEvalParams.Where(p => p.TestId == cp.TestId).ToList();
+                    var result = ev.FormEvalParams.FirstOrDefault(p => p.TestId == cp.TestId && p.Idx == cp.KeyIdx);
+                    var cpCode = TestValue.FormatTestCode(cp.Test, cp.TestValue);
                     
-                    if (!results.Any())
+                    if (result == null)
                     {
-                        throw new Exception($"Validation test case '{ev.Description}' is missing calculated result for '{cp.Test.Code}'. Run 'Save and Calculate' in that test case.");
+                        throw new Exception($"Validation test case '{ev.Description}' is missing calculated result for '{cpCode}'. Run 'Save and Calculate' in that test case.");
                     }
 
-                    if (results.Any(r => !r.IsMatch))
+                    if (!result.IsMatch)
                     {
-                        throw new Exception($"Validation test case '{ev.Description}' has failing results for '{cp.Test.Code}'. All calculated tests must PASS.");
+                        throw new Exception($"Validation test case '{ev.Description}' has failing results for '{cpCode}'. All calculated tests must PASS.");
                     }
                 }
             }
@@ -893,7 +945,7 @@ public class FormsService : IFormsService
             // 3. Check for orphan parameters (is_param = true but not used in any formula)
             // Exception: parameters marked with for_environmental_control = true and has_condition = true are valid even if not used in any formula
             var allUsedCodes = new HashSet<string>();
-            foreach (var p in formParams.Where(fp => fp.IsCalculated && !string.IsNullOrEmpty(fp.Formula)))
+            foreach (var p in formParamValues.Where(fp => fp.IsCalculated && !string.IsNullOrEmpty(fp.Formula)))
             {
                 try
                 {
@@ -902,17 +954,15 @@ public class FormsService : IFormsService
                 }
                 catch { /* Structural validation already covers syntax errors */ }
             }
-
-            string GetParameterKeyName(string code, bool isArray) => code + (isArray ? "__" : "");
             
-            var orphanParams = formParams
+            var orphanParams = formParamValues
                 .Where(p => p.Test.IsParam && !(p.Test.ForEnvironmentalControl && p.HasCondition))
-                .Where(p => !allUsedCodes.Contains(GetParameterKeyName(p.Test.Code, p.Test.IsArray)))
+                .Where(p => !allUsedCodes.Contains(GetParameterKeyName(p)))
                 .ToList();
 
             if (orphanParams.Any())
             {
-                var orphanCodes = string.Join(", ", orphanParams.Select(p => p.Test.Code));
+                var orphanCodes = string.Join(", ", orphanParams.Select(p => TestValue.FormatTestCode(p.Test, p.TestValue)));
                 throw new Exception($"The following parameters are orphans (not used in any formula): {orphanCodes}. Remove them or use them before validating.");
             }
 
@@ -924,7 +974,7 @@ public class FormsService : IFormsService
             var formGroup = await _context.FormGroups.FindAsync(form.FormGroupId);
             if (formGroup != null) formGroup.IsFormValidated = true;
 
-            var testIds = formParams.Select(fp => fp.TestId).ToList();
+            var testIds = formParamValues.Select(fp => fp.TestId).ToList();
             if (testIds.Count > 0)
             {
                 var tests = await _context.Tests.Where(t => testIds.Contains(t.Id)).ToListAsync();
@@ -939,6 +989,17 @@ public class FormsService : IFormsService
             }
 
             await SaveChangesWithDetailedException();
+
+            // Delete any record in form_params that does not have any corresponding records in form_param_values for this form
+            var orphanFormParams = await _context.FormParams
+                .Where(fp => fp.FormId == id && !_context.FormParamValues.Any(fpv => fpv.FormId == fp.FormId && fpv.TestId == fp.TestId))
+                .ToListAsync();
+            if (orphanFormParams.Any())
+            {
+                _context.FormParams.RemoveRange(orphanFormParams);
+                await SaveChangesWithDetailedException();
+            }
+
             await transaction.CommitAsync();
 
             await _signatureService.SignEntityAsync(
@@ -1025,17 +1086,29 @@ public class FormsService : IFormsService
             await SaveChangesWithDetailedException();
 
             // Copy Form Parameters
-            var originalParams = await _context.FormParams
+            var originalParams = await _context.FormParamValues
                 .Include(fp => fp.FormConditionEvals)
                 .Where(fp => fp.FormId == id)
                 .ToListAsync();
 
+            var addedTestIds = new HashSet<long>();
             foreach (var p in originalParams)
             {
-                var newParam = new FormParam
+                if (!addedTestIds.Contains(p.TestId))
+                {
+                    addedTestIds.Add(p.TestId);
+                    _context.FormParams.Add(new FormParam
+                    {
+                        FormId = newForm.Id,
+                        TestId = p.TestId
+                    });
+                }
+
+                var newParam = new FormParamValue
                 {
                     FormId = newForm.Id,
                     TestId = p.TestId,
+                    KeyIdx = p.KeyIdx,
                     IsCalculated = p.IsCalculated,
                     Formula = p.Formula,
                     FormulaDependencies = p.FormulaDependencies,
@@ -1048,7 +1121,7 @@ public class FormsService : IFormsService
                     NrOrd = p.NrOrd,
                     NrOrdCalc = p.NrOrdCalc
                 };
-                _context.FormParams.Add(newParam);
+                _context.FormParamValues.Add(newParam);
 
                 foreach (var ce in p.FormConditionEvals)
                 {
@@ -1104,22 +1177,24 @@ public class FormsService : IFormsService
         }
     }
 
-    public async Task ValidateFormula(long formId, long testId, bool isCalculated, string? formula)
+    public async Task ValidateFormula(long formId, long testId, bool isCalculated, string? formula, int keyIdx = 0)
     {
-        await ValidateFormParamFormula(formId, testId, isCalculated, formula);
+        await ValidateFormParamFormula(formId, testId, isCalculated, formula, keyIdx: keyIdx);
     }
 
     public async Task<Dictionary<string, object>> EvaluateFormCalculations(long formId, Dictionary<string, object> measurementData)
     {
-        var formParams = await _context.FormParams
-            .Include(fp => fp.Test)
+        var formParamValues = await _context.FormParamValues
+            .Include(fp => fp.TestValue)
+                .ThenInclude(tv => tv.Test)
             .Where(fp => fp.FormId == formId)
             .OrderBy(fp => fp.NrOrd)
             .ToListAsync();
 
         // Prepare computationData (Formulas)
         var computationData = new Dictionary<string, FormulaInfo>();
-        var calculatedParams = formParams.Where(p => p.IsCalculated).ToList();
+        var calculatedParams = formParamValues.Where(p => p.IsCalculated).ToList();
+        var computationResult = new Dictionary<string, object?>();
 
         foreach (var p in calculatedParams)
         {
@@ -1129,31 +1204,44 @@ public class FormsService : IFormsService
                     ? p.FormulaDependencies.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(d => d.Trim()).ToList()
                     : new List<string>();
 
-                computationData[p.Test.Code] = new FormulaInfo
+                var code = TestValue.FormatTestCode(p.Test, p.TestValue);
+                computationData[code] = new FormulaInfo
                 {
                     Formula = p.Formula,
                     Dependencies = deps,
                     ReturnType = QCFormula.Formula.GetFormulaReturnType(p.Formula)
                 };
+
+                if (p.Test.StructureTypeId == 3) {
+                    if (!computationResult.ContainsKey(p.Test.Code)) {
+                        computationResult.Add(p.Test.Code, new Dictionary<string, decimal?>());
+                    }
+                    ((Dictionary<string, decimal?>)computationResult[p.Test.Code]).Add(p.TestValue.Key, null);
+                } else {
+                    computationResult.Add(p.Test.Code, null);
+                }
             }
         }
 
         // Prepare orderedParameters
-        var orderedParameters = formParams
+        var orderedParameters = formParamValues
             .Where(p => !p.IsCalculated || !string.IsNullOrEmpty(p.Formula))
             .OrderBy(p => p.NrOrdCalc)
-            .Select(p => p.Test.Code)
+            .Select(p => TestValue.FormatTestCode(p.Test, p.TestValue))
             .ToList();
 
         // Prepare relatedParameterArrays
-        var relatedParameterArrays = formParams
-            .Where(p => !p.IsCalculated && p.Test.IsArray && !string.IsNullOrEmpty(p.CodeRelatedArrays))
+        var relatedParameterArrays = formParamValues
+            .Where(p => !p.IsCalculated && p.Test.StructureTypeId == 2 && !string.IsNullOrEmpty(p.CodeRelatedArrays))
             .GroupBy(p => p.CodeRelatedArrays!)
             .ToDictionary(g => g.Key, g => g.Select(p => p.Test.Code).ToList());
 
         try
         {
-            return QCFormula.FormEvaluator.EvaluateForm(measurementData, computationData, orderedParameters, relatedParameterArrays);
+            var measurementDataFlat = FormEvalMapper.FlattenNestedDictionaries(measurementData);
+            var result = QCFormula.FormEvaluator.EvaluateForm(measurementDataFlat, computationData, orderedParameters, relatedParameterArrays);
+            computationResult = FormEvalMapper.RestoreFromFlatDict(computationResult, result!);
+            return computationResult!;
         }
         catch (Exception ex)
         {
@@ -1161,7 +1249,7 @@ public class FormsService : IFormsService
         }
     }
 
-    private async Task ValidateFormParamFormula(long formId, long testId, bool isCalculated, string? formula, Form? form = null, Test? test = null)
+    private async Task ValidateFormParamFormula(long formId, long testId, bool isCalculated, string? formula, Form? form = null, Test? test = null, int keyIdx = 0)
     {
         form ??= await _context.Forms.FindAsync(formId);
         if (form == null) throw new ArgumentException("Form not found");
@@ -1187,16 +1275,18 @@ public class FormsService : IFormsService
             }
 
             // Check dependencies
-            var formParams = await _context.FormParams
+            var formParamValues = await _context.FormParamValues
                 .Include(fp => fp.Test)
+                .Include(fp => fp.TestValue)
                 .Where(fp => fp.FormId == formId)
                 .ToListAsync();
 
-            string GetParameterKeyName(string code, bool isArray) => code + (isArray ? "__" : "");
-            var availableCodes = formParams.Select(p => GetParameterKeyName(p.Test.Code, p.Test.IsArray)).ToHashSet();
-            
-            // Also include the current test if it's being added/edited (though circular reference check is handled elsewhere or by the engine)
-            // But we don't want a formula to depend on itself.
+            string GetParameterKeyName(FormParamValue fp)
+            {
+                var code = TestValue.FormatTestCode(fp.Test, fp.TestValue);
+                return code + (fp.Test.StructureTypeId == 2 ? "__" : "");
+            }
+            var availableCodes = formParamValues.Select(GetParameterKeyName).ToHashSet();
             
             foreach (var fParam in formulaParams)
             {
@@ -1210,14 +1300,14 @@ public class FormsService : IFormsService
 
             // Cyclic dependency check
             var allDependencies = new Dictionary<string, List<string>>();
-            foreach (var fp in formParams)
+            foreach (var fp in formParamValues)
             {
                 if (!fp.IsCalculated) continue;
                 
-                string currentKey = GetParameterKeyName(fp.Test.Code, fp.Test.IsArray);
+                string currentKey = GetParameterKeyName(fp);
                 List<string> deps;
                 
-                if (fp.TestId == testId)
+                if (fp.TestId == testId && fp.KeyIdx == keyIdx)
                 {
                     deps = formulaParams;
                 }
@@ -1239,8 +1329,13 @@ public class FormsService : IFormsService
                 allDependencies[currentKey] = deps;
             }
             
-            // If we are adding a new parameter that is not yet in formParams
-            string validatingKey = GetParameterKeyName(test.Code, test.IsArray);
+            // If we are adding a new parameter that is not yet in formParamValues
+            TestValue? testVal = null;
+            if (test.StructureTypeId == 3)
+            {
+                testVal = await _context.TestValues.FirstOrDefaultAsync(tv => tv.TestId == test.Id && tv.KeyIdx == keyIdx);
+            }
+            string validatingKey = TestValue.FormatTestCode(test, testVal) + (test.StructureTypeId == 2 ? "__" : "");
             if (!allDependencies.ContainsKey(validatingKey))
             {
                 allDependencies[validatingKey] = formulaParams;
@@ -1254,11 +1349,11 @@ public class FormsService : IFormsService
             try
             {
                 var returnType = QCFormula.Formula.GetFormulaReturnType(formula);
-                if (!test.IsArray && returnType == FormulaReturnType.Array)
+                if (test.StructureTypeId != 2 && returnType == FormulaReturnType.Array)
                 {
                     throw new Exception($"Expected type is Scalar, but formula returns an Array.");
                 }
-                if (test.IsArray && returnType == FormulaReturnType.Scalar)
+                if (test.StructureTypeId == 2 && returnType == FormulaReturnType.Scalar)
                 {
                     throw new Exception($"Expected type is Array, but formula returns a Scalar.");
                 }

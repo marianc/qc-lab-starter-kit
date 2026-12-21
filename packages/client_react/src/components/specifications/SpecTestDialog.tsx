@@ -12,16 +12,24 @@ import styles from './SpecTestDialog.module.css';
 import type { SpecTestDto, SpecTestEvalDto } from '@/types/specification';
 import type { SelectableItem } from '@/types/models';
 import type { TestDto } from '@/types/test';
+import { isArrayTest, getTestTypeName, getTestUnitName, getTestTypeId, getTestEnums, formatTestDisplayName, getTestValueTypeId, getTestValueEnums } from '@/types/test';
 import testsService from '@/services/testsService';
 import specificationsService from '@/services/specificationsService';
 import { specTestSchema } from '@/lib/schemas/specification';
+import { getEnumItems } from '@/lib/utils';
 
 type FormData = z.infer<typeof specTestSchema>;
+
+interface AvailableTestItem {
+  id: number;
+  keyIdx: number;
+  name: string;
+}
 
 interface Props {
   open: boolean;
   test?: SpecTestDto | null;
-  availableTests: SelectableItem[];
+  availableTests: AvailableTestItem[];
   certifiedTestIds: number[];
   isEditMode: boolean;
   onSave: (data: SpecTestDto) => void;
@@ -44,8 +52,9 @@ const SpecTestDialog: React.FC<Props> = ({
     resolver: zodResolver(specTestSchema),
     defaultValues: {
       testId: 0,
+      keyIdx: 0,
       condition: '[value] > 0',
-      note: '',
+      conditionNote: '',
       useUncertainty: false,
       testFrequency: 1,
       evals: [{ value: 0, expectedResult: 1, note: '' }]
@@ -58,18 +67,21 @@ const SpecTestDialog: React.FC<Props> = ({
   });
 
   const watchedTestId = watch('testId');
+  const watchedKeyIdx = watch('keyIdx');
 
   useEffect(() => {
     if (open) {
       if (test) {
         reset({
           testId: test.testId,
+          keyIdx: test.keyIdx || 0,
           condition: test.condition,
-          note: test.note,
+          conditionNote: test.conditionNote,
           useUncertainty: test.useUncertainty,
           testFrequency: test.testFrequency,
           evals: test.evals.map((e: SpecTestEvalDto) => ({
             id: e.id,
+            keyIdx: e.keyIdx || 0,
             value: e.value,
             expectedResult: e.expectedResult,
             note: e.note
@@ -79,8 +91,9 @@ const SpecTestDialog: React.FC<Props> = ({
       } else {
         reset({
           testId: 0,
+          keyIdx: 0,
           condition: '[value] > 0',
-          note: '',
+          conditionNote: '',
           useUncertainty: false,
           testFrequency: 1,
           evals: [{ value: 0, expectedResult: 1, note: '' }]
@@ -91,17 +104,19 @@ const SpecTestDialog: React.FC<Props> = ({
   }, [open, test, reset]);
 
   useEffect(() => {
-    if (watchedTestId > 0 && (!test || watchedTestId !== test.testId)) {
+    if (watchedTestId > 0 && (!test || watchedTestId !== test.testId || watchedKeyIdx !== test.keyIdx)) {
       testsService.getTest(watchedTestId).then(info => {
         setFullTestInfo(info);
         if (info) {
-          const defaultVal = info.typeId === 3 ? 1 : (info.typeId === 4 && info.enums?.length ? info.enums[0].value : 0);
-          const currentEvals = watch('evals');
-          setValue('evals', currentEvals.map(e => ({ ...e, value: defaultVal })));
+          const tid = getTestValueTypeId(info, watchedKeyIdx || 0);
+          const enums = getTestValueEnums(info, watchedKeyIdx || 0);
+          const defaultVal = tid === 3 ? 1 : (tid === 4 && enums?.length ? 1 : 0);
+          const currentEvals = watch('evals') || [];
+          setValue('evals', currentEvals.map((e: any) => ({ ...e, value: defaultVal })));
         }
       });
     }
-  }, [watchedTestId]);
+  }, [watchedTestId, watchedKeyIdx]);
 
   const handleConditionBlur = async (e: React.FocusEvent<HTMLInputElement>) => {
     const condition = e.target.value;
@@ -119,17 +134,20 @@ const SpecTestDialog: React.FC<Props> = ({
   };
 
   const onSubmit = (data: FormData) => {
+    const selectedAvailable = availableTests.find(t => t.id === data.testId && t.keyIdx === data.keyIdx);
     const result: SpecTestDto = {
       testId: data.testId,
-      testName: isEditMode ? (test?.testName || '') : (availableTests.find(t => t.id === data.testId)?.name || ''),
-      unitName: isEditMode ? (test?.unitName || null) : (fullTestInfo?.unitName || null),
+      keyIdx: data.keyIdx || 0,
+      testName: isEditMode ? (test?.testName || '') : (selectedAvailable?.name || ''),
+      unitName: isEditMode ? (test?.unitName || null) : (fullTestInfo ? (getTestUnitName(fullTestInfo) ?? null) : null),
       nrOrd: test?.nrOrd || 0,
       condition: data.condition,
-      note: data.note,
+      conditionNote: data.conditionNote,
       useUncertainty: data.useUncertainty,
       testFrequency: data.testFrequency,
       evals: data.evals.map(e => ({
         id: e.id || 0,
+        keyIdx: data.keyIdx || 0,
         value: e.value,
         result: null,
         expectedResult: e.expectedResult,
@@ -143,8 +161,7 @@ const SpecTestDialog: React.FC<Props> = ({
   const getTestNameWithDisplayType = () => {
     if (isEditMode) {
       if (fullTestInfo) {
-        const typeDisplay = fullTestInfo.isArray ? `[${fullTestInfo.typeName}]` : fullTestInfo.typeName;
-        return `${fullTestInfo.name} (${typeDisplay})`;
+        return formatTestDisplayName(fullTestInfo, test?.keyIdx || 0);
       }
       return test?.testName || '';
     }
@@ -154,9 +171,11 @@ const SpecTestDialog: React.FC<Props> = ({
   const addEval = () => {
     let newVal = 0;
     if (fullTestInfo) {
-      if (fullTestInfo.typeId === 3) newVal = 1;
-      else if (fullTestInfo.typeId === 4 && fullTestInfo.enums?.length)
-        newVal = fullTestInfo.enums[0].value;
+      const tid = getTestTypeId(fullTestInfo);
+      const enums = getTestEnums(fullTestInfo);
+      if (tid === 3) newVal = 1;
+      else if (tid === 4 && enums?.length)
+        newVal = 1;
     }
     append({ value: newVal, expectedResult: 1, note: '' });
   };
@@ -177,11 +196,17 @@ const SpecTestDialog: React.FC<Props> = ({
             ) : (
               <select 
                 className={`form-control ${errors.testId ? 'invalid' : ''}`}
-                {...register('testId', { valueAsNumber: true })}
+                value={`${watchedTestId || 0}_${watchedKeyIdx || 0}`}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const [tId, kIdx] = val.split('_');
+                  setValue('testId', Number(tId));
+                  setValue('keyIdx', Number(kIdx));
+                }}
               >
-                <option value="0">Select a Test</option>
+                <option value="0_0">Select a Test</option>
                 {availableTests.map(t => (
-                  <option key={t.id} value={t.id}>
+                  <option key={`${t.id}_${t.keyIdx}`} value={`${t.id}_${t.keyIdx}`}>
                     {t.name}{certifiedTestIds.includes(t.id) ? '' : ' (?)'}
                   </option>
                 ))}
@@ -202,12 +227,12 @@ const SpecTestDialog: React.FC<Props> = ({
 
           <div className="form-group">
             <label>Note:</label>
-            <textarea 
-              className={`form-control ${errors.note ? 'invalid' : ''}`}
-              rows={3}
-              {...register('note')}
+            <input 
+              type="text" 
+              className={`form-control ${errors.conditionNote ? 'invalid' : ''}`}
+              {...register('conditionNote')}
             />
-            {errors.note && <div className="validation-message">{errors.note.message}</div>}
+            {errors.conditionNote && <div className="validation-message">{errors.conditionNote.message}</div>}
           </div>
 
           <div className="form-group checkbox-group">
@@ -254,28 +279,36 @@ const SpecTestDialog: React.FC<Props> = ({
                     <td>
                       {fullTestInfo ? (
                         <>
-                          {fullTestInfo.typeId === 1 && (
-                            <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
-                          )}
-                          {fullTestInfo.typeId === 2 && (
-                            <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
-                          )}
-                          {fullTestInfo.typeId === 3 && (
-                            <select className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })}>
-                              <option value={1}>Yes</option>
-                              <option value={0}>No</option>
-                            </select>
-                          )}
-                          {fullTestInfo.typeId === 4 && fullTestInfo.enums && (
-                            <select className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })}>
-                              {fullTestInfo.enums.map(e => (
-                                <option key={e.value} value={e.value}>{e.name}</option>
-                              ))}
-                            </select>
-                          )}
-                          {![1, 2, 3, 4].includes(fullTestInfo.typeId) && (
-                            <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
-                          )}
+                          {(() => {
+                            const tid = getTestValueTypeId(fullTestInfo, watchedKeyIdx || 0);
+                            const enums = getTestValueEnums(fullTestInfo, watchedKeyIdx || 0);
+                            return (
+                              <>
+                                {tid === 1 && (
+                                  <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
+                                )}
+                                {tid === 2 && (
+                                  <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
+                                )}
+                                {tid === 3 && (
+                                  <select className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })}>
+                                    <option value={1}>Yes</option>
+                                    <option value={0}>No</option>
+                                  </select>
+                                )}
+                                {tid === 4 && enums && (
+                                  <select className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })}>
+                                    {getEnumItems(enums).map(e => (
+                                      <option key={e.value} value={e.value}>{e.name}</option>
+                                    ))}
+                                  </select>
+                                )}
+                                {![1, 2, 3, 4].includes(tid || 0) && (
+                                  <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />
+                                )}
+                              </>
+                            );
+                          })()}
                         </>
                       ) : (
                         <input type="number" step="any" className="form-control" {...register(`evals.${index}.value` as const, { valueAsNumber: true })} />

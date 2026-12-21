@@ -31,6 +31,7 @@ export const worksheetService = {
           code: match.code,
           measurement_unit: '',
           value_type: 'real',
+          structure_type_id: 1,
           is_array: false,
           for_certification: false,
           formula_dependencies: match.formula_dependencies,

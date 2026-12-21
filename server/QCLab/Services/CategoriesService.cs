@@ -99,25 +99,34 @@ public class CategoriesService : ICategoriesService
     // GET /categories/{id}/tests
     public async Task<List<CategoryTestDto>> GetCategoryTests(long id)
     {
-        var tests = await _context.Categories
+        var category = await _context.Categories
             .Where(c => c.Id == id)
-            .SelectMany(c => c.Tests)
-            .Where(t => !t.IsParam)
-            .Include(t => t.Type)
-            .OrderBy(t => t.NrOrd)
-            .Select(t => new CategoryTestDto
-            {
-                Id = t.Id,
-                Name = t.Name,
-                Code = t.Code,
-                TypeId = t.TypeId,
-                IsArray = t.IsArray,
-                TypeName = t.Type.Name,
-                NrOrd = t.NrOrd
-            })
-            .ToListAsync();
+            .Include(c => c.Tests)
+                .ThenInclude(t => t.TestValues)
+                    .ThenInclude(tv => tv.Type)
+            .Include(c => c.Tests)
+                .ThenInclude(t => t.StructureType)
+            .FirstOrDefaultAsync();
 
-        return tests;
+        if (category == null) return new();
+
+        return category.Tests
+            .Where(t => !t.IsParam)
+            .OrderBy(t => t.NrOrd)
+            .Select(t => {
+                var firstTv = t.TestValues?.OrderBy(tv => tv.KeyIdx).FirstOrDefault();
+                return new CategoryTestDto
+                {
+                    Id = t.Id,
+                    Name = t.Name,
+                    Code = t.Code,
+                    TypeId = firstTv?.TypeId ?? 1,
+                    StructureTypeId = t.StructureTypeId,
+                    TypeName = firstTv?.Type?.Name ?? "",
+                    NrOrd = t.NrOrd
+                };
+            })
+            .ToList();
     }
 
     // PUT /categories/{id}/tests

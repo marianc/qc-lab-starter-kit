@@ -6,7 +6,13 @@ import SelectFormEvalDialog from '@/components/worksheet/SelectFormEvalDialog';
 import FormulaDialog from '@/components/formGroups/forms/FormulaDialog';
 import { DragHandle } from '@/components/common/ui';
 import { ConfirmationDialog, NotificationDialog } from '@/components/common';
-import type { WorksheetTestItem } from '@/types/worksheet';
+import type {
+  WorksheetDictionary,
+  WorksheetPrimitiveValue,
+  WorksheetTestItem,
+  WorksheetValue,
+  WorksheetValueType
+} from '@/types/worksheet';
 import { formatWorksheetValue } from '@/types/worksheet';
 import worksheetService from '@/services/worksheetService';
 import styles from './WorksheetPage.module.css';
@@ -112,7 +118,7 @@ const WorksheetPage: React.FC = () => {
       const errorContent = (
         <div>
           <p>Cannot delete &apos;{item.name} ({item.code})&apos; because it is used as a dependency in:</p>
-          <ul style={{ margin: '10px 0 0 20px', paddingLeft: 0 }}>
+          <ul className={styles.dependencyList}>
             {dependentItems.map((dep, idx) => (
               <li key={idx}>{dep.name} ({dep.code})</li>
             ))}
@@ -239,119 +245,176 @@ const WorksheetPage: React.FC = () => {
   const handleSaveXml = () => {
     const xmlDoc = document.implementation.createDocument(null, 'WorksheetPlayground', null);
     const root = xmlDoc.documentElement;
-    const testsEl = xmlDoc.createElement('Tests');
 
-    items.forEach(item => {
-      const testEl = xmlDoc.createElement('Test');
-
-      const appendChild = (tag: string, val: any) => {
-        const el = xmlDoc.createElement(tag);
-        if (val !== null && val !== undefined) {
-          const strVal = Array.isArray(val) ? val.join(',') : String(val);
-          if (strVal !== '') {
-            if (tag === 'Formula' || tag === 'Description' || tag === 'ConditionNote' || tag === 'Condition') {
-              el.appendChild(xmlDoc.createCDATASection(strVal));
-            } else {
-              el.textContent = strVal;
-            }
+    const appendElement = (parent: Element, tag: string, val: string | number | boolean | null | undefined) => {
+      const el = xmlDoc.createElement(tag);
+      if (val !== null && val !== undefined) {
+        const strVal = String(val);
+        if (strVal !== '') {
+          if (tag === 'Formula' || tag === 'Description' || tag === 'ConditionNote' || tag === 'Condition') {
+            el.appendChild(xmlDoc.createCDATASection(strVal));
+          } else {
+            el.textContent = strVal;
           }
         }
-        testEl.appendChild(el);
-      };
+      }
+      parent.appendChild(el);
+    };
 
-      appendChild('Name', item.name);
-      appendChild('Code', item.code);
-      appendChild('Description', item.description);
-      appendChild('MeasurementUnit', item.measurement_unit);
-      appendChild('ValueType', item.value_type);
-      
-      if (item.enums && item.enums.length > 0) {
+    const appendEnums = (parent: Element, enums?: string[] | null) => {
+      if (enums && enums.length > 0) {
         const enumsEl = xmlDoc.createElement('Enums');
-        item.enums.forEach(en => {
+        enums.forEach(en => {
           const eEl = xmlDoc.createElement('Enum');
           eEl.textContent = en;
           enumsEl.appendChild(eEl);
         });
-        testEl.appendChild(enumsEl);
+        parent.appendChild(enumsEl);
       }
+    };
 
-      appendChild('IsArray', item.is_array);
-      appendChild('ForCertification', item.for_certification);
-      appendChild('Formula', item.formula);
-      appendChild('FormulaDependencies', item.formula_dependencies);
-      appendChild('NrOrdCalc', item.nr_ord_calc);
-
-      const valuesEl = xmlDoc.createElement('Values');
-      if (item.value !== null && item.value !== undefined) {
-        const valArray = Array.isArray(item.value) ? item.value : [item.value];
-        const confArray = Array.isArray(item.conforming_results) && item.conforming_results.length > 0 
-          ? item.conforming_results 
-          : (item.is_conforming_condition !== undefined && item.is_conforming_condition !== null ? [item.is_conforming_condition] : []);
-
-        valArray.forEach((v: any, idx: number) => {
-          const itemEl = xmlDoc.createElement('Item');
-          
-          const valEl = xmlDoc.createElement('Value');
-          if (v !== null && v !== undefined) {
-            valEl.textContent = String(v);
-          }
-          itemEl.appendChild(valEl);
-
-          const confEl = xmlDoc.createElement('IsConformingCondition');
-          const hasCondition = item.condition && item.condition.trim() !== '';
-          if (hasCondition) {
-            const isNullVal = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
-            let confVal: boolean;
-            if (isNullVal) {
-              confVal = false;
-            } else {
-              confVal = confArray[idx] !== undefined && confArray[idx] !== null ? confArray[idx] : false;
-            }
-            confEl.textContent = String(confVal);
-          } else {
-            confEl.textContent = '';
-          }
-          itemEl.appendChild(confEl);
-
-          valuesEl.appendChild(itemEl);
-        });
-      }
-      testEl.appendChild(valuesEl);
-
-      appendChild('CodeRelatedArrays', item.code_related_arrays);
-      appendChild('Condition', item.condition);
-      appendChild('ConditionNote', item.condition_note);
-
-      const confTestEl = xmlDoc.createElement('IsConformingCondition');
+    const computeOverallConforming = (item: WorksheetTestItem): string => {
       const hasCondition = item.condition && item.condition.trim() !== '';
-      if (hasCondition) {
-        const valArray = item.value !== null && item.value !== undefined ? (Array.isArray(item.value) ? item.value : [item.value]) : [];
-        if (valArray.length === 0) {
-          confTestEl.textContent = 'false';
-        } else {
-          const confArray = Array.isArray(item.conforming_results) && item.conforming_results.length > 0 
-            ? item.conforming_results 
-            : (item.is_conforming_condition !== undefined && item.is_conforming_condition !== null ? [item.is_conforming_condition] : []);
-          
-          let allConforming = true;
-          valArray.forEach((v: any, idx: number) => {
-            const isNullVal = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
-            let confVal: boolean;
-            if (isNullVal) {
-              confVal = false;
-            } else {
-              confVal = confArray[idx] !== undefined && confArray[idx] !== null ? confArray[idx] : false;
-            }
-            if (!confVal) {
-              allConforming = false;
-            }
+      if (!hasCondition) return '';
+
+      const valArray = item.value !== null && item.value !== undefined
+        ? (Array.isArray(item.value) ? item.value : [item.value])
+        : [];
+      if (valArray.length === 0) return 'false';
+
+      const confArray = Array.isArray(item.conforming_results) && item.conforming_results.length > 0
+        ? item.conforming_results
+        : (item.is_conforming_condition !== undefined && item.is_conforming_condition !== null ? [item.is_conforming_condition] : []);
+
+      let allConforming = true;
+      valArray.forEach((v, idx) => {
+        const isNullVal = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+        const confVal = isNullVal
+          ? false
+          : (confArray[idx] !== undefined && confArray[idx] !== null ? confArray[idx] : false);
+        if (!confVal) {
+          allConforming = false;
+        }
+      });
+      return allConforming ? 'true' : 'false';
+    };
+
+    // 1. Collect unique dictionary definitions
+    const dictMap = new Map<string, WorksheetDictionary>();
+    items.forEach(item => {
+      if (item.structure_type_id === 3) {
+        const dictCode = (item.dictionary_code || item.code).trim();
+        if (dictCode && !dictMap.has(dictCode)) {
+          dictMap.set(dictCode, {
+            name: item.dictionary_name || dictCode,
+            code: dictCode,
+            description: item.dictionary_description ?? item.description ?? null,
+            for_certification: item.for_certification
           });
-          confTestEl.textContent = allConforming ? 'true' : 'false';
         }
       }
-      testEl.appendChild(confTestEl);
+    });
 
-      testsEl.appendChild(testEl);
+    if (dictMap.size > 0) {
+      const dictionariesEl = xmlDoc.createElement('Dictionaries');
+      dictMap.forEach(dict => {
+        const dictEl = xmlDoc.createElement('Dictionary');
+        appendElement(dictEl, 'Name', dict.name);
+        appendElement(dictEl, 'Code', dict.code);
+        appendElement(dictEl, 'Description', dict.description);
+        appendElement(dictEl, 'ForCertification', dict.for_certification);
+        dictionariesEl.appendChild(dictEl);
+      });
+      root.appendChild(dictionariesEl);
+    }
+
+    // 2. Serialize Tests
+    const testsEl = xmlDoc.createElement('Tests');
+
+    items.forEach(item => {
+      if (item.structure_type_id === 1) {
+        const testEl = xmlDoc.createElement('TestScalar');
+        appendElement(testEl, 'Name', item.name);
+        appendElement(testEl, 'Code', item.code);
+        appendElement(testEl, 'Description', item.description);
+        appendElement(testEl, 'MeasurementUnit', item.measurement_unit);
+        appendElement(testEl, 'ValueType', item.value_type);
+        appendEnums(testEl, item.enums);
+        appendElement(testEl, 'ForCertification', item.for_certification);
+        appendElement(testEl, 'Formula', item.formula);
+        appendElement(testEl, 'FormulaDependencies', item.formula_dependencies);
+        appendElement(testEl, 'NrOrdCalc', item.nr_ord_calc);
+
+        const scalarVal = Array.isArray(item.value) ? (item.value[0] ?? null) : (item.value ?? null);
+        appendElement(testEl, 'Value', scalarVal);
+        appendElement(testEl, 'Condition', item.condition);
+        appendElement(testEl, 'ConditionNote', item.condition_note);
+        appendElement(testEl, 'IsConformingCondition', computeOverallConforming(item));
+        testsEl.appendChild(testEl);
+      } else if (item.structure_type_id === 2) {
+        const testEl = xmlDoc.createElement('TestArray');
+        appendElement(testEl, 'Name', item.name);
+        appendElement(testEl, 'Code', item.code);
+        appendElement(testEl, 'Description', item.description);
+        appendElement(testEl, 'MeasurementUnit', item.measurement_unit);
+        appendElement(testEl, 'ValueType', item.value_type);
+        appendEnums(testEl, item.enums);
+        appendElement(testEl, 'ForCertification', item.for_certification);
+        appendElement(testEl, 'Formula', item.formula);
+        appendElement(testEl, 'FormulaDependencies', item.formula_dependencies);
+        appendElement(testEl, 'NrOrdCalc', item.nr_ord_calc);
+
+        const valuesEl = xmlDoc.createElement('Values');
+        if (item.value !== null && item.value !== undefined) {
+          const valArray = Array.isArray(item.value) ? item.value : [item.value];
+          const confArray = Array.isArray(item.conforming_results) && item.conforming_results.length > 0
+            ? item.conforming_results
+            : (item.is_conforming_condition !== undefined && item.is_conforming_condition !== null ? [item.is_conforming_condition] : []);
+          const hasCondition = item.condition && item.condition.trim() !== '';
+
+          valArray.forEach((v, idx) => {
+            const itemEl = xmlDoc.createElement('Item');
+            appendElement(itemEl, 'Value', v);
+
+            if (hasCondition) {
+              const isNullVal = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+              const confVal = isNullVal
+                ? false
+                : (confArray[idx] !== undefined && confArray[idx] !== null ? confArray[idx] : false);
+              appendElement(itemEl, 'IsConformingCondition', String(confVal));
+            } else {
+              appendElement(itemEl, 'IsConformingCondition', '');
+            }
+
+            valuesEl.appendChild(itemEl);
+          });
+        }
+        testEl.appendChild(valuesEl);
+
+        appendElement(testEl, 'CodeRelatedArrays', item.code_related_arrays);
+        appendElement(testEl, 'Condition', item.condition);
+        appendElement(testEl, 'ConditionNote', item.condition_note);
+        appendElement(testEl, 'IsConformingCondition', computeOverallConforming(item));
+        testsEl.appendChild(testEl);
+      } else if (item.structure_type_id === 3) {
+        const testEl = xmlDoc.createElement('TestDictionary');
+        appendElement(testEl, 'Note', item.note);
+        appendElement(testEl, 'Code', item.dictionary_code || item.code);
+        appendElement(testEl, 'Key', item.key);
+        appendElement(testEl, 'MeasurementUnit', item.measurement_unit);
+        appendElement(testEl, 'ValueType', item.value_type);
+        appendEnums(testEl, item.enums);
+        appendElement(testEl, 'Formula', item.formula);
+        appendElement(testEl, 'FormulaDependencies', item.formula_dependencies);
+        appendElement(testEl, 'NrOrdCalc', item.nr_ord_calc);
+
+        const scalarVal = Array.isArray(item.value) ? (item.value[0] ?? null) : (item.value ?? null);
+        appendElement(testEl, 'Value', scalarVal);
+        appendElement(testEl, 'Condition', item.condition);
+        appendElement(testEl, 'ConditionNote', item.condition_note);
+        appendElement(testEl, 'IsConformingCondition', computeOverallConforming(item));
+        testsEl.appendChild(testEl);
+      }
     });
 
     root.appendChild(testsEl);
@@ -366,6 +429,20 @@ const WorksheetPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const parseScalarValue = (raw: string | null): WorksheetPrimitiveValue => {
+    if (raw === null || raw === undefined) return null;
+    const trimmed = raw.trim();
+    if (trimmed === '') return null;
+    const num = Number(trimmed);
+    return !isNaN(num) ? num : trimmed;
+  };
+
+  const parseNullableBool = (raw: string | null): boolean | null => {
+    if (raw === 'true' || raw === '1') return true;
+    if (raw === 'false' || raw === '0') return false;
+    return null;
+  };
+
   const handleLoadXml = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -376,153 +453,197 @@ const WorksheetPage: React.FC = () => {
         const text = event.target?.result as string;
         const parser = new DOMParser();
         const xmlDoc = parser.parseFromString(text, 'application/xml');
-        const testElements = xmlDoc.getElementsByTagName('Test');
-        
+
+        const parseError = xmlDoc.getElementsByTagName('parsererror')[0];
+        if (parseError) {
+          setError('Failed to parse XML file');
+          return;
+        }
+
+        const getChildText = (parent: Element, tag: string): string | null => {
+          const el = Array.from(parent.children).find(c => c.tagName === tag);
+          return el ? (el.textContent ?? null) : null;
+        };
+
+        const getChildBool = (parent: Element, tag: string): boolean => {
+          return getChildText(parent, tag) === 'true';
+        };
+
+        const getEnums = (parent: Element): string[] | null => {
+          const enumsEl = Array.from(parent.children).find(c => c.tagName === 'Enums');
+          if (!enumsEl) return null;
+          const enumEls = enumsEl.getElementsByTagName('Enum');
+          const enums: string[] = [];
+          for (let j = 0; j < enumEls.length; j++) {
+            const val = enumEls[j].textContent;
+            if (val) enums.push(val);
+          }
+          return enums.length > 0 ? enums : null;
+        };
+
+        // 1. Parse Dictionaries metadata map
+        const dictMap = new Map<string, WorksheetDictionary>();
+        const dictionariesEl = xmlDoc.getElementsByTagName('Dictionaries')[0];
+        if (dictionariesEl) {
+          const dictEls = dictionariesEl.getElementsByTagName('Dictionary');
+          for (let i = 0; i < dictEls.length; i++) {
+            const dEl = dictEls[i];
+            const code = (getChildText(dEl, 'Code') || '').trim();
+            if (!code) continue;
+            dictMap.set(code, {
+              name: getChildText(dEl, 'Name') || code,
+              code,
+              description: getChildText(dEl, 'Description'),
+              for_certification: getChildBool(dEl, 'ForCertification')
+            });
+          }
+        }
+
+        // 2. Parse Tests in document order
+        const testsEl = xmlDoc.getElementsByTagName('Tests')[0];
         const loadedItems: WorksheetTestItem[] = [];
 
-        for (let i = 0; i < testElements.length; i++) {
-          const tEl = testElements[i];
-          const getVal = (tag: string) => tEl.getElementsByTagName(tag)[0]?.textContent || null;
-          const getBool = (tag: string) => getVal(tag) === 'true';
+        if (testsEl) {
+          const testChildren = Array.from(testsEl.children);
+          testChildren.forEach((tEl, i) => {
+            const measurement_unit = getChildText(tEl, 'MeasurementUnit') || '';
+            const value_type = (getChildText(tEl, 'ValueType') || 'real') as WorksheetValueType;
+            const enums = getEnums(tEl);
+            const formula = getChildText(tEl, 'Formula');
+            const formula_dependencies = getChildText(tEl, 'FormulaDependencies');
+            const nr_ord_calc = parseInt(getChildText(tEl, 'NrOrdCalc') || '0', 10);
+            const condition = getChildText(tEl, 'Condition');
+            const condition_note = getChildText(tEl, 'ConditionNote') || '';
+            const id = `test_${Date.now()}_${i}_${Math.random().toString(36).substr(2, 9)}`;
 
-          const name = getVal('Name') || '';
-          const code = getVal('Code') || '';
-          const description = getVal('Description');
-          const measurement_unit = getVal('MeasurementUnit') || '';
-          const value_type = (getVal('ValueType') || 'real') as any;
+            if (tEl.tagName === 'TestScalar') {
+              const name = getChildText(tEl, 'Name') || '';
+              const code = getChildText(tEl, 'Code') || '';
+              const description = getChildText(tEl, 'Description');
+              const for_certification = getChildBool(tEl, 'ForCertification');
+              const value: WorksheetValue = parseScalarValue(getChildText(tEl, 'Value'));
+              const is_conforming_condition = parseNullableBool(getChildText(tEl, 'IsConformingCondition'));
+              const conforming_results = is_conforming_condition !== null ? [is_conforming_condition] : [];
 
-          const enumEls = tEl.getElementsByTagName('Enum');
-          let enums: string[] | null = null;
-          if (enumEls.length > 0) {
-            enums = [];
-            for (let j = 0; j < enumEls.length; j++) {
-              if (enumEls[j].textContent) enums.push(enumEls[j].textContent!);
-            }
-          }
+              loadedItems.push({
+                id,
+                name,
+                code,
+                description,
+                measurement_unit,
+                value_type,
+                enums,
+                structure_type_id: 1,
+                is_array: false,
+                for_certification,
+                formula,
+                formula_dependencies,
+                nr_ord_calc,
+                value,
+                code_related_arrays: null,
+                condition,
+                condition_note,
+                is_conforming_condition,
+                conforming_results
+              });
+            } else if (tEl.tagName === 'TestArray') {
+              const name = getChildText(tEl, 'Name') || '';
+              const code = getChildText(tEl, 'Code') || '';
+              const description = getChildText(tEl, 'Description');
+              const for_certification = getChildBool(tEl, 'ForCertification');
+              const code_related_arrays = getChildText(tEl, 'CodeRelatedArrays');
 
-          const is_array = getBool('IsArray');
-          const for_certification = getBool('ForCertification');
-          const formula = getVal('Formula');
-          const formula_dependencies = getVal('FormulaDependencies');
-          const nr_ord_calc = parseInt(getVal('NrOrdCalc') || '0', 10);
-          
-          const valuesEl = tEl.getElementsByTagName('Values')[0];
-          let value: any = null;
-          let conforming_results: (boolean | null)[] = [];
-          let is_conforming_condition: boolean | null = null;
-
-          if (valuesEl) {
-            const itemEls = valuesEl.getElementsByTagName('Item');
-            if (itemEls.length > 0) {
-              const parsedVals: any[] = [];
+              const valuesEl = Array.from(tEl.children).find(c => c.tagName === 'Values');
+              const parsedVals: WorksheetPrimitiveValue[] = [];
               const parsedConfs: (boolean | null)[] = [];
-              for (let j = 0; j < itemEls.length; j++) {
-                const itemEl = itemEls[j];
-                const valText = itemEl.getElementsByTagName('Value')[0]?.textContent;
-                const confText = itemEl.getElementsByTagName('IsConformingCondition')[0]?.textContent;
 
-                if (valText !== null && valText !== undefined) {
-                  const trimmed = valText.trim();
-                  if (trimmed !== '' && !isNaN(Number(trimmed))) {
-                    parsedVals.push(Number(trimmed));
-                  } else {
-                    parsedVals.push(trimmed);
-                  }
-                } else {
-                  parsedVals.push(null);
-                }
-
-                if (confText === 'true' || confText === '1') {
-                  parsedConfs.push(true);
-                } else if (confText === 'false' || confText === '0') {
-                  parsedConfs.push(false);
-                } else {
-                  parsedConfs.push(null);
+              if (valuesEl) {
+                const itemEls = valuesEl.getElementsByTagName('Item');
+                for (let j = 0; j < itemEls.length; j++) {
+                  const itemEl = itemEls[j];
+                  parsedVals.push(parseScalarValue(getChildText(itemEl, 'Value')));
+                  parsedConfs.push(parseNullableBool(getChildText(itemEl, 'IsConformingCondition')));
                 }
               }
 
-              if (is_array) {
-                value = parsedVals;
-                conforming_results = parsedConfs;
-                is_conforming_condition = parsedConfs.length > 0 ? parsedConfs.every(c => c === true) : null;
-              } else {
-                value = parsedVals.length > 0 ? parsedVals[0] : null;
-                is_conforming_condition = parsedConfs.length > 0 ? parsedConfs[0] : null;
-                conforming_results = is_conforming_condition !== null ? [is_conforming_condition] : [];
-              }
-            } else {
-              // Legacy structure: direct <Value> elements inside <Values>
-              const valEls = valuesEl.getElementsByTagName('Value');
-              const parsedVals: any[] = [];
-              for (let j = 0; j < valEls.length; j++) {
-                const text = valEls[j].textContent;
-                if (text !== null && text !== undefined) {
-                  const trimmed = text.trim();
-                  if (trimmed !== '' && !isNaN(Number(trimmed))) {
-                    parsedVals.push(Number(trimmed));
-                  } else {
-                    parsedVals.push(trimmed);
-                  }
-                }
-              }
-              if (is_array) {
-                value = parsedVals;
-              } else {
-                value = parsedVals.length > 0 ? parsedVals[0] : null;
-              }
+              const is_conforming_condition = parsedConfs.length > 0
+                ? parsedConfs.every(c => c === true)
+                : parseNullableBool(getChildText(tEl, 'IsConformingCondition'));
 
-              const confStr = getVal('IsConformingCondition');
-              if (confStr === 'true' || confStr === '1') {
-                is_conforming_condition = true;
-              } else if (confStr === 'false' || confStr === '0') {
-                is_conforming_condition = false;
-              } else {
-                is_conforming_condition = null;
-              }
-              conforming_results = parsedVals.map(() => is_conforming_condition);
+              loadedItems.push({
+                id,
+                name,
+                code,
+                description,
+                measurement_unit,
+                value_type,
+                enums,
+                structure_type_id: 2,
+                is_array: true,
+                for_certification,
+                formula,
+                formula_dependencies,
+                nr_ord_calc,
+                value: parsedVals,
+                code_related_arrays,
+                condition,
+                condition_note,
+                is_conforming_condition,
+                conforming_results: parsedConfs
+              });
+            } else if (tEl.tagName === 'TestDictionary') {
+              const note = getChildText(tEl, 'Note');
+              const dictCode = (getChildText(tEl, 'Code') || '').trim();
+              const key = (getChildText(tEl, 'Key') || '').trim();
+              const dictMeta = dictMap.get(dictCode);
+
+              const dictionary_name = dictMeta?.name || dictCode;
+              const dictionary_description = dictMeta?.description ?? null;
+              const for_certification = dictMeta?.for_certification ?? false;
+              const effectiveCode = key ? `${dictCode}_${key}` : dictCode;
+              const effectiveName = note && note.trim() !== ''
+                ? `${dictionary_name} - ${note}`
+                : dictionary_name;
+
+              const value: WorksheetValue = parseScalarValue(getChildText(tEl, 'Value'));
+              const is_conforming_condition = parseNullableBool(getChildText(tEl, 'IsConformingCondition'));
+              const conforming_results = is_conforming_condition !== null ? [is_conforming_condition] : [];
+
+              loadedItems.push({
+                id,
+                name: effectiveName,
+                code: effectiveCode,
+                description: dictionary_description,
+                measurement_unit,
+                value_type,
+                enums,
+                structure_type_id: 3,
+                is_array: false,
+                dictionary_code: dictCode,
+                dictionary_name,
+                dictionary_description,
+                key,
+                note,
+                for_certification,
+                formula,
+                formula_dependencies,
+                nr_ord_calc,
+                value,
+                code_related_arrays: null,
+                condition,
+                condition_note,
+                is_conforming_condition,
+                conforming_results
+              });
             }
-          } else {
-            value = is_array ? [] : null;
-            const confStr = getVal('IsConformingCondition');
-            if (confStr === 'true' || confStr === '1') {
-              is_conforming_condition = true;
-            } else if (confStr === 'false' || confStr === '0') {
-              is_conforming_condition = false;
-            } else {
-              is_conforming_condition = null;
-            }
-            conforming_results = [];
-          }
-
-          const code_related_arrays = getVal('CodeRelatedArrays');
-          const condition = getVal('Condition');
-          const condition_note = getVal('ConditionNote') || '';
-
-          loadedItems.push({
-            id: `test_${Date.now()}_${i}_${Math.random().toString(36).substr(2, 9)}`,
-            name,
-            code,
-            description,
-            measurement_unit,
-            value_type,
-            enums,
-            is_array,
-            for_certification,
-            formula,
-            formula_dependencies,
-            nr_ord_calc,
-            value,
-            code_related_arrays,
-            condition,
-            condition_note,
-            is_conforming_condition,
-            conforming_results
           });
         }
 
         if (loadedItems.length > 0) {
           setItems(loadedItems);
           setError(null);
+        } else {
+          setError('No valid test items found in XML file');
         }
       } catch (err) {
         setError('Failed to parse XML file');
@@ -597,7 +718,12 @@ const WorksheetPage: React.FC = () => {
   const getTestNameDisplay = (item: WorksheetTestItem) => {
     const isCalc = !(!item.formula || item.formula.trim() === '');
     const paramSuffix = isCalc ? "" : "!";
-    const typeName = item.is_array ? `[${item.value_type}]` : item.value_type;
+    let typeName = item.value_type as string;
+    if (item.structure_type_id === 2) {
+      typeName = `[${item.value_type}]`;
+    } else if (item.structure_type_id === 3) {
+      typeName = `{${item.value_type}}`;
+    }
     return `${item.name}${paramSuffix} (${item.code}, ${typeName})`;
   };
 
@@ -630,7 +756,7 @@ const WorksheetPage: React.FC = () => {
           ref={fileInputRef} 
           onChange={handleLoadXml} 
           accept=".xml,.qcf.xml" 
-          style={{ display: 'none' }} 
+          className={styles.hiddenInput}
         />
         <button onClick={handleImportFormEvalClick} className="action-button secondary">
           Import from Form Eval ID

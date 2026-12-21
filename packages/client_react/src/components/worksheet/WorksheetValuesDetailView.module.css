@@ -12,3 +12,8 @@
   border-radius: 6px;
   border: 1px dashed var(--border-color, #ddd);
 }
+
+.emptyTableCell {
+  text-align: center;
+  color: var(--text-muted, #666);
+}

@@ -16,23 +16,26 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
-ALTER TABLE IF EXISTS ONLY public.tests DROP CONSTRAINT IF EXISTS tests_value_type_id_fkey;
-ALTER TABLE IF EXISTS ONLY public.tests DROP CONSTRAINT IF EXISTS tests_unit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.tests DROP CONSTRAINT IF EXISTS tests_structure_type_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.tests DROP CONSTRAINT IF EXISTS tests_sop_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.tests DROP CONSTRAINT IF EXISTS tests_norm_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.test_values DROP CONSTRAINT IF EXISTS test_values_unit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.test_values DROP CONSTRAINT IF EXISTS test_values_type_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.test_values DROP CONSTRAINT IF EXISTS test_values_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.test_reagents DROP CONSTRAINT IF EXISTS test_reagents_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.test_reagents DROP CONSTRAINT IF EXISTS test_reagents_material_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.test_equipments DROP CONSTRAINT IF EXISTS test_equipments_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.test_equipments DROP CONSTRAINT IF EXISTS test_equipments_equipment_id_fkey;
-ALTER TABLE IF EXISTS ONLY public.test_enums DROP CONSTRAINT IF EXISTS test_enums_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.specs DROP CONSTRAINT IF EXISTS specs_user_submitted_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.specs DROP CONSTRAINT IF EXISTS specs_user_cancelled_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.specs DROP CONSTRAINT IF EXISTS specs_spec_replaced_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.specs DROP CONSTRAINT IF EXISTS specs_material_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.spec_tests DROP CONSTRAINT IF EXISTS spec_tests_tests_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.spec_tests DROP CONSTRAINT IF EXISTS spec_tests_test_id_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.spec_tests DROP CONSTRAINT IF EXISTS spec_tests_specs_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.spec_test_evals DROP CONSTRAINT IF EXISTS spec_test_evals_test_id_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.spec_test_evals DROP CONSTRAINT IF EXISTS spec_test_evals_test_id_fkey;
-ALTER TABLE IF EXISTS ONLY public.spec_test_evals DROP CONSTRAINT IF EXISTS spec_test_evals_spec_id_test_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.spec_test_evals DROP CONSTRAINT IF EXISTS spec_test_evals_spec_id_test_id_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.spec_test_evals DROP CONSTRAINT IF EXISTS spec_test_evals_spec_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.sops DROP CONSTRAINT IF EXISTS sops_norm_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.sop_versions DROP CONSTRAINT IF EXISTS sop_versions_sop_id_fkey;
@@ -93,13 +96,18 @@ ALTER TABLE IF EXISTS ONLY public.forms DROP CONSTRAINT IF EXISTS forms_user_can
 ALTER TABLE IF EXISTS ONLY public.forms DROP CONSTRAINT IF EXISTS forms_form_group_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_params DROP CONSTRAINT IF EXISTS form_params_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_params DROP CONSTRAINT IF EXISTS form_params_form_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.form_param_values DROP CONSTRAINT IF EXISTS form_param_values_test_id_key_idx_fkey;
+ALTER TABLE IF EXISTS ONLY public.form_param_values DROP CONSTRAINT IF EXISTS form_param_values_test_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.form_param_values DROP CONSTRAINT IF EXISTS form_param_values_form_id_test_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.form_param_values DROP CONSTRAINT IF EXISTS form_param_values_form_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_evals DROP CONSTRAINT IF EXISTS form_evals_form_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_eval_params DROP CONSTRAINT IF EXISTS form_eval_params_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_eval_params DROP CONSTRAINT IF EXISTS form_eval_params_form_id_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_eval_params DROP CONSTRAINT IF EXISTS form_eval_params_form_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_eval_params DROP CONSTRAINT IF EXISTS form_eval_params_eval_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.form_condition_evals DROP CONSTRAINT IF EXISTS form_condition_evals_test_id_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_condition_evals DROP CONSTRAINT IF EXISTS form_condition_evals_test_id_fkey;
-ALTER TABLE IF EXISTS ONLY public.form_condition_evals DROP CONSTRAINT IF EXISTS form_condition_evals_form_id_test_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.form_condition_evals DROP CONSTRAINT IF EXISTS form_condition_evals_form_id_test_id_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.form_condition_evals DROP CONSTRAINT IF EXISTS form_condition_evals_form_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.equipments DROP CONSTRAINT IF EXISTS equipments_status_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.equipment_calibrations DROP CONSTRAINT IF EXISTS equipment_calibrations_status_id_fkey;
@@ -128,6 +136,7 @@ DROP TRIGGER IF EXISTS audit_measurement_tests_trigger ON public.measurement_tes
 DROP TRIGGER IF EXISTS audit_measurement_params_trigger ON public.measurement_params;
 DROP TRIGGER IF EXISTS audit_forms_trigger ON public.forms;
 DROP TRIGGER IF EXISTS audit_form_params_trigger ON public.form_params;
+DROP TRIGGER IF EXISTS audit_form_param_values_trigger ON public.form_param_values;
 DROP TRIGGER IF EXISTS audit_certificates_trigger ON public.certificates;
 DROP TRIGGER IF EXISTS audit_certificate_tests_trigger ON public.certificate_tests;
 DROP INDEX IF EXISTS public.unq_single_active_sop_version;
@@ -142,10 +151,11 @@ ALTER TABLE IF EXISTS ONLY public.units DROP CONSTRAINT IF EXISTS units_pkey;
 ALTER TABLE IF EXISTS ONLY public.units DROP CONSTRAINT IF EXISTS units_name_key;
 ALTER TABLE IF EXISTS ONLY public.tests DROP CONSTRAINT IF EXISTS tests_pkey;
 ALTER TABLE IF EXISTS ONLY public.tests DROP CONSTRAINT IF EXISTS tests_code_key;
+ALTER TABLE IF EXISTS ONLY public.test_values DROP CONSTRAINT IF EXISTS test_values_test_id_key_key;
+ALTER TABLE IF EXISTS ONLY public.test_values DROP CONSTRAINT IF EXISTS test_values_pkey;
+ALTER TABLE IF EXISTS ONLY public.test_structure_types DROP CONSTRAINT IF EXISTS test_structure_types_pkey;
 ALTER TABLE IF EXISTS ONLY public.test_reagents DROP CONSTRAINT IF EXISTS test_reagents_pkey;
 ALTER TABLE IF EXISTS ONLY public.test_equipments DROP CONSTRAINT IF EXISTS test_equipments_pkey;
-ALTER TABLE IF EXISTS ONLY public.test_enums DROP CONSTRAINT IF EXISTS test_enums_test_id_name_key;
-ALTER TABLE IF EXISTS ONLY public.test_enums DROP CONSTRAINT IF EXISTS test_enums_pkey;
 ALTER TABLE IF EXISTS ONLY public.specs DROP CONSTRAINT IF EXISTS specs_pkey;
 ALTER TABLE IF EXISTS ONLY public.spec_tests DROP CONSTRAINT IF EXISTS spec_tests_pkey;
 ALTER TABLE IF EXISTS ONLY public.spec_test_evals DROP CONSTRAINT IF EXISTS spec_test_evals_pkey;
@@ -179,6 +189,7 @@ ALTER TABLE IF EXISTS ONLY public.materials DROP CONSTRAINT IF EXISTS materials_
 ALTER TABLE IF EXISTS ONLY public.material_tests DROP CONSTRAINT IF EXISTS material_tests_pkey;
 ALTER TABLE IF EXISTS ONLY public.forms DROP CONSTRAINT IF EXISTS forms_pkey;
 ALTER TABLE IF EXISTS ONLY public.form_params DROP CONSTRAINT IF EXISTS form_params_pkey;
+ALTER TABLE IF EXISTS ONLY public.form_param_values DROP CONSTRAINT IF EXISTS form_param_values_pkey;
 ALTER TABLE IF EXISTS ONLY public.form_groups DROP CONSTRAINT IF EXISTS form_groups_pkey;
 ALTER TABLE IF EXISTS ONLY public.form_evals DROP CONSTRAINT IF EXISTS form_evals_pkey;
 ALTER TABLE IF EXISTS ONLY public.form_eval_params DROP CONSTRAINT IF EXISTS form_eval_params_pkey;
@@ -205,9 +216,10 @@ DROP TABLE IF EXISTS public.value_types;
 DROP TABLE IF EXISTS public.users;
 DROP TABLE IF EXISTS public.units;
 DROP TABLE IF EXISTS public.tests;
+DROP TABLE IF EXISTS public.test_values;
+DROP TABLE IF EXISTS public.test_structure_types;
 DROP TABLE IF EXISTS public.test_reagents;
 DROP TABLE IF EXISTS public.test_equipments;
-DROP TABLE IF EXISTS public.test_enums;
 DROP TABLE IF EXISTS public.spec_tests;
 DROP TABLE IF EXISTS public.spec_test_evals;
 DROP TABLE IF EXISTS public.specs;
@@ -235,6 +247,7 @@ DROP TABLE IF EXISTS public.materials;
 DROP TABLE IF EXISTS public.material_tests;
 DROP TABLE IF EXISTS public.forms;
 DROP TABLE IF EXISTS public.form_params;
+DROP TABLE IF EXISTS public.form_param_values;
 DROP TABLE IF EXISTS public.form_groups;
 DROP TABLE IF EXISTS public.form_evals;
 DROP TABLE IF EXISTS public.form_eval_params;
@@ -1323,6 +1336,7 @@ CREATE TABLE public.form_condition_evals (
     id bigint NOT NULL,
     form_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     value numeric NOT NULL,
     result numeric,
     expected_result numeric NOT NULL,
@@ -1357,6 +1371,13 @@ COMMENT ON COLUMN public.form_condition_evals.form_id IS 'Foreign key referencin
 --
 
 COMMENT ON COLUMN public.form_condition_evals.test_id IS 'Foreign key referencing public.tests(id). The parameter whose condition is being verified.';
+
+
+--
+-- Name: COLUMN form_condition_evals.key_idx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_condition_evals.key_idx IS 'Foreign key component referencing public.form_params(form_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.';
 
 
 --
@@ -1602,12 +1623,13 @@ ALTER TABLE public.form_groups ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY 
 
 
 --
--- Name: form_params; Type: TABLE; Schema: public; Owner: -
+-- Name: form_param_values; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.form_params (
+CREATE TABLE public.form_param_values (
     form_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     is_calculated boolean DEFAULT false NOT NULL,
     formula text,
     formula_dependencies text,
@@ -1623,101 +1645,118 @@ CREATE TABLE public.form_params (
 
 
 --
--- Name: TABLE form_params; Type: COMMENT; Schema: public; Owner: -
+-- Name: TABLE form_param_values; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.form_params IS 'Parameter definitions within a form template. Maps analytical tests (tests) into form fields as raw inputs or calculated formulas. Defines mathematical expressions evaluated by QCFormula, topological evaluation order (nr_ord_calc), array relationships, and conditional pass/fail criteria.';
-
-
---
--- Name: COLUMN form_params.form_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.form_params.form_id IS 'Primary key and foreign key referencing public.forms(id). The parent form template.';
+COMMENT ON TABLE public.form_param_values IS 'Parameter definitions within a form template. Maps analytical tests (tests) into form fields as raw inputs or calculated formulas. Defines mathematical expressions evaluated by QCFormula, topological evaluation order (nr_ord_calc), array relationships, and conditional pass/fail criteria.';
 
 
 --
--- Name: COLUMN form_params.test_id; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN form_param_values.form_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.form_params.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field.';
-
-
---
--- Name: COLUMN form_params.is_calculated; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.form_params.is_calculated IS 'Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).';
+COMMENT ON COLUMN public.form_param_values.form_id IS 'Primary key and foreign key referencing public.forms(id). The parent form template.';
 
 
 --
--- Name: COLUMN form_params.formula; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN form_param_values.test_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.form_params.formula IS 'Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., ''ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)''). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true.';
-
-
---
--- Name: COLUMN form_params.formula_dependencies; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.form_params.formula_dependencies IS 'Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver.';
+COMMENT ON COLUMN public.form_param_values.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field.';
 
 
 --
--- Name: COLUMN form_params.code_related_arrays; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN form_param_values.key_idx; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.form_params.code_related_arrays IS 'Test code string (maximum 50 characters) identifying an associated array test if this calculation parameter aggregates or relates to array determinations.';
-
-
---
--- Name: COLUMN form_params.has_condition; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.form_params.has_condition IS 'Boolean flag indicating that this parameter possesses an acceptance rule / condition. In FormParamDialog.tsx, when true, condition and condition_note are mandatory, and at least one condition evaluation verification test case is required.';
+COMMENT ON COLUMN public.form_param_values.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).';
 
 
 --
--- Name: COLUMN form_params.condition; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN form_param_values.is_calculated; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.form_params.condition IS 'Boolean condition expression (maximum 255 characters, e.g., ''[value] >= 95.0 && [value] <= 105.0''). Validated via FormsService.ValidateCondition.';
-
-
---
--- Name: COLUMN form_params.condition_note; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.form_params.condition_note IS 'Human-readable specification note or warning text displayed if the condition is not met (maximum 150 characters, e.g., ''Between 95.0% and 105.0%'').';
+COMMENT ON COLUMN public.form_param_values.is_calculated IS 'Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).';
 
 
 --
--- Name: COLUMN form_params.is_required; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN form_param_values.formula; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.form_params.is_required IS 'Boolean flag specifying whether a value for this parameter is strictly required before the worksheet can be completed.';
-
-
---
--- Name: COLUMN form_params.default_value; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.form_params.default_value IS 'Default preset numeric value (e.g., 1.000 for standard volume, or 0).';
+COMMENT ON COLUMN public.form_param_values.formula IS 'Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., ''ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)''). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true.';
 
 
 --
--- Name: COLUMN form_params.nr_ord_calc; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN form_param_values.formula_dependencies; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.form_params.nr_ord_calc IS 'Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption.';
+COMMENT ON COLUMN public.form_param_values.formula_dependencies IS 'Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver.';
 
 
 --
--- Name: COLUMN form_params.nr_ord; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN form_param_values.code_related_arrays; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.form_params.nr_ord IS 'Visual display sequence order controlling the arrangement of parameter input rows in the user interface.';
+COMMENT ON COLUMN public.form_param_values.code_related_arrays IS 'Test code string (maximum 50 characters) identifying an associated array test if this calculation parameter aggregates or relates to array determinations.';
+
+
+--
+-- Name: COLUMN form_param_values.has_condition; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_param_values.has_condition IS 'Boolean flag indicating that this parameter possesses an acceptance rule / condition. In FormParamDialog.tsx, when true, condition and condition_note are mandatory, and at least one condition evaluation verification test case is required.';
+
+
+--
+-- Name: COLUMN form_param_values.condition; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_param_values.condition IS 'Boolean condition expression (maximum 255 characters, e.g., ''[value] >= 95.0 && [value] <= 105.0''). Validated via FormsService.ValidateCondition.';
+
+
+--
+-- Name: COLUMN form_param_values.condition_note; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_param_values.condition_note IS 'Human-readable specification note or warning text displayed if the condition is not met (maximum 150 characters, e.g., ''Between 95.0% and 105.0%'').';
+
+
+--
+-- Name: COLUMN form_param_values.is_required; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_param_values.is_required IS 'Boolean flag specifying whether a value for this parameter is strictly required before the worksheet can be completed.';
+
+
+--
+-- Name: COLUMN form_param_values.default_value; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_param_values.default_value IS 'Default preset numeric value (e.g., 1.000 for standard volume, or 0).';
+
+
+--
+-- Name: COLUMN form_param_values.nr_ord_calc; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_param_values.nr_ord_calc IS 'Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption.';
+
+
+--
+-- Name: COLUMN form_param_values.nr_ord; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.form_param_values.nr_ord IS 'Visual display sequence order controlling the arrangement of parameter input rows in the user interface.';
+
+
+--
+-- Name: form_params; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.form_params (
+    form_id bigint NOT NULL,
+    test_id bigint NOT NULL
+);
 
 
 --
@@ -3618,6 +3657,7 @@ CREATE TABLE public.spec_test_evals (
     id bigint NOT NULL,
     spec_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     value numeric NOT NULL,
     result numeric,
     expected_result numeric NOT NULL,
@@ -3652,6 +3692,13 @@ COMMENT ON COLUMN public.spec_test_evals.spec_id IS 'Foreign key referencing pub
 --
 
 COMMENT ON COLUMN public.spec_test_evals.test_id IS 'Foreign key referencing public.tests(id). The test being verified.';
+
+
+--
+-- Name: COLUMN spec_test_evals.key_idx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.spec_test_evals.key_idx IS 'Foreign key component referencing public.spec_tests(spec_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.';
 
 
 --
@@ -3710,8 +3757,9 @@ ALTER TABLE public.spec_test_evals ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
 CREATE TABLE public.spec_tests (
     spec_id bigint NOT NULL,
     test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
     condition character varying(255) NOT NULL,
-    note character varying(150) NOT NULL,
+    condition_note character varying(150) NOT NULL,
     use_uncertainty boolean DEFAULT false NOT NULL,
     test_frequency integer NOT NULL
 );
@@ -3739,6 +3787,13 @@ COMMENT ON COLUMN public.spec_tests.test_id IS 'Primary key and foreign key refe
 
 
 --
+-- Name: COLUMN spec_tests.key_idx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.spec_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).';
+
+
+--
 -- Name: COLUMN spec_tests.condition; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -3746,10 +3801,10 @@ COMMENT ON COLUMN public.spec_tests.condition IS 'Executable boolean expression 
 
 
 --
--- Name: COLUMN spec_tests.note; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN spec_tests.condition_note; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.spec_tests.note IS 'Human-readable specification limit text (maximum 150 characters, e.g., ''98.0% - 102.0%'', ''Clear colorless liquid'', ''NMT 0.5%''). Printed on analytical test reports and Quality Certificates.';
+COMMENT ON COLUMN public.spec_tests.condition_note IS 'Human-readable specification limit text (maximum 150 characters, e.g., ''98.0% - 102.0%'', ''Clear colorless liquid'', ''NMT 0.5%''). Printed on analytical test reports and Quality Certificates.';
 
 
 --
@@ -3764,61 +3819,6 @@ COMMENT ON COLUMN public.spec_tests.use_uncertainty IS 'Boolean flag implementin
 --
 
 COMMENT ON COLUMN public.spec_tests.test_frequency IS 'Integer testing frequency rule (e.g., 1 indicates testing is performed on every batch; 5 indicates skip-lot testing every 5 batches).';
-
-
---
--- Name: test_enums; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.test_enums (
-    test_id bigint NOT NULL,
-    value bigint NOT NULL,
-    name character varying(50) NOT NULL,
-    nr_ord bigint DEFAULT 0 NOT NULL,
-    is_obsolete boolean DEFAULT false NOT NULL
-);
-
-
---
--- Name: TABLE test_enums; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.test_enums IS 'Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.';
-
-
---
--- Name: COLUMN test_enums.test_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.test_enums.test_id IS 'Primary key and foreign key referencing public.tests(id). The parent test to which this enumeration item belongs.';
-
-
---
--- Name: COLUMN test_enums.value; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.test_enums.value IS 'Primary key. Integer numeric code stored in measurement tables (measurement_tests.value, measurement_params.value) when this enum option is selected (e.g., 1 for ''Clear'', 2 for ''Slightly Opalescent'', 3 for ''Turbid'').';
-
-
---
--- Name: COLUMN test_enums.name; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.test_enums.name IS 'Human-readable display label (1 to 50 characters, e.g., ''Conforms'', ''Positive'', ''Clear colorless liquid'') shown in dropdowns and printed on analytical certificates.';
-
-
---
--- Name: COLUMN test_enums.nr_ord; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.test_enums.nr_ord IS 'Numeric display order index (defaults to 0) controlling the sequence of options in client select menus.';
-
-
---
--- Name: COLUMN test_enums.is_obsolete; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.test_enums.is_obsolete IS 'Soft-deletion flag. When true, hides this enum option from future selection while preserving historical test result interpretation.';
 
 
 --
@@ -3884,23 +3884,88 @@ COMMENT ON COLUMN public.test_reagents.material_id IS 'Primary key and foreign k
 
 
 --
+-- Name: test_structure_types; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.test_structure_types (
+    id bigint NOT NULL,
+    name character varying(50) NOT NULL
+);
+
+
+--
+-- Name: TABLE test_structure_types; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.test_structure_types IS 'Lookup table defining test structure types (1 = scalar, 2 = array, 3 = dictionary).';
+
+
+--
+-- Name: test_values; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.test_values (
+    test_id bigint NOT NULL,
+    key_idx integer DEFAULT 0 NOT NULL,
+    key character varying(50) NOT NULL,
+    note character varying(20),
+    type_id bigint NOT NULL,
+    enums character varying(50)[],
+    unit_id bigint,
+    relative_uncertainty_pct numeric(5,2),
+    default_coverage_factor_k numeric(3,1)
+);
+
+
+--
+-- Name: COLUMN test_values.type_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.test_values.type_id IS 'Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.';
+
+
+--
+-- Name: COLUMN test_values.enums; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.test_values.enums IS 'Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.';
+
+
+--
+-- Name: COLUMN test_values.unit_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.test_values.unit_id IS 'Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test''s results.';
+
+
+--
+-- Name: COLUMN test_values.relative_uncertainty_pct; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.test_values.relative_uncertainty_pct IS 'Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.';
+
+
+--
+-- Name: COLUMN test_values.default_coverage_factor_k; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.test_values.default_coverage_factor_k IS 'Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.';
+
+
+--
 -- Name: tests; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.tests (
     id bigint NOT NULL,
-    name character varying(50) NOT NULL,
     code character varying(50) NOT NULL,
+    name character varying(50) NOT NULL,
     description text,
-    type_id bigint NOT NULL,
-    is_array boolean DEFAULT false NOT NULL,
+    structure_type_id bigint DEFAULT 1 NOT NULL,
     is_param boolean DEFAULT false NOT NULL,
     for_environmental_control boolean DEFAULT false NOT NULL,
     for_certification boolean DEFAULT false NOT NULL,
-    relative_uncertainty_pct numeric(5,2),
-    default_coverage_factor_k numeric(3,1),
     for_certified_reference boolean DEFAULT false NOT NULL,
-    unit_id bigint,
     norm_id bigint,
     norm_ref character varying(50),
     sop_id bigint,
@@ -3929,13 +3994,6 @@ COMMENT ON COLUMN public.tests.id IS 'Primary key. Unique 64-bit integer identif
 
 
 --
--- Name: COLUMN tests.name; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.tests.name IS 'Unique descriptive name of the test (3 to 50 characters, e.g., ''Assay by HPLC'', ''Loss on Drying'', ''pH at 25°C''). Locked from editing if is_form_validated is true.';
-
-
---
 -- Name: COLUMN tests.code; Type: COMMENT; Schema: public; Owner: -
 --
 
@@ -3943,24 +4001,17 @@ COMMENT ON COLUMN public.tests.code IS 'Unique identifier token (2 to 50 charact
 
 
 --
+-- Name: COLUMN tests.name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.tests.name IS 'Unique descriptive name of the test (3 to 50 characters, e.g., ''Assay by HPLC'', ''Loss on Drying'', ''pH at 25°C''). Locked from editing if is_form_validated is true.';
+
+
+--
 -- Name: COLUMN tests.description; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON COLUMN public.tests.description IS 'Extended explanatory text describing the test scope, analytical principle, or sampling preparation.';
-
-
---
--- Name: COLUMN tests.type_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.tests.type_id IS 'Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.';
-
-
---
--- Name: COLUMN tests.is_array; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.tests.is_array IS 'Boolean flag indicating whether the test yields multiple replicated measurement determinations (e.g., parallel injections, duplicate titrations) rather than a single scalar value. In formulas, arrays are referenced as [[code]]. In TestDialog.tsx, setting is_array to true automatically resets and disables for_certified_reference. Locked from editing if is_form_validated is true.';
 
 
 --
@@ -3985,31 +4036,10 @@ COMMENT ON COLUMN public.tests.for_certification IS 'Boolean flag indicating tha
 
 
 --
--- Name: COLUMN tests.relative_uncertainty_pct; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.tests.relative_uncertainty_pct IS 'Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.';
-
-
---
--- Name: COLUMN tests.default_coverage_factor_k; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.tests.default_coverage_factor_k IS 'Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.';
-
-
---
 -- Name: COLUMN tests.for_certified_reference; Type: COMMENT; Schema: public; Owner: -
 --
 
 COMMENT ON COLUMN public.tests.for_certified_reference IS 'Boolean flag enforcing strict metrological traceability. When true, during worksheet execution (SelectCrmDialog.tsx), the analyst cannot manually type an arbitrary numeric value; they must select an active, certified value from a Certified Reference Material (CRM) inventory lot or prior CRM certificate. In TestDialog.tsx, enabling this flag resets and disables is_array, is_param, and for_environmental_control.';
-
-
---
--- Name: COLUMN tests.unit_id; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.tests.unit_id IS 'Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test''s results.';
 
 
 --
@@ -4913,76 +4943,134 @@ INSERT INTO public.form_groups (id, name, description, is_form_validated, nr_ord
 
 
 --
+-- Data for Name: form_param_values; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 6, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 7, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 8, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 4);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 9, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 4, 5);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 10, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 5, 6);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 3, 0, true, '// [param_aa], [param_ab], [param_ac], [param_ad], [param_ae], [param_af]
+IF([param_ac] < 3, [param_aa] + [param_ab], [param_ad] + [param_ae] + [param_af])', 'param_aa,param_ab,param_ac,param_ad,param_ae,param_af', NULL, false, NULL, NULL, false, NULL, 7, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 12, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 13, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 14, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 4);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 1, 0, true, '// [param_ba], [param_bb], [param_bc]
+IF([param_bb] == 1, [param_ba], [param_bc])', 'param_ba,param_bb,param_bc', NULL, false, NULL, NULL, false, NULL, 4, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 1, 0, true, '// [test_b], [test_c], [param_cd]
+[test_c] * [param_cd]', 'param_cd,test_c', NULL, false, NULL, NULL, false, NULL, 3, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 2, 0, true, '// [test_a], [test_c], [param_cd]
+[test_c] + [param_cd]', 'param_cd,test_c', NULL, false, NULL, NULL, false, NULL, 4, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 3, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 19, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 4);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (4, 1, 0, true, '// [param_db], [param_dc]
+[param_db] + 2 * [param_dc]', 'param_db,param_dc', NULL, false, NULL, NULL, false, NULL, 3, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (4, 21, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (4, 22, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (5, 2, 0, true, '// [param_eb], [param_ec]
+[param_eb] / 2 + [param_ec]', 'param_eb,param_ec', NULL, false, NULL, NULL, false, NULL, 3, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (5, 24, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (5, 25, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (6, 4, 0, true, '// [param_fb]
+[param_fb] * 2 / 3', 'param_fb', NULL, false, NULL, NULL, false, NULL, 2, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (6, 27, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 28, 0, true, '// [[test_j]], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
+AVG([[pgb]])', 'pgb', NULL, false, NULL, NULL, false, NULL, 5, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 29, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 5);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 30, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 4, 6);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 31, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 7, 8);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 36, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 6, 7);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 37, 0, true, '// [test_g], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
+[[pgb]] * [pga] + [[pgd]] * [pgc]', 'pga,pgb,pgc,pgd', NULL, false, NULL, NULL, false, NULL, 8, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 38, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 28, 0, true, '// [[test_j]], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
+AVG([[pgb]])', 'pgb', NULL, false, NULL, NULL, false, NULL, 9, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 29, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 6, 9);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 30, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, true, NULL, 8, 11);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 31, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 7, 10);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 36, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 10, 12);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 37, 0, true, '// [test_g], [test_k], [pga], [[pgb]], [[pgd]], [pgc], [[pge]], [[pgf]]
+[[pgb]] * [pga] + [[pgd]] * [pgc] + [[pge]] + [[pgf]]', 'pga,pgb,pgc,pgd,pge,pgf', NULL, false, NULL, NULL, false, NULL, 13, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 38, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 4);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 28, 0, true, '// [[test_j]], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
+AVG([[pgb]])', 'pgb', NULL, false, NULL, NULL, false, NULL, 4, 1);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 29, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 4);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 30, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 3, 5);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 31, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 6, 7);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 36, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 5, 6);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 37, 0, true, '// [test_g], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
+[[pgb]] * [pga] + [[pgd]] * [pgc]', 'pga,pgb,pgc,pgd', NULL, false, NULL, NULL, false, NULL, 7, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 38, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 3);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 39, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 11, 13);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 40, 0, false, NULL, NULL, 'arr5', false, NULL, NULL, true, 0, 12, 14);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 11, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 6, 7);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 41, 0, false, NULL, NULL, NULL, false, NULL, NULL, true, 0, 1, 2);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 41, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 4);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 42, 0, true, '// [test_g], [test_h], [[test_j]], [test_k], [pga], [pgc], [[pgb]], [[pgd]], [[pge]], [[pgf]]
+IF([test_h],0,1) // equivalent for NOT', 'test_h', NULL, false, NULL, NULL, false, NULL, 2, 5);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 43, 0, true, '// [test_g], [test_h], [[test_j]], [test_k], [tlb], [pga], [pgc], [[pgb]], [[pgd]], [[pge]], [[pgf]]
+IF([[pgf]],0,1) // equivalent for NOT', 'pgf', NULL, false, NULL, NULL, false, NULL, 14, 6);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 44, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 4, 7);
+INSERT INTO public.form_param_values (form_id, test_id, key_idx, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 45, 0, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 5, 8);
+
+
+--
 -- Data for Name: form_params; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 6, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 7, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 8, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 4);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 9, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 4, 5);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 10, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 5, 6);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 3, true, '// [param_aa], [param_ab], [param_ac], [param_ad], [param_ae], [param_af]
-IF([param_ac] < 3, [param_aa] + [param_ab], [param_ad] + [param_ae] + [param_af])', 'param_aa,param_ab,param_ac,param_ad,param_ae,param_af', NULL, false, NULL, NULL, false, NULL, 7, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 12, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 13, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 14, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 4);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (2, 1, true, '// [param_ba], [param_bb], [param_bc]
-IF([param_bb] == 1, [param_ba], [param_bc])', 'param_ba,param_bb,param_bc', NULL, false, NULL, NULL, false, NULL, 4, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 1, true, '// [test_b], [test_c], [param_cd]
-[test_c] * [param_cd]', 'param_cd,test_c', NULL, false, NULL, NULL, false, NULL, 3, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 2, true, '// [test_a], [test_c], [param_cd]
-[test_c] + [param_cd]', 'param_cd,test_c', NULL, false, NULL, NULL, false, NULL, 4, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 3, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (3, 19, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 4);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (4, 1, true, '// [param_db], [param_dc]
-[param_db] + 2 * [param_dc]', 'param_db,param_dc', NULL, false, NULL, NULL, false, NULL, 3, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (4, 21, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (4, 22, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (5, 2, true, '// [param_eb], [param_ec]
-[param_eb] / 2 + [param_ec]', 'param_eb,param_ec', NULL, false, NULL, NULL, false, NULL, 3, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (5, 24, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (5, 25, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (6, 4, true, '// [param_fb]
-[param_fb] * 2 / 3', 'param_fb', NULL, false, NULL, NULL, false, NULL, 2, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (6, 27, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 28, true, '// [[test_j]], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
-AVG([[pgb]])', 'pgb', NULL, false, NULL, NULL, false, NULL, 5, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 29, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 5);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 30, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 4, 6);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 31, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 7, 8);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 36, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 6, 7);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 37, true, '// [test_g], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
-[[pgb]] * [pga] + [[pgd]] * [pgc]', 'pga,pgb,pgc,pgd', NULL, false, NULL, NULL, false, NULL, 8, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 38, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 28, true, '// [[test_j]], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
-AVG([[pgb]])', 'pgb', NULL, false, NULL, NULL, false, NULL, 9, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 29, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 6, 9);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 30, false, NULL, NULL, 'arr5', false, NULL, NULL, true, NULL, 8, 11);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 31, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 7, 10);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 36, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 10, 12);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 37, true, '// [test_g], [test_k], [pga], [[pgb]], [[pgd]], [pgc], [[pge]], [[pgf]]
-[[pgb]] * [pga] + [[pgd]] * [pgc] + [[pge]] + [[pgf]]', 'pga,pgb,pgc,pgd,pge,pgf', NULL, false, NULL, NULL, false, NULL, 13, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 38, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 3, 4);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 28, true, '// [[test_j]], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
-AVG([[pgb]])', 'pgb', NULL, false, NULL, NULL, false, NULL, 4, 1);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 29, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 4);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 30, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 3, 5);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 31, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 6, 7);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 36, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 5, 6);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 37, true, '// [test_g], [test_k], [pga], [[pgb]], [[pgd]], [pgc]
-[[pgb]] * [pga] + [[pgd]] * [pgc]', 'pga,pgb,pgc,pgd', NULL, false, NULL, NULL, false, NULL, 7, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (9, 38, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 1, 3);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 39, false, NULL, NULL, 'arr5', false, NULL, NULL, false, NULL, 11, 13);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 40, false, NULL, NULL, 'arr5', false, NULL, NULL, true, 0, 12, 14);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (1, 11, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 6, 7);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 41, false, NULL, NULL, NULL, false, NULL, NULL, true, 0, 1, 2);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (7, 41, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 2, 4);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 42, true, '// [test_g], [test_h], [[test_j]], [test_k], [pga], [pgc], [[pgb]], [[pgd]], [[pge]], [[pgf]]
-IF([test_h],0,1) // equivalent for NOT', 'test_h', NULL, false, NULL, NULL, false, NULL, 2, 5);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 43, true, '// [test_g], [test_h], [[test_j]], [test_k], [tlb], [pga], [pgc], [[pgb]], [[pgd]], [[pge]], [[pgf]]
-IF([[pgf]],0,1) // equivalent for NOT', 'pgf', NULL, false, NULL, NULL, false, NULL, 14, 6);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 44, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 4, 7);
-INSERT INTO public.form_params (form_id, test_id, is_calculated, formula, formula_dependencies, code_related_arrays, has_condition, condition, condition_note, is_required, default_value, nr_ord_calc, nr_ord) VALUES (8, 45, false, NULL, NULL, NULL, false, NULL, NULL, false, NULL, 5, 8);
+INSERT INTO public.form_params (form_id, test_id) VALUES (1, 3);
+INSERT INTO public.form_params (form_id, test_id) VALUES (1, 6);
+INSERT INTO public.form_params (form_id, test_id) VALUES (1, 7);
+INSERT INTO public.form_params (form_id, test_id) VALUES (1, 8);
+INSERT INTO public.form_params (form_id, test_id) VALUES (1, 9);
+INSERT INTO public.form_params (form_id, test_id) VALUES (1, 10);
+INSERT INTO public.form_params (form_id, test_id) VALUES (1, 11);
+INSERT INTO public.form_params (form_id, test_id) VALUES (2, 1);
+INSERT INTO public.form_params (form_id, test_id) VALUES (2, 12);
+INSERT INTO public.form_params (form_id, test_id) VALUES (2, 13);
+INSERT INTO public.form_params (form_id, test_id) VALUES (2, 14);
+INSERT INTO public.form_params (form_id, test_id) VALUES (3, 1);
+INSERT INTO public.form_params (form_id, test_id) VALUES (3, 2);
+INSERT INTO public.form_params (form_id, test_id) VALUES (3, 3);
+INSERT INTO public.form_params (form_id, test_id) VALUES (3, 19);
+INSERT INTO public.form_params (form_id, test_id) VALUES (4, 1);
+INSERT INTO public.form_params (form_id, test_id) VALUES (4, 21);
+INSERT INTO public.form_params (form_id, test_id) VALUES (4, 22);
+INSERT INTO public.form_params (form_id, test_id) VALUES (5, 2);
+INSERT INTO public.form_params (form_id, test_id) VALUES (5, 24);
+INSERT INTO public.form_params (form_id, test_id) VALUES (5, 25);
+INSERT INTO public.form_params (form_id, test_id) VALUES (6, 4);
+INSERT INTO public.form_params (form_id, test_id) VALUES (6, 27);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 28);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 29);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 30);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 31);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 36);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 37);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 38);
+INSERT INTO public.form_params (form_id, test_id) VALUES (7, 41);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 28);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 29);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 30);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 31);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 36);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 37);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 38);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 39);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 40);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 41);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 42);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 43);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 44);
+INSERT INTO public.form_params (form_id, test_id) VALUES (8, 45);
+INSERT INTO public.form_params (form_id, test_id) VALUES (9, 28);
+INSERT INTO public.form_params (form_id, test_id) VALUES (9, 29);
+INSERT INTO public.form_params (form_id, test_id) VALUES (9, 30);
+INSERT INTO public.form_params (form_id, test_id) VALUES (9, 31);
+INSERT INTO public.form_params (form_id, test_id) VALUES (9, 36);
+INSERT INTO public.form_params (form_id, test_id) VALUES (9, 37);
+INSERT INTO public.form_params (form_id, test_id) VALUES (9, 38);
 
 
 --
@@ -5606,135 +5694,135 @@ INSERT INTO public.reports (id, reception_id, is_submitted, user_submitted_id, d
 -- Data for Name: spec_test_evals; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (27, 11, 3, 100, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (28, 11, 3, 58, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (29, 11, 3, 101, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (33, 11, 4, 789, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (34, 11, 4, 1000, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (35, 11, 4, 1001, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (41, 11, 28, 35, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (42, 11, 28, 50, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (43, 11, 28, 75, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (44, 11, 28, 100, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (45, 11, 28, 101, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (46, 11, 37, 100, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (47, 11, 37, 99, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (48, 11, 37, 273, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (49, 11, 37, 500, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (50, 11, 37, 501, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (56, 11, 38, 1, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (57, 11, 38, 2, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (58, 11, 38, 3, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (59, 11, 38, 4, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (60, 11, 38, 5, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (87, 3, 1, 10, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (88, 3, 1, 11, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (89, 3, 1, 99, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (90, 3, 3, 1000, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (91, 3, 3, 999, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (92, 3, 3, 1001, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (93, 3, 3, 527, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (94, 3, 4, 100, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (95, 3, 4, 99, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (96, 3, 4, 101, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (97, 3, 4, 8787, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (98, 3, 4, 2, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (99, 2, 1, 10, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (100, 2, 1, 5, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (101, 2, 1, 11, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (102, 2, 1, 457, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (103, 2, 2, 1000, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (104, 2, 2, 1001, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (105, 2, 2, 999, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (106, 2, 2, 142, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (107, 2, 3, 10, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (108, 2, 3, 11, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (109, 2, 3, 1000, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (110, 2, 3, 999, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (111, 2, 3, 145, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (112, 2, 4, 100, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (113, 2, 4, 99, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (114, 2, 4, 101, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (115, 2, 4, 45, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (116, 2, 4, 145, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (117, 1, 1, 1000, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (118, 1, 1, 999, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (119, 1, 1, 458, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (120, 1, 1, 1254, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (121, 1, 2, 10, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (122, 1, 2, 9, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (123, 1, 2, 11, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (124, 1, 2, 125, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (125, 1, 2, 3, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (126, 1, 3, 100, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (127, 1, 3, 99, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (128, 1, 3, 101, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (129, 1, 3, 55, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (130, 1, 3, 148, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (145, 16, 1, 1000, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (146, 16, 1, 999, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (147, 16, 1, 458, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (148, 16, 1, 1254, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (149, 16, 2, 10, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (150, 16, 2, 9, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (151, 16, 2, 11, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (152, 16, 2, 125, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (153, 16, 2, 3, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (154, 16, 3, 100, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (155, 16, 3, 99, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (156, 16, 3, 101, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (157, 16, 3, 55, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (158, 16, 3, 148, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (159, 17, 3, 100, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (160, 17, 3, 58, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (161, 17, 3, 101, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (162, 17, 4, 789, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (163, 17, 4, 1000, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (164, 17, 4, 1001, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (165, 17, 28, 35, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (166, 17, 28, 50, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (167, 17, 28, 75, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (168, 17, 28, 100, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (169, 17, 28, 101, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (170, 17, 37, 100, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (171, 17, 37, 99, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (172, 17, 37, 273, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (173, 17, 37, 500, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (174, 17, 37, 501, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (175, 17, 38, 1, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (176, 17, 38, 2, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (177, 17, 38, 3, 1, 1, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (178, 17, 38, 4, 0, 0, true, NULL);
-INSERT INTO public.spec_test_evals (id, spec_id, test_id, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (179, 17, 38, 5, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (27, 11, 3, 0, 100, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (28, 11, 3, 0, 58, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (29, 11, 3, 0, 101, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (33, 11, 4, 0, 789, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (34, 11, 4, 0, 1000, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (35, 11, 4, 0, 1001, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (41, 11, 28, 0, 35, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (42, 11, 28, 0, 50, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (43, 11, 28, 0, 75, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (44, 11, 28, 0, 100, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (45, 11, 28, 0, 101, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (46, 11, 37, 0, 100, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (47, 11, 37, 0, 99, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (48, 11, 37, 0, 273, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (49, 11, 37, 0, 500, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (50, 11, 37, 0, 501, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (56, 11, 38, 0, 1, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (57, 11, 38, 0, 2, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (58, 11, 38, 0, 3, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (59, 11, 38, 0, 4, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (60, 11, 38, 0, 5, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (87, 3, 1, 0, 10, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (88, 3, 1, 0, 11, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (89, 3, 1, 0, 99, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (90, 3, 3, 0, 1000, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (91, 3, 3, 0, 999, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (92, 3, 3, 0, 1001, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (93, 3, 3, 0, 527, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (94, 3, 4, 0, 100, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (95, 3, 4, 0, 99, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (96, 3, 4, 0, 101, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (97, 3, 4, 0, 8787, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (98, 3, 4, 0, 2, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (99, 2, 1, 0, 10, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (100, 2, 1, 0, 5, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (101, 2, 1, 0, 11, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (102, 2, 1, 0, 457, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (103, 2, 2, 0, 1000, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (104, 2, 2, 0, 1001, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (105, 2, 2, 0, 999, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (106, 2, 2, 0, 142, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (107, 2, 3, 0, 10, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (108, 2, 3, 0, 11, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (109, 2, 3, 0, 1000, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (110, 2, 3, 0, 999, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (111, 2, 3, 0, 145, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (112, 2, 4, 0, 100, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (113, 2, 4, 0, 99, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (114, 2, 4, 0, 101, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (115, 2, 4, 0, 45, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (116, 2, 4, 0, 145, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (117, 1, 1, 0, 1000, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (118, 1, 1, 0, 999, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (119, 1, 1, 0, 458, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (120, 1, 1, 0, 1254, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (121, 1, 2, 0, 10, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (122, 1, 2, 0, 9, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (123, 1, 2, 0, 11, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (124, 1, 2, 0, 125, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (125, 1, 2, 0, 3, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (126, 1, 3, 0, 100, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (127, 1, 3, 0, 99, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (128, 1, 3, 0, 101, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (129, 1, 3, 0, 55, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (130, 1, 3, 0, 148, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (145, 16, 1, 0, 1000, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (146, 16, 1, 0, 999, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (147, 16, 1, 0, 458, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (148, 16, 1, 0, 1254, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (149, 16, 2, 0, 10, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (150, 16, 2, 0, 9, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (151, 16, 2, 0, 11, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (152, 16, 2, 0, 125, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (153, 16, 2, 0, 3, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (154, 16, 3, 0, 100, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (155, 16, 3, 0, 99, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (156, 16, 3, 0, 101, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (157, 16, 3, 0, 55, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (158, 16, 3, 0, 148, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (159, 17, 3, 0, 100, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (160, 17, 3, 0, 58, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (161, 17, 3, 0, 101, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (162, 17, 4, 0, 789, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (163, 17, 4, 0, 1000, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (164, 17, 4, 0, 1001, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (165, 17, 28, 0, 35, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (166, 17, 28, 0, 50, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (167, 17, 28, 0, 75, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (168, 17, 28, 0, 100, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (169, 17, 28, 0, 101, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (170, 17, 37, 0, 100, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (171, 17, 37, 0, 99, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (172, 17, 37, 0, 273, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (173, 17, 37, 0, 500, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (174, 17, 37, 0, 501, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (175, 17, 38, 0, 1, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (176, 17, 38, 0, 2, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (177, 17, 38, 0, 3, 1, 1, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (178, 17, 38, 0, 4, 0, 0, true, NULL);
+INSERT INTO public.spec_test_evals (id, spec_id, test_id, key_idx, value, result, expected_result, is_match, note) OVERRIDING SYSTEM VALUE VALUES (179, 17, 38, 0, 5, 0, 0, true, NULL);
 
 
 --
 -- Data for Name: spec_tests; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (2, 1, '[value] > 10', '> 10', false, 2);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (2, 2, '[value] < 1000', '< 1000', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (2, 3, '[value] > 10 && [value] < 1000', '> 10 and < 1000', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (2, 4, '[value] == 100', '== 100', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (1, 2, '[value] > 10', '> 10', false, 2);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (1, 1, '[value] < 1000', '< 1000', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (1, 3, '[value] == 100', '== 100', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (3, 1, '[value] > 10', '> 10', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (3, 3, '[value] < 1000', '< 1000', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (3, 4, '[value] == 100', '== 100', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (11, 3, '[value] > 100', '> 100', false, 2);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (11, 4, '[value] < 1000', '< 1000', false, 3);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (11, 28, '[value] <= 50 || [value] > 100', '<= 50 or > 100', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (11, 37, '[value] > 100 && [value] <= 500', '> 100 and <= 500', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (11, 38, '[value] == 2 || [value] == 3 // Item KB or Item KC', '''Item KB'' or ''Item KC''', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (16, 1, '[value] < 1000', '< 1000', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (16, 2, '[value] > 10', '> 10', false, 2);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (16, 3, '[value] == 100', '== 100', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (17, 3, '[value] > 100', '> 100', false, 2);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (17, 4, '[value] < 1000', '< 1000', false, 3);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (17, 28, '[value] <= 50 || [value] > 100', '<= 50 or > 100', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (17, 37, '[value] > 100 && [value] <= 500', '> 100 and <= 500', false, 1);
-INSERT INTO public.spec_tests (spec_id, test_id, condition, note, use_uncertainty, test_frequency) VALUES (17, 38, '[value] == 2 || [value] == 3 // Item KB or Item KC', '''Item KB'' or ''Item KC''', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (2, 1, 0, '[value] > 10', '> 10', false, 2);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (2, 2, 0, '[value] < 1000', '< 1000', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (2, 3, 0, '[value] > 10 && [value] < 1000', '> 10 and < 1000', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (2, 4, 0, '[value] == 100', '== 100', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (1, 2, 0, '[value] > 10', '> 10', false, 2);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (1, 1, 0, '[value] < 1000', '< 1000', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (1, 3, 0, '[value] == 100', '== 100', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (3, 1, 0, '[value] > 10', '> 10', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (3, 3, 0, '[value] < 1000', '< 1000', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (3, 4, 0, '[value] == 100', '== 100', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (11, 3, 0, '[value] > 100', '> 100', false, 2);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (11, 4, 0, '[value] < 1000', '< 1000', false, 3);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (11, 28, 0, '[value] <= 50 || [value] > 100', '<= 50 or > 100', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (11, 37, 0, '[value] > 100 && [value] <= 500', '> 100 and <= 500', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (11, 38, 0, '[value] == 2 || [value] == 3 // Item KB or Item KC', '''Item KB'' or ''Item KC''', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (16, 1, 0, '[value] < 1000', '< 1000', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (16, 2, 0, '[value] > 10', '> 10', false, 2);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (16, 3, 0, '[value] == 100', '== 100', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (17, 3, 0, '[value] > 100', '> 100', false, 2);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (17, 4, 0, '[value] < 1000', '< 1000', false, 3);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (17, 28, 0, '[value] <= 50 || [value] > 100', '<= 50 or > 100', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (17, 37, 0, '[value] > 100 && [value] <= 500', '> 100 and <= 500', false, 1);
+INSERT INTO public.spec_tests (spec_id, test_id, key_idx, condition, condition_note, use_uncertainty, test_frequency) VALUES (17, 38, 0, '[value] == 2 || [value] == 3 // Item KB or Item KC', '''Item KB'' or ''Item KC''', false, 1);
 
 
 --
@@ -5755,37 +5843,6 @@ INSERT INTO public.specs (id, material_id, is_submitted, user_submitted_id, date
 
 
 --
--- Data for Name: test_enums; Type: TABLE DATA; Schema: public; Owner: -
---
-
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (13, 1, 'Item BA', 1, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (13, 2, 'Item BB', 2, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (8, 1, 'Item AA', 1, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (8, 2, 'Item AB', 2, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (8, 3, 'Item AC', 3, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (8, 4, 'Item AD', 4, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (8, 5, 'Item AE', 5, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (38, 1, 'Item KA', 1, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (38, 2, 'Item KB', 2, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (38, 3, 'Item KC', 3, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (38, 4, 'Item KD', 4, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (38, 5, 'Item KE', 5, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (39, 1, 'Item GEA', 1, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (39, 2, 'Item GEB', 2, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (39, 3, 'Item GEC', 3, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (44, 1, 'Item ME1', 1, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (44, 2, 'Item ME2', 2, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (44, 3, 'Item ME3', 3, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (44, 4, 'Item ME4', 4, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (44, 5, 'Item ME5', 5, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (45, 1, 'Item MAE1', 1, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (45, 2, 'Item MAE2', 2, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (45, 3, 'Item MAE3', 3, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (45, 4, 'Item MAE4', 4, false);
-INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES (45, 5, 'Item MAE5', 5, false);
-
-
---
 -- Data for Name: test_equipments; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -5798,50 +5855,106 @@ INSERT INTO public.test_enums (test_id, value, name, nr_ord, is_obsolete) VALUES
 
 
 --
+-- Data for Name: test_structure_types; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+INSERT INTO public.test_structure_types (id, name) VALUES (1, 'scalar');
+INSERT INTO public.test_structure_types (id, name) VALUES (2, 'array');
+INSERT INTO public.test_structure_types (id, name) VALUES (3, 'dictionary');
+
+
+--
+-- Data for Name: test_values; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (20, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (25, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (26, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (27, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (11, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (39, 0, '', NULL, 4, '{"Item GEA","Item GEB","Item GEC"}', NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (17, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (31, 0, '', NULL, 2, NULL, NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (12, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (10, 0, '', NULL, 3, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (18, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (2, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (15, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (40, 0, '', NULL, 3, NULL, NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (13, 0, '', NULL, 4, '{"Item BA","Item BB"}', 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (21, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (5, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (19, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (37, 0, '', NULL, 2, NULL, NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (24, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (38, 0, '', NULL, 4, '{"Item KA","Item KB","Item KC","Item KD","Item KE"}', NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (8, 0, '', NULL, 4, '{"Item AA","Item AB","Item AC","Item AD","Item AE"}', 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (28, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (30, 0, '', NULL, 2, NULL, NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (42, 0, '', NULL, 3, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (6, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (29, 0, '', NULL, 2, NULL, NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (41, 0, '', NULL, 3, NULL, 10, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (16, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (36, 0, '', NULL, 2, NULL, NULL, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (4, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (23, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (44, 0, '', NULL, 4, '{"Item ME1","Item ME2","Item ME3","Item ME4","Item ME5"}', 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (1, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (22, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (45, 0, '', NULL, 4, '{"Item MAE1","Item MAE2","Item MAE3","Item MAE4","Item MAE5"}', 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (43, 0, '', NULL, 3, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (3, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (14, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (9, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+INSERT INTO public.test_values (test_id, key_idx, key, note, type_id, enums, unit_id, relative_uncertainty_pct, default_coverage_factor_k) VALUES (7, 0, '', NULL, 2, NULL, 2, NULL, NULL);
+
+
+--
 -- Data for Name: tests; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (1, 'Test A', 'test_a', 'Description Test A', 2, false, false, false, true, NULL, NULL, false, 2, 1, 'ref A', NULL, true, NULL, 1, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (2, 'Test B', 'test_b', 'Description Test B', 2, false, false, false, true, NULL, NULL, false, 2, 2, 'ref B', NULL, true, NULL, 2, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (3, 'Test C', 'test_c', 'Description Test C', 2, false, false, false, true, NULL, NULL, false, 2, 1, 'ref C', NULL, true, NULL, 3, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (4, 'Test D', 'test_d', 'Description Test D', 2, false, false, false, true, NULL, NULL, false, 2, 2, 'ref D', NULL, true, NULL, 4, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (5, 'Test E', 'test_e', 'Description Test E', 2, false, false, false, false, NULL, NULL, false, 2, 3, 'ref E', NULL, false, NULL, 5, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (6, 'Parameter AA', 'param_aa', 'Description Parameter AA', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 6, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (7, 'Parameter AB', 'param_ab', 'Description Parameter AB', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 7, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (8, 'Parameter AC', 'param_ac', 'Description Parameter AC', 4, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 8, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (9, 'Parameter AD', 'param_ad', 'Description Parameter AD', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 9, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (10, 'Parameter AE', 'param_ae', 'Description Parameter AE', 3, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 10, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (11, 'Parameter AF', 'param_af', 'Description Parameter AF', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 11, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (12, 'Parameter BA', 'param_ba', 'Description Parameter BA', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, true, NULL, 12, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (13, 'Parameter BB', 'param_bb', 'Description Parameter BB', 4, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, true, NULL, 13, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (14, 'Parameter BC', 'param_bc', 'Description Parameter BC', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, true, NULL, 14, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (15, 'Parameter BD', 'pbd', 'Description Parameter BD', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, false, NULL, 15, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (16, 'Parameter CA', 'param_ca', 'Description Parameter CA', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, false, NULL, 16, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (17, 'Parameter CB', 'param_cb', 'Description Parameter CB', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, false, NULL, 17, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (18, 'Parameter CC', 'param_cc', 'Description Parameter CC', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, false, NULL, 18, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (19, 'Parameter CD', 'param_cd', 'Description Parameter CD', 2, false, true, false, false, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 19, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (20, 'Parameter DA', 'param_da', 'Description Parameter DA', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, false, NULL, 20, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (21, 'Parameter DB', 'param_db', 'Description Parameter DB', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, true, NULL, 21, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (22, 'Parameter DC', 'param_dc', 'Description Parameter DC', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, true, NULL, 22, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (23, 'Parameter EA', 'param_ea', 'Description Parameter EA', 2, false, true, false, false, NULL, NULL, false, 2, 3, NULL, NULL, false, NULL, 23, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (24, 'Parameter EB', 'param_eb', 'Description Parameter EB', 2, false, true, false, false, NULL, NULL, false, 2, 3, NULL, NULL, true, NULL, 24, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (25, 'Parameter EC', 'param_ec', 'Description Parameter EC', 2, false, true, false, false, NULL, NULL, false, 2, 3, NULL, NULL, true, NULL, 25, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (26, 'Parameter FA', 'param_fa', 'Description Parameter FA', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, false, NULL, 26, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (27, 'Parameter FB', 'param_fb', 'Description Parameter FB', 2, false, true, false, false, NULL, NULL, false, 2, 2, NULL, NULL, true, NULL, 27, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (28, 'Test G', 'test_g', 'Description Test G', 2, false, false, false, true, NULL, NULL, false, 2, 1, NULL, NULL, true, NULL, 28, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (29, 'Parameter GA', 'pga', NULL, 2, false, true, false, false, NULL, NULL, false, NULL, NULL, NULL, NULL, true, NULL, 36, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (30, 'Parameter GB', 'pgb', NULL, 2, true, true, false, false, NULL, NULL, false, NULL, NULL, NULL, NULL, true, NULL, 37, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (31, 'Parameter GC', 'pgc', NULL, 2, false, true, false, false, NULL, NULL, false, NULL, NULL, NULL, NULL, true, NULL, 38, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (36, 'Parameter GD', 'pgd', NULL, 2, true, true, false, false, NULL, NULL, false, NULL, NULL, NULL, NULL, true, NULL, 39, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (37, 'Test J', 'test_j', NULL, 2, true, false, false, true, NULL, NULL, false, NULL, NULL, NULL, NULL, true, NULL, 30, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (38, 'Test K', 'test_k', NULL, 4, false, false, false, true, NULL, NULL, false, NULL, NULL, NULL, NULL, true, NULL, 31, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (39, 'Parameter GE', 'pge', NULL, 4, true, true, false, false, NULL, NULL, false, NULL, NULL, NULL, NULL, false, NULL, 40, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (40, 'Parameter GF', 'pgf', NULL, 3, true, true, false, false, NULL, NULL, false, NULL, NULL, NULL, NULL, false, NULL, 41, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (41, 'Test H', 'test_h', 'Description Test H', 3, false, false, false, true, NULL, NULL, false, 10, NULL, NULL, NULL, true, NULL, 29, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (42, 'Test LB', 'tlb', 'Description Test LB', 3, false, false, false, true, NULL, NULL, false, 2, 1, NULL, NULL, false, NULL, 32, '2025-12-27 21:25:52.613339+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (43, 'Test LBA', 'tlba', 'Description Test LBA', 3, true, false, false, true, NULL, NULL, false, 2, 2, NULL, NULL, false, NULL, 33, '2025-12-27 21:26:41.616588+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (44, 'Test ME', 'tme', 'Description Test ME', 4, false, false, false, false, NULL, NULL, false, 2, 3, NULL, NULL, false, NULL, 34, '2025-12-27 21:27:51.890718+02', false, NULL, NULL);
-INSERT INTO public.tests (id, name, code, description, type_id, is_array, is_param, for_environmental_control, for_certification, relative_uncertainty_pct, default_coverage_factor_k, for_certified_reference, unit_id, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (45, 'Test MAE', 'tmae', 'Description Test MAE', 4, true, false, false, true, NULL, NULL, false, 2, 2, NULL, NULL, false, NULL, 35, '2025-12-27 21:29:25.300316+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (1, 'test_a', 'Test A', 'Description Test A', 1, false, false, true, false, 1, 'ref A', NULL, true, NULL, 1, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (2, 'test_b', 'Test B', 'Description Test B', 1, false, false, true, false, 2, 'ref B', NULL, true, NULL, 2, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (3, 'test_c', 'Test C', 'Description Test C', 1, false, false, true, false, 1, 'ref C', NULL, true, NULL, 3, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (4, 'test_d', 'Test D', 'Description Test D', 1, false, false, true, false, 2, 'ref D', NULL, true, NULL, 4, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (5, 'test_e', 'Test E', 'Description Test E', 1, false, false, false, false, 3, 'ref E', NULL, false, NULL, 5, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (6, 'param_aa', 'Parameter AA', 'Description Parameter AA', 1, true, false, false, false, 1, NULL, NULL, true, NULL, 6, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (7, 'param_ab', 'Parameter AB', 'Description Parameter AB', 1, true, false, false, false, 1, NULL, NULL, true, NULL, 7, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (9, 'param_ad', 'Parameter AD', 'Description Parameter AD', 1, true, false, false, false, 1, NULL, NULL, true, NULL, 9, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (10, 'param_ae', 'Parameter AE', 'Description Parameter AE', 1, true, false, false, false, 1, NULL, NULL, true, NULL, 10, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (11, 'param_af', 'Parameter AF', 'Description Parameter AF', 1, true, false, false, false, 1, NULL, NULL, true, NULL, 11, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (12, 'param_ba', 'Parameter BA', 'Description Parameter BA', 1, true, false, false, false, 2, NULL, NULL, true, NULL, 12, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (14, 'param_bc', 'Parameter BC', 'Description Parameter BC', 1, true, false, false, false, 2, NULL, NULL, true, NULL, 14, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (15, 'pbd', 'Parameter BD', 'Description Parameter BD', 1, true, false, false, false, 2, NULL, NULL, false, NULL, 15, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (16, 'param_ca', 'Parameter CA', 'Description Parameter CA', 1, true, false, false, false, 1, NULL, NULL, false, NULL, 16, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (17, 'param_cb', 'Parameter CB', 'Description Parameter CB', 1, true, false, false, false, 1, NULL, NULL, false, NULL, 17, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (18, 'param_cc', 'Parameter CC', 'Description Parameter CC', 1, true, false, false, false, 1, NULL, NULL, false, NULL, 18, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (19, 'param_cd', 'Parameter CD', 'Description Parameter CD', 1, true, false, false, false, 1, NULL, NULL, true, NULL, 19, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (20, 'param_da', 'Parameter DA', 'Description Parameter DA', 1, true, false, false, false, 2, NULL, NULL, false, NULL, 20, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (21, 'param_db', 'Parameter DB', 'Description Parameter DB', 1, true, false, false, false, 2, NULL, NULL, true, NULL, 21, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (22, 'param_dc', 'Parameter DC', 'Description Parameter DC', 1, true, false, false, false, 2, NULL, NULL, true, NULL, 22, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (23, 'param_ea', 'Parameter EA', 'Description Parameter EA', 1, true, false, false, false, 3, NULL, NULL, false, NULL, 23, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (24, 'param_eb', 'Parameter EB', 'Description Parameter EB', 1, true, false, false, false, 3, NULL, NULL, true, NULL, 24, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (25, 'param_ec', 'Parameter EC', 'Description Parameter EC', 1, true, false, false, false, 3, NULL, NULL, true, NULL, 25, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (26, 'param_fa', 'Parameter FA', 'Description Parameter FA', 1, true, false, false, false, 2, NULL, NULL, false, NULL, 26, '2025-12-13 18:17:42.218999+02', true, '2025-12-13 18:17:42.218999+02', NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (27, 'param_fb', 'Parameter FB', 'Description Parameter FB', 1, true, false, false, false, 2, NULL, NULL, true, NULL, 27, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (28, 'test_g', 'Test G', 'Description Test G', 1, false, false, true, false, 1, NULL, NULL, true, NULL, 28, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (29, 'pga', 'Parameter GA', NULL, 1, true, false, false, false, NULL, NULL, NULL, true, NULL, 36, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (31, 'pgc', 'Parameter GC', NULL, 1, true, false, false, false, NULL, NULL, NULL, true, NULL, 38, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (41, 'test_h', 'Test H', 'Description Test H', 1, false, false, true, false, NULL, NULL, NULL, true, NULL, 29, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (42, 'tlb', 'Test LB', 'Description Test LB', 1, false, false, true, false, 1, NULL, NULL, false, NULL, 32, '2025-12-27 21:25:52.613339+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (8, 'param_ac', 'Parameter AC', 'Description Parameter AC', 1, true, false, false, false, 1, NULL, NULL, true, NULL, 8, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (13, 'param_bb', 'Parameter BB', 'Description Parameter BB', 1, true, false, false, false, 2, NULL, NULL, true, NULL, 13, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (38, 'test_k', 'Test K', NULL, 1, false, false, true, false, NULL, NULL, NULL, true, NULL, 31, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (44, 'tme', 'Test ME', 'Description Test ME', 1, false, false, false, false, 3, NULL, NULL, false, NULL, 34, '2025-12-27 21:27:51.890718+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (30, 'pgb', 'Parameter GB', NULL, 2, true, false, false, false, NULL, NULL, NULL, true, NULL, 37, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (36, 'pgd', 'Parameter GD', NULL, 2, true, false, false, false, NULL, NULL, NULL, true, NULL, 39, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (37, 'test_j', 'Test J', NULL, 2, false, false, true, false, NULL, NULL, NULL, true, NULL, 30, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (40, 'pgf', 'Parameter GF', NULL, 2, true, false, false, false, NULL, NULL, NULL, false, NULL, 41, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (43, 'tlba', 'Test LBA', 'Description Test LBA', 2, false, false, true, false, 2, NULL, NULL, false, NULL, 33, '2025-12-27 21:26:41.616588+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (39, 'pge', 'Parameter GE', NULL, 2, true, false, false, false, NULL, NULL, NULL, false, NULL, 40, '2025-12-13 18:17:42.218999+02', false, NULL, NULL);
+INSERT INTO public.tests (id, code, name, description, structure_type_id, is_param, for_environmental_control, for_certification, for_certified_reference, norm_id, norm_ref, sop_id, is_form_validated, date_form_validated, nr_ord, date_created, is_obsolete, date_obsolete, comments_obsolete) OVERRIDING SYSTEM VALUE VALUES (45, 'tmae', 'Test MAE', 'Description Test MAE', 2, false, false, true, false, 2, NULL, NULL, false, NULL, 35, '2025-12-27 21:29:25.300316+02', false, NULL, NULL);
 
 
 --
@@ -6236,6 +6349,14 @@ ALTER TABLE ONLY public.form_groups
 
 
 --
+-- Name: form_param_values form_param_values_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_pkey PRIMARY KEY (form_id, test_id, key_idx);
+
+
+--
 -- Name: form_params form_params_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6488,7 +6609,7 @@ ALTER TABLE ONLY public.spec_test_evals
 --
 
 ALTER TABLE ONLY public.spec_tests
-    ADD CONSTRAINT spec_tests_pkey PRIMARY KEY (spec_id, test_id);
+    ADD CONSTRAINT spec_tests_pkey PRIMARY KEY (spec_id, test_id, key_idx);
 
 
 --
@@ -6497,22 +6618,6 @@ ALTER TABLE ONLY public.spec_tests
 
 ALTER TABLE ONLY public.specs
     ADD CONSTRAINT specs_pkey PRIMARY KEY (id);
-
-
---
--- Name: test_enums test_enums_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.test_enums
-    ADD CONSTRAINT test_enums_pkey PRIMARY KEY (test_id, value);
-
-
---
--- Name: test_enums test_enums_test_id_name_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.test_enums
-    ADD CONSTRAINT test_enums_test_id_name_key UNIQUE (test_id, name);
 
 
 --
@@ -6529,6 +6634,30 @@ ALTER TABLE ONLY public.test_equipments
 
 ALTER TABLE ONLY public.test_reagents
     ADD CONSTRAINT test_reagents_pkey PRIMARY KEY (test_id, material_id);
+
+
+--
+-- Name: test_structure_types test_structure_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.test_structure_types
+    ADD CONSTRAINT test_structure_types_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: test_values test_values_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_pkey PRIMARY KEY (test_id, key_idx);
+
+
+--
+-- Name: test_values test_values_test_id_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_test_id_key_key UNIQUE (test_id, key);
 
 
 --
@@ -6638,6 +6767,13 @@ CREATE TRIGGER audit_certificate_tests_trigger AFTER INSERT OR DELETE OR UPDATE 
 --
 
 CREATE TRIGGER audit_certificates_trigger AFTER INSERT OR DELETE OR UPDATE ON public.certificates FOR EACH ROW EXECUTE FUNCTION public.process_audit_log();
+
+
+--
+-- Name: form_param_values audit_form_param_values_trigger; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_form_param_values_trigger AFTER INSERT OR DELETE OR UPDATE ON public.form_param_values FOR EACH ROW EXECUTE FUNCTION public.process_audit_log();
 
 
 --
@@ -6856,11 +6992,11 @@ ALTER TABLE ONLY public.form_condition_evals
 
 
 --
--- Name: form_condition_evals form_condition_evals_form_id_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: form_condition_evals form_condition_evals_form_id_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.form_condition_evals
-    ADD CONSTRAINT form_condition_evals_form_id_test_id_fkey FOREIGN KEY (form_id, test_id) REFERENCES public.form_params(form_id, test_id) ON DELETE CASCADE;
+    ADD CONSTRAINT form_condition_evals_form_id_test_id_idx_fkey FOREIGN KEY (form_id, test_id, key_idx) REFERENCES public.form_param_values(form_id, test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -6869,6 +7005,14 @@ ALTER TABLE ONLY public.form_condition_evals
 
 ALTER TABLE ONLY public.form_condition_evals
     ADD CONSTRAINT form_condition_evals_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+
+
+--
+-- Name: form_condition_evals form_condition_evals_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.form_condition_evals
+    ADD CONSTRAINT form_condition_evals_test_id_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --
@@ -6909,6 +7053,38 @@ ALTER TABLE ONLY public.form_eval_params
 
 ALTER TABLE ONLY public.form_evals
     ADD CONSTRAINT form_evals_form_id_fkey FOREIGN KEY (form_id) REFERENCES public.forms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: form_param_values form_param_values_form_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_form_id_fkey FOREIGN KEY (form_id) REFERENCES public.forms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: form_param_values form_param_values_form_id_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_form_id_test_id_fkey FOREIGN KEY (form_id, test_id) REFERENCES public.form_params(form_id, test_id) ON DELETE CASCADE;
+
+
+--
+-- Name: form_param_values form_param_values_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+
+
+--
+-- Name: form_param_values form_param_values_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.form_param_values
+    ADD CONSTRAINT form_param_values_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --
@@ -7392,11 +7568,11 @@ ALTER TABLE ONLY public.spec_test_evals
 
 
 --
--- Name: spec_test_evals spec_test_evals_spec_id_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: spec_test_evals spec_test_evals_spec_id_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.spec_test_evals
-    ADD CONSTRAINT spec_test_evals_spec_id_test_id_fkey FOREIGN KEY (spec_id, test_id) REFERENCES public.spec_tests(spec_id, test_id) ON DELETE CASCADE;
+    ADD CONSTRAINT spec_test_evals_spec_id_test_id_idx_fkey FOREIGN KEY (spec_id, test_id, key_idx) REFERENCES public.spec_tests(spec_id, test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -7408,11 +7584,27 @@ ALTER TABLE ONLY public.spec_test_evals
 
 
 --
+-- Name: spec_test_evals spec_test_evals_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.spec_test_evals
+    ADD CONSTRAINT spec_test_evals_test_id_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
+
+
+--
 -- Name: spec_tests spec_tests_specs_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.spec_tests
     ADD CONSTRAINT spec_tests_specs_id_fkey FOREIGN KEY (spec_id) REFERENCES public.specs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: spec_tests spec_tests_test_id_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.spec_tests
+    ADD CONSTRAINT spec_tests_test_id_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --
@@ -7456,14 +7648,6 @@ ALTER TABLE ONLY public.specs
 
 
 --
--- Name: test_enums test_enums_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.test_enums
-    ADD CONSTRAINT test_enums_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
-
-
---
 -- Name: test_equipments test_equipments_equipment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7496,6 +7680,30 @@ ALTER TABLE ONLY public.test_reagents
 
 
 --
+-- Name: test_values test_values_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
+
+
+--
+-- Name: test_values test_values_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_type_id_fkey FOREIGN KEY (type_id) REFERENCES public.value_types(id);
+
+
+--
+-- Name: test_values test_values_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.test_values
+    ADD CONSTRAINT test_values_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.units(id);
+
+
+--
 -- Name: tests tests_norm_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7512,19 +7720,11 @@ ALTER TABLE ONLY public.tests
 
 
 --
--- Name: tests tests_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: tests tests_structure_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tests
-    ADD CONSTRAINT tests_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.units(id);
-
-
---
--- Name: tests tests_value_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.tests
-    ADD CONSTRAINT tests_value_type_id_fkey FOREIGN KEY (type_id) REFERENCES public.value_types(id);
+    ADD CONSTRAINT tests_structure_type_id_fkey FOREIGN KEY (structure_type_id) REFERENCES public.test_structure_types(id);
 
 
 --

@@ -17,11 +17,18 @@ import SignatureManifestBlock from '@/components/common/SignatureManifestBlock';
 import styles from './SpecificationDetailView.module.css';
 import type { UserSessionDto } from '@/types/auth';
 import type { TestDto } from '@/types/test';
+import { isArrayTest, getTestTypeName, getTestTypeId, getTestEnums, formatTestDisplayName, getTestValueTypeId, getTestValueEnums } from '@/types/test';
 import type { SpecDto, SpecTestDto, SpecTestEvalDto } from '@/types/specification';
 import type { SelectableItem } from '@/types/models';
 import specificationsService from '@/services/specificationsService';
 import testsService from '@/services/testsService';
-import { formatDate } from '@/lib/utils';
+import { formatDate, getEnumItems } from '@/lib/utils';
+
+interface AvailableTestItem {
+  id: number;
+  keyIdx: number;
+  name: string;
+}
 
 interface Props {
   specificationId: number;
@@ -42,7 +49,7 @@ const SpecificationDetailView: React.FC<Props> = ({
 }) => {
   const [spec, setSpec] = useState<SpecDto | null>(null);
   const [allTests, setAllTests] = useState<TestDto[]>(initialAllTests || []);
-  const [availableTests, setAvailableTests] = useState<SelectableItem[]>([]);
+  const [availableTests, setAvailableTests] = useState<AvailableTestItem[]>([]);
   const [certifiedTestIds, setCertifiedTestIds] = useState<number[]>(initialCertifiedTestIds || []);
   const [isQCPersonnel, setIsQCPersonnel] = useState(false);
   
@@ -53,8 +60,10 @@ const SpecificationDetailView: React.FC<Props> = ({
   const [showConfirmDeleteSpecTest, setShowConfirmDeleteSpecTest] = useState(false);
   
   const [testIdToDelete, setTestIdToDelete] = useState<number | null>(null);
+  const [testKeyIdxToDelete, setTestKeyIdxToDelete] = useState<number>(0);
   const [editableTest, setEditableTest] = useState<SpecTestDto | null>(null);
   const [editableTestOriginalId, setEditableTestOriginalId] = useState<number | null>(null);
+  const [editableTestKeyIdx, setEditableTestKeyIdx] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [signatureRefreshKey, setSignatureRefreshKey] = useState(0);
 
@@ -81,14 +90,13 @@ const SpecificationDetailView: React.FC<Props> = ({
         }
 
         if (data.tests) {
-          const updatedTests = data.tests.map(test => {
+          const updatedTests = data.tests.map((test: SpecTestDto) => {
             const fullTest = currentAllTests?.find(t => t.id === test.testId);
             if (fullTest) {
-              const typeDisplay = fullTest.isArray ? `[${fullTest.typeName}]` : fullTest.typeName;
-              return { ...test, testName: `${fullTest.name} (${typeDisplay})` };
+              return { ...test, testName: formatTestDisplayName(fullTest, test.keyIdx) };
             }
             return test;
-          }).sort((a, b) => a.nrOrd - b.nrOrd);
+          }).sort((a: SpecTestDto, b: SpecTestDto) => a.nrOrd - b.nrOrd);
           data.tests = updatedTests;
         }
         loadAvailableTests(data, currentAllTests || []);
@@ -100,26 +108,45 @@ const SpecificationDetailView: React.FC<Props> = ({
 
   const loadAvailableTests = (specData: SpecDto, allTestsData: TestDto[]) => {
     const applicableTestIds = specData.applicableTests || [];
-    const currentTestIds = specData.tests?.map((t: SpecTestDto) => t.testId) || [];
+    const currentTestKeys = specData.tests?.map((t: SpecTestDto) => `${t.testId}_${t.keyIdx || 0}`) || [];
     
-    const available = allTestsData
-      .filter(t => !t.isParam && applicableTestIds.includes(t.id) && !currentTestIds.includes(t.id))
-      .map(t => ({ 
-        id: t.id, 
-        name: `${t.name} (${t.isArray ? `[${t.typeName}]` : t.typeName})`
-      }));
+    const available: AvailableTestItem[] = [];
+    for (const t of allTestsData) {
+      if (t.isParam || !applicableTestIds.includes(t.id)) continue;
+      if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
+        for (const tv of t.testValues) {
+          if (!currentTestKeys.includes(`${t.id}_${tv.keyIdx}`)) {
+            available.push({
+              id: t.id,
+              keyIdx: tv.keyIdx,
+              name: formatTestDisplayName(t, tv.keyIdx)
+            });
+          }
+        }
+      } else {
+        if (!currentTestKeys.includes(`${t.id}_0`)) {
+          available.push({
+            id: t.id,
+            keyIdx: 0,
+            name: formatTestDisplayName(t, 0)
+          });
+        }
+      }
+    }
     setAvailableTests(available);
   };
 
-  const getFormattedValue = (testId: number, value: number) => {
+  const getFormattedValue = (testId: number, keyIdx: number, value: number) => {
     const test = allTests.find(t => t.id === testId);
     if (!test) return value.toString();
 
-    if (test.typeId === 3) return value === 1 ? "Yes" : "No";
-    if (test.typeId === 4 && test.enums) {
-      return test.enums.find(e => e.value === Math.floor(value))?.name || value.toString();
+    const tid = getTestValueTypeId(test, keyIdx);
+    if (tid === 3) return value === 1 ? "Yes" : "No";
+    const enums = getTestValueEnums(test, keyIdx);
+    if (tid === 4 && enums) {
+      return getEnumItems(enums).find(e => Math.abs(e.value - value) < 0.001)?.name || value.toString();
     }
-    if (test.typeId === 1) return value.toFixed(0);
+    if (tid === 1) return value.toFixed(0);
     return value.toString();
   };
 
@@ -132,9 +159,9 @@ const SpecificationDetailView: React.FC<Props> = ({
     if (!spec) return;
     try {
       if (editableTestOriginalId !== null) {
-        await specificationsService.updateSpecTest(spec.id, editableTestOriginalId, {
+        await specificationsService.updateSpecTest(spec.id, editableTestOriginalId, editableTestKeyIdx, {
           condition: testData.condition,
-          note: testData.note,
+          conditionNote: testData.conditionNote,
           useUncertainty: testData.useUncertainty,
           testFrequency: testData.testFrequency,
           evals: testData.evals
@@ -142,8 +169,9 @@ const SpecificationDetailView: React.FC<Props> = ({
       } else {
         await specificationsService.addSpecTest(spec.id, {
           testId: testData.testId,
+          keyIdx: testData.keyIdx,
           condition: testData.condition,
-          note: testData.note,
+          conditionNote: testData.conditionNote,
           useUncertainty: testData.useUncertainty,
           testFrequency: testData.testFrequency,
           evals: testData.evals
@@ -152,6 +180,7 @@ const SpecificationDetailView: React.FC<Props> = ({
       setShowSpecTestDialog(false);
       setEditableTest(null);
       setEditableTestOriginalId(null);
+      setEditableTestKeyIdx(0);
       await loadData();
     } catch (err: any) {
       setErrorMessage(err.message);
@@ -160,8 +189,9 @@ const SpecificationDetailView: React.FC<Props> = ({
 
   const handleConfirmDeleteSpecTest = async () => {
     if (spec && testIdToDelete !== null) {
-      await specificationsService.deleteSpecTest(spec.id, testIdToDelete);
+      await specificationsService.deleteSpecTest(spec.id, testIdToDelete, testKeyIdxToDelete);
       setTestIdToDelete(null);
+      setTestKeyIdxToDelete(0);
       setShowConfirmDeleteSpecTest(false);
       await loadData();
     }
@@ -297,24 +327,24 @@ const SpecificationDetailView: React.FC<Props> = ({
             </thead>
             <tbody>
               {spec.tests?.map((test: SpecTestDto) => (
-                <tr key={test.testId}>
+                <tr key={`${test.testId}-${test.keyIdx}`}>
                   <td>{test.testName}{certifiedTestIds.includes(test.testId) ? "" : " (?)"}</td>
                   <td>{test.unitName || "-"}</td>
                   <td>{test.condition}</td>
-                  <td>{test.note}</td>
+                  <td>{test.conditionNote}</td>
                   <td>{test.useUncertainty ? "Yes" : "No"}</td>
                   <td>{test.testFrequency}</td>
                   <td>
                     {isQCPersonnel && !spec.isSubmitted && !spec.dateCancelled && (
                       <>
                         <button 
-                          onClick={() => { setEditableTest(test); setEditableTestOriginalId(test.testId); setShowSpecTestDialog(true); }} 
+                          onClick={() => { setEditableTest(test); setEditableTestOriginalId(test.testId); setEditableTestKeyIdx(test.keyIdx); setShowSpecTestDialog(true); }} 
                           className="action-button edit-button small-button"
                         >
                           Edit
                         </button>
                         <button 
-                          onClick={() => { setTestIdToDelete(test.testId); setShowConfirmDeleteSpecTest(true); }} 
+                          onClick={() => { setTestIdToDelete(test.testId); setTestKeyIdxToDelete(test.keyIdx); setShowConfirmDeleteSpecTest(true); }} 
                           className="action-button delete-button small-button"
                         >
                           Remove
@@ -347,11 +377,11 @@ const SpecificationDetailView: React.FC<Props> = ({
                 </thead>
                 <tbody>
                   {spec.tests?.map((test: SpecTestDto) => (
-                    <React.Fragment key={test.testId}>
+                    <React.Fragment key={`${test.testId}-${test.keyIdx}`}>
                       {test.evals?.map((evalItem: SpecTestEvalDto, i: number) => (
-                        <tr key={`${test.testId}-${i}`}>
+                        <tr key={`${test.testId}-${test.keyIdx}-${i}`}>
                           {i === 0 && <td rowSpan={test.evals.length}>{test.testName}</td>}
-                          <td>{getFormattedValue(test.testId, evalItem.value)}</td>
+                          <td>{getFormattedValue(test.testId, test.keyIdx, evalItem.value)}</td>
                           <td>{formatYesNo(evalItem.result)}</td>
                           <td>{formatYesNo(evalItem.expectedResult)}</td>
                           <td>

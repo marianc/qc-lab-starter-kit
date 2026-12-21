@@ -7,8 +7,9 @@ const formConditionEvalSchema = z.object({
   note: z.string().optional().nullable()
 });
 
-export const formParamSchema = z.object({
+export const formParamValueSchema = z.object({
   testId: z.coerce.number().min(1, "Test is required."),
+  keyIdx: z.coerce.number().int(),
   isCalculated: z.boolean(),
   formula: z.string().optional().nullable(),
   codeRelatedArrays: z.string().optional().nullable(),

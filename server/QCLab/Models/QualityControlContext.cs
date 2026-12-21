@@ -47,6 +47,8 @@ public partial class QualityControlContext : DbContext
 
     public virtual DbSet<FormParam> FormParams { get; set; }
 
+    public virtual DbSet<FormParamValue> FormParamValues { get; set; }
+
     public virtual DbSet<Material> Materials { get; set; }
 
     public virtual DbSet<Measurement> Measurements { get; set; }
@@ -87,7 +89,9 @@ public partial class QualityControlContext : DbContext
 
     public virtual DbSet<Test> Tests { get; set; }
 
-    public virtual DbSet<TestEnum> TestEnums { get; set; }
+    public virtual DbSet<TestStructureType> TestStructureTypes { get; set; }
+
+    public virtual DbSet<TestValue> TestValues { get; set; }
 
     public virtual DbSet<Unit> Units { get; set; }
 
@@ -692,6 +696,9 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.IsMatch)
                 .HasComment("Boolean flag. True indicates result matches expected_result.")
                 .HasColumnName("is_match");
+            entity.Property(e => e.KeyIdx)
+                .HasComment("Foreign key component referencing public.form_params(form_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.")
+                .HasColumnName("key_idx");
             entity.Property(e => e.Note)
                 .HasMaxLength(20)
                 .HasComment("Short explanation of the test condition boundary (maximum 20 characters, e.g., 'Upper limit', 'Nominal pass').")
@@ -715,9 +722,14 @@ public partial class QualityControlContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("form_condition_evals_test_id_fkey");
 
-            entity.HasOne(d => d.FormParam).WithMany(p => p.FormConditionEvals)
-                .HasForeignKey(d => new { d.FormId, d.TestId })
-                .HasConstraintName("form_condition_evals_form_id_test_id_fkey");
+            entity.HasOne(d => d.TestValue).WithMany(p => p.FormConditionEvals)
+                .HasForeignKey(d => new { d.TestId, d.KeyIdx })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("form_condition_evals_test_id_idx_fkey");
+
+            entity.HasOne(d => d.FormParamValue).WithMany(p => p.FormConditionEvals)
+                .HasForeignKey(d => new { d.FormId, d.TestId, d.KeyIdx })
+                .HasConstraintName("form_condition_evals_form_id_test_id_idx_fkey");
         });
 
         modelBuilder.Entity<FormEval>(entity =>
@@ -817,7 +829,26 @@ public partial class QualityControlContext : DbContext
         {
             entity.HasKey(e => new { e.FormId, e.TestId }).HasName("form_params_pkey");
 
-            entity.ToTable("form_params", tb => tb.HasComment("Parameter definitions within a form template. Maps analytical tests (tests) into form fields as raw inputs or calculated formulas. Defines mathematical expressions evaluated by QCFormula, topological evaluation order (nr_ord_calc), array relationships, and conditional pass/fail criteria."));
+            entity.ToTable("form_params");
+
+            entity.Property(e => e.FormId).HasColumnName("form_id");
+            entity.Property(e => e.TestId).HasColumnName("test_id");
+
+            entity.HasOne(d => d.Form).WithMany(p => p.FormParams)
+                .HasForeignKey(d => d.FormId)
+                .HasConstraintName("form_params_form_id_fkey");
+
+            entity.HasOne(d => d.Test).WithMany(p => p.FormParams)
+                .HasForeignKey(d => d.TestId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("form_params_test_id_fkey");
+        });
+
+        modelBuilder.Entity<FormParamValue>(entity =>
+        {
+            entity.HasKey(e => new { e.FormId, e.TestId, e.KeyIdx }).HasName("form_param_values_pkey");
+
+            entity.ToTable("form_param_values", tb => tb.HasComment("Parameter definitions within a form template. Maps analytical tests (tests) into form fields as raw inputs or calculated formulas. Defines mathematical expressions evaluated by QCFormula, topological evaluation order (nr_ord_calc), array relationships, and conditional pass/fail criteria."));
 
             entity.Property(e => e.FormId)
                 .HasComment("Primary key and foreign key referencing public.forms(id). The parent form template.")
@@ -825,6 +856,9 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.TestId)
                 .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field.")
                 .HasColumnName("test_id");
+            entity.Property(e => e.KeyIdx)
+                .HasComment("Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).")
+                .HasColumnName("key_idx");
             entity.Property(e => e.CodeRelatedArrays)
                 .HasMaxLength(50)
                 .HasComment("Test code string (maximum 50 characters) identifying an associated array test if this calculation parameter aggregates or relates to array determinations.")
@@ -862,14 +896,23 @@ public partial class QualityControlContext : DbContext
                 .HasComment("Topological calculation sequence order. Derived automatically by resolving the Directed Acyclic Graph (DAG) of formula dependencies. Formulas are evaluated strictly in ascending order of nr_ord_calc to guarantee all dependent inputs are calculated prior to consumption.")
                 .HasColumnName("nr_ord_calc");
 
-            entity.HasOne(d => d.Form).WithMany(p => p.FormParams)
+            entity.HasOne(d => d.Form).WithMany(p => p.FormParamValues)
                 .HasForeignKey(d => d.FormId)
-                .HasConstraintName("form_params_form_id_fkey");
+                .HasConstraintName("form_param_values_form_id_fkey");
 
-            entity.HasOne(d => d.Test).WithMany(p => p.FormParams)
+            entity.HasOne(d => d.Test).WithMany(p => p.FormParamValues)
                 .HasForeignKey(d => d.TestId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("form_params_test_id_fkey");
+                .HasConstraintName("form_param_values_test_id_fkey");
+
+            entity.HasOne(d => d.FormParam).WithMany(p => p.FormParamValues)
+                .HasForeignKey(d => new { d.FormId, d.TestId })
+                .HasConstraintName("form_param_values_form_id_test_id_fkey");
+
+            entity.HasOne(d => d.TestValue).WithMany(p => p.FormParamValues)
+                .HasForeignKey(d => new { d.TestId, d.KeyIdx })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("form_param_values_test_id_key_idx_fkey");
         });
 
         modelBuilder.Entity<Material>(entity =>
@@ -1850,7 +1893,7 @@ public partial class QualityControlContext : DbContext
 
         modelBuilder.Entity<SpecTest>(entity =>
         {
-            entity.HasKey(e => new { e.SpecId, e.TestId }).HasName("spec_tests_pkey");
+            entity.HasKey(e => new { e.SpecId, e.TestId, e.KeyIdx }).HasName("spec_tests_pkey");
 
             entity.ToTable("spec_tests", tb => tb.HasComment("Acceptance limits and testing criteria for each analytical test within a specification. Encapsulates executable boolean condition formulas, human-readable specification notes, testing frequency, and ISO/IEC 17025 measurement uncertainty guard-band evaluation rules."));
 
@@ -1860,14 +1903,17 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.TestId)
                 .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test evaluated under this specification.")
                 .HasColumnName("test_id");
+            entity.Property(e => e.KeyIdx)
+                .HasComment("Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).")
+                .HasColumnName("key_idx");
             entity.Property(e => e.Condition)
                 .HasMaxLength(255)
                 .HasComment("Executable boolean expression string (maximum 255 characters, e.g., '[value] >= 98.0 && [value] <= 102.0', '[value] == 1'). Validated on blur in SpecTestDialog.tsx via SpecificationsService.ValidateCondition. Evaluated during certificate generation.")
                 .HasColumnName("condition");
-            entity.Property(e => e.Note)
+            entity.Property(e => e.ConditionNote)
                 .HasMaxLength(150)
                 .HasComment("Human-readable specification limit text (maximum 150 characters, e.g., '98.0% - 102.0%', 'Clear colorless liquid', 'NMT 0.5%'). Printed on analytical test reports and Quality Certificates.")
-                .HasColumnName("note");
+                .HasColumnName("condition_note");
             entity.Property(e => e.TestFrequency)
                 .HasComment("Integer testing frequency rule (e.g., 1 indicates testing is performed on every batch; 5 indicates skip-lot testing every 5 batches).")
                 .HasColumnName("test_frequency");
@@ -1883,6 +1929,11 @@ public partial class QualityControlContext : DbContext
                 .HasForeignKey(d => d.TestId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("spec_tests_tests_id_fkey");
+
+            entity.HasOne(d => d.TestValue).WithMany(p => p.SpecTests)
+                .HasForeignKey(d => new { d.TestId, d.KeyIdx })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("spec_tests_test_id_idx_fkey");
         });
 
         modelBuilder.Entity<SpecTestEval>(entity =>
@@ -1901,6 +1952,9 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.IsMatch)
                 .HasComment("Boolean flag. True indicates result matches expected_result.")
                 .HasColumnName("is_match");
+            entity.Property(e => e.KeyIdx)
+                .HasComment("Foreign key component referencing public.spec_tests(spec_id, test_id, idx) and public.test_values(test_id, idx). Zero-based index identifying the specific test value definition.")
+                .HasColumnName("key_idx");
             entity.Property(e => e.Note)
                 .HasMaxLength(20)
                 .HasComment("Short descriptive note explaining the test scenario (maximum 20 characters, e.g., 'Lower limit fail', 'Target pass').")
@@ -1928,9 +1982,14 @@ public partial class QualityControlContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("spec_test_evals_test_id_fkey");
 
+            entity.HasOne(d => d.TestValue).WithMany(p => p.SpecTestEvals)
+                .HasForeignKey(d => new { d.TestId, d.KeyIdx })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("spec_test_evals_test_id_idx_fkey");
+
             entity.HasOne(d => d.SpecTest).WithMany(p => p.SpecTestEvals)
-                .HasForeignKey(d => new { d.SpecId, d.TestId })
-                .HasConstraintName("spec_test_evals_spec_id_test_id_fkey");
+                .HasForeignKey(d => new { d.SpecId, d.TestId, d.KeyIdx })
+                .HasConstraintName("spec_test_evals_spec_id_test_id_idx_fkey");
         });
 
         modelBuilder.Entity<Test>(entity =>
@@ -1961,10 +2020,6 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.DateObsolete)
                 .HasComment("Timestamp with time zone when the test was decommissioned. Cleared to NULL if reactivated.")
                 .HasColumnName("date_obsolete");
-            entity.Property(e => e.DefaultCoverageFactorK)
-                .HasPrecision(3, 1)
-                .HasComment("Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.")
-                .HasColumnName("default_coverage_factor_k");
             entity.Property(e => e.Description)
                 .HasComment("Extended explanatory text describing the test scope, analytical principle, or sampling preparation.")
                 .HasColumnName("description");
@@ -1977,9 +2032,6 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.ForEnvironmentalControl)
                 .HasComment("Boolean flag designating this test for cleanroom and environmental monitoring (e.g., ambient temperature, relative humidity, air particulates). In TestDialog.tsx, enabling this flag enforces that is_param is always set to true, and resets for_certification and for_certified_reference to false.")
                 .HasColumnName("for_environmental_control");
-            entity.Property(e => e.IsArray)
-                .HasComment("Boolean flag indicating whether the test yields multiple replicated measurement determinations (e.g., parallel injections, duplicate titrations) rather than a single scalar value. In formulas, arrays are referenced as [[code]]. In TestDialog.tsx, setting is_array to true automatically resets and disables for_certified_reference. Locked from editing if is_form_validated is true.")
-                .HasColumnName("is_array");
             entity.Property(e => e.IsFormValidated)
                 .HasComment("Boolean validation lock. Automatically set to true by FormsService.ValidateForm when any form containing this test is validated and approved. Once true, the client UI disables and server rejects edits to test name, code, type_id, and is_array to guarantee that validated mathematical formulas and calculation ASTs do not become corrupt or broken.")
                 .HasColumnName("is_form_validated");
@@ -2003,19 +2055,12 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.NrOrd)
                 .HasComment("Default numeric presentation and sorting order index (defaults to 0) used when displaying tests in tables and reports.")
                 .HasColumnName("nr_ord");
-            entity.Property(e => e.RelativeUncertaintyPct)
-                .HasPrecision(5, 2)
-                .HasComment("Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.")
-                .HasColumnName("relative_uncertainty_pct");
             entity.Property(e => e.SopId)
                 .HasComment("Foreign key referencing public.sops(id) (nullable). Links the test definition to its approved operating procedure. Filtered by norm_id in the client UI.")
                 .HasColumnName("sop_id");
-            entity.Property(e => e.TypeId)
-                .HasComment("Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.")
-                .HasColumnName("type_id");
-            entity.Property(e => e.UnitId)
-                .HasComment("Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results.")
-                .HasColumnName("unit_id");
+            entity.Property(e => e.StructureTypeId)
+                .HasDefaultValue(1L)
+                .HasColumnName("structure_type_id");
 
             entity.HasOne(d => d.Norm).WithMany(p => p.Tests)
                 .HasForeignKey(d => d.NormId)
@@ -2025,14 +2070,10 @@ public partial class QualityControlContext : DbContext
                 .HasForeignKey(d => d.SopId)
                 .HasConstraintName("tests_sop_id_fkey");
 
-            entity.HasOne(d => d.Type).WithMany(p => p.Tests)
-                .HasForeignKey(d => d.TypeId)
+            entity.HasOne(d => d.StructureType).WithMany(p => p.Tests)
+                .HasForeignKey(d => d.StructureTypeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("tests_value_type_id_fkey");
-
-            entity.HasOne(d => d.Unit).WithMany(p => p.Tests)
-                .HasForeignKey(d => d.UnitId)
-                .HasConstraintName("tests_unit_id_fkey");
+                .HasConstraintName("tests_structure_type_id_fkey");
 
             entity.HasMany(d => d.Equipment).WithMany(p => p.Tests)
                 .UsingEntity<Dictionary<string, object>>(
@@ -2079,34 +2120,67 @@ public partial class QualityControlContext : DbContext
                     });
         });
 
-        modelBuilder.Entity<TestEnum>(entity =>
+        modelBuilder.Entity<TestStructureType>(entity =>
         {
-            entity.HasKey(e => new { e.TestId, e.Value }).HasName("test_enums_pkey");
+            entity.HasKey(e => e.Id).HasName("test_structure_types_pkey");
 
-            entity.ToTable("test_enums", tb => tb.HasComment("Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx."));
+            entity.ToTable("test_structure_types", tb => tb.HasComment("Lookup table defining test structure types (1 = scalar, 2 = array, 3 = dictionary)."));
 
-            entity.HasIndex(e => new { e.TestId, e.Name }, "test_enums_test_id_name_key").IsUnique();
-
-            entity.Property(e => e.TestId)
-                .HasComment("Primary key and foreign key referencing public.tests(id). The parent test to which this enumeration item belongs.")
-                .HasColumnName("test_id");
-            entity.Property(e => e.Value)
-                .HasComment("Primary key. Integer numeric code stored in measurement tables (measurement_tests.value, measurement_params.value) when this enum option is selected (e.g., 1 for 'Clear', 2 for 'Slightly Opalescent', 3 for 'Turbid').")
-                .HasColumnName("value");
-            entity.Property(e => e.IsObsolete)
-                .HasComment("Soft-deletion flag. When true, hides this enum option from future selection while preserving historical test result interpretation.")
-                .HasColumnName("is_obsolete");
+            entity.Property(e => e.Id)
+                .ValueGeneratedNever()
+                .HasColumnName("id");
             entity.Property(e => e.Name)
                 .HasMaxLength(50)
-                .HasComment("Human-readable display label (1 to 50 characters, e.g., 'Conforms', 'Positive', 'Clear colorless liquid') shown in dropdowns and printed on analytical certificates.")
                 .HasColumnName("name");
-            entity.Property(e => e.NrOrd)
-                .HasComment("Numeric display order index (defaults to 0) controlling the sequence of options in client select menus.")
-                .HasColumnName("nr_ord");
+        });
 
-            entity.HasOne(d => d.Test).WithMany(p => p.TestEnums)
+        modelBuilder.Entity<TestValue>(entity =>
+        {
+            entity.HasKey(e => new { e.TestId, e.KeyIdx }).HasName("test_values_pkey");
+
+            entity.ToTable("test_values");
+
+            entity.HasIndex(e => new { e.TestId, e.Key }, "test_values_test_id_key_key").IsUnique();
+
+            entity.Property(e => e.TestId).HasColumnName("test_id");
+            entity.Property(e => e.KeyIdx).HasColumnName("key_idx");
+            entity.Property(e => e.DefaultCoverageFactorK)
+                .HasPrecision(3, 1)
+                .HasComment("Default coverage factor k (NUMERIC(3,1), typically 2.0 corresponding to approximately 95% level of confidence under a normal distribution). Used in accordance with ISO/IEC 17025 and GUM (Guide to the Expression of Uncertainty in Measurement). Cleared to NULL when for_certification is false.")
+                .HasColumnName("default_coverage_factor_k");
+            entity.Property(e => e.Enums)
+                .HasComment("Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.")
+                .HasColumnType("character varying(50)[]")
+                .HasColumnName("enums");
+            entity.Property(e => e.Key)
+                .HasMaxLength(50)
+                .HasColumnName("key");
+            entity.Property(e => e.Note)
+                .HasMaxLength(20)
+                .HasColumnName("note");
+            entity.Property(e => e.RelativeUncertaintyPct)
+                .HasPrecision(5, 2)
+                .HasComment("Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ±3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.")
+                .HasColumnName("relative_uncertainty_pct");
+            entity.Property(e => e.TypeId)
+                .HasComment("Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.")
+                .HasColumnName("type_id");
+            entity.Property(e => e.UnitId)
+                .HasComment("Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results.")
+                .HasColumnName("unit_id");
+
+            entity.HasOne(d => d.Test).WithMany(p => p.TestValues)
                 .HasForeignKey(d => d.TestId)
-                .HasConstraintName("test_enums_test_id_fkey");
+                .HasConstraintName("test_values_test_id_fkey");
+
+            entity.HasOne(d => d.Type).WithMany(p => p.TestValues)
+                .HasForeignKey(d => d.TypeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("test_values_type_id_fkey");
+
+            entity.HasOne(d => d.Unit).WithMany(p => p.TestValues)
+                .HasForeignKey(d => d.UnitId)
+                .HasConstraintName("test_values_unit_id_fkey");
         });
 
         modelBuilder.Entity<Unit>(entity =>

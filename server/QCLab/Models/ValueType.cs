@@ -18,5 +18,5 @@ public partial class ValueType
     /// </summary>
     public string Name { get; set; } = null!;
 
-    public virtual ICollection<Test> Tests { get; set; } = new List<Test>();
+    public virtual ICollection<TestValue> TestValues { get; set; } = new List<TestValue>();
 }

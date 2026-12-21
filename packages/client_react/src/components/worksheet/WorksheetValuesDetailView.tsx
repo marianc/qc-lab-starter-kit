@@ -53,11 +53,11 @@ const WorksheetValuesDetailView: React.FC<WorksheetValuesDetailViewProps> = ({
   const [editingArrayIndex, setEditingArrayIndex] = useState<number>(-1);
   const [initialArrayItemValue, setInitialArrayItemValue] = useState<Record<string, any>>({});
 
-  const nonArrayItems = useMemo(() => directItems.filter(item => !item.is_array), [directItems]);
-  const standaloneArrayItems = useMemo(() => directItems.filter(item => item.is_array && (!item.code_related_arrays || item.code_related_arrays.trim() === '')), [directItems]);
+  const nonArrayItems = useMemo(() => directItems.filter(item => item.structure_type_id !== 2), [directItems]);
+  const standaloneArrayItems = useMemo(() => directItems.filter(item => item.structure_type_id === 2 && (!item.code_related_arrays || item.code_related_arrays.trim() === '')), [directItems]);
   const groupedArrayItems = useMemo(() => {
     const groups: Record<string, WorksheetTestItem[]> = {};
-    directItems.filter(item => item.is_array && item.code_related_arrays && item.code_related_arrays.trim() !== '').forEach(item => {
+    directItems.filter(item => item.structure_type_id === 2 && item.code_related_arrays && item.code_related_arrays.trim() !== '').forEach(item => {
       const key = item.code_related_arrays!;
       if (!groups[key]) groups[key] = [];
       groups[key].push(item);
@@ -243,7 +243,7 @@ const WorksheetValuesDetailView: React.FC<WorksheetValuesDetailViewProps> = ({
                       <tbody>
                         {arrayValues.length === 0 ? (
                           <tr>
-                            <td colSpan={2} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No array items</td>
+                            <td colSpan={2} className={styles.emptyTableCell}>No array items</td>
                           </tr>
                         ) : (
                           arrayValues.map((val, idx) => (
@@ -302,7 +302,7 @@ const WorksheetValuesDetailView: React.FC<WorksheetValuesDetailViewProps> = ({
                       <tbody>
                         {arrayLength === 0 ? (
                           <tr>
-                            <td colSpan={groupItems.length + 1} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                            <td colSpan={groupItems.length + 1} className={styles.emptyTableCell}>
                               No array rows
                             </td>
                           </tr>

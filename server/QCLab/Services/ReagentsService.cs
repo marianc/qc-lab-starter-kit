@@ -407,18 +407,20 @@ public class ReagentsService : IReagentsService
     {
         var ct = await _context.ReagentSupplierLotCertTests
             .Include(ct => ct.Test)
-            .ThenInclude(t => t.Unit)
+            .ThenInclude(t => t.TestValues)
+            .ThenInclude(tv => tv.Unit)
             .FirstOrDefaultAsync(ct => ct.ControlCodeId == controlCodeId);
 
         if (ct == null) return null;
 
+        var tv0 = ct.Test?.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
         return new ReagentSupplierLotCertTestDto
         {
             ControlCodeId = ct.ControlCodeId,
             TestId = ct.TestId,
             TestName = ct.Test.Name,
             TestCode = ct.Test.Code,
-            UnitName = ct.Test.Unit != null ? ct.Test.Unit.Name : null,
+            UnitName = tv0?.Unit != null ? tv0.Unit.Name : null,
             Value = ct.Value,
             UncertaintyValue = ct.UncertaintyValue,
             CoverageFactorK = ct.CoverageFactorK,

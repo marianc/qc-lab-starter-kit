@@ -13,72 +13,15 @@ public class ReceptionsService : IReceptionsService
     private readonly IFormsService _formsService;
     private readonly ICertificatesService _certificatesService;
     private readonly ElectronicSignatureService _signatureService;
+    private readonly IMeasurementsService _measurementsService;
 
-    public ReceptionsService(QualityControlContext context, IFormsService formsService, ICertificatesService certificatesService, ElectronicSignatureService signatureService)
+    public ReceptionsService(QualityControlContext context, IFormsService formsService, ICertificatesService certificatesService, ElectronicSignatureService signatureService, IMeasurementsService measurementsService)
     {
         _context = context;
         _formsService = formsService;
         _certificatesService = certificatesService;
         _signatureService = signatureService;
-    }
-
-    private async Task<MeasurementTestDetailDto?> GetMeasurementTestData(long measurementId)
-    {
-        var measurement = await _context.Measurements
-            .Include(m => m.UserUpdated)
-            .Include(m => m.UserReported)
-            .FirstOrDefaultAsync(m => m.Id == measurementId);
-
-        if (measurement != null)
-        {
-            var dto = new MeasurementTestDetailDto
-            {
-                Id = measurement.Id,
-                ReceptionId = measurement.ReceptionId,
-                Comments = measurement.Comments,
-                IsReported = measurement.IsReported,
-                IsReadonly = measurement.IsReadonly,
-                UserUpdatedId = measurement.UserUpdatedId,
-                UserUpdatedTag = measurement.UserUpdated?.Tag,
-                UserReportedTag = measurement.UserReported?.Tag,
-                DateUpdated = measurement.DateUpdated,
-                Tests = new List<MeasurementTestDto>()
-            };
-
-            var testsRows = await _context.MeasurementTests
-                .Include(mt => mt.Test)
-                .Where(mt => mt.MeasurementId == measurementId)
-                .OrderBy(mt => mt.TestId)
-                .ThenBy(mt => mt.Idx)
-                .ToListAsync();
-
-            var testsGrouped = testsRows.GroupBy(t => t.TestId);
-            foreach (var group in testsGrouped)
-            {
-                var first = group.First();
-                var isArray = first.Test.IsArray;
-                object finalValue;
-                
-                if (isArray)
-                {
-                    finalValue = group.Select(g => g.Value).ToList();
-                }
-                else
-                {
-                    finalValue = group.Any() ? group.First().Value : 0;
-                }
-
-                dto.Tests.Add(new MeasurementTestDto
-                {
-                    TestId = first.TestId,
-                    Note = first.Note,
-                    Value = finalValue
-                });
-            }
-
-            return dto;
-        }
-        return null;
+        _measurementsService = measurementsService;
     }
 
     private async Task<MeasurementParamDetailDto?> GetMeasurementParamData(long measurementId)
@@ -107,7 +50,7 @@ public class ReceptionsService : IReceptionsService
             };
 
             var formId = measurement.FormId.Value;
-            var formParamsSchema = await _formsService.GetFormParams(formId);
+            var formParamsSchema = await _formsService.GetFormParamValues(formId);
 
             var measurementParamsRows = await _context.MeasurementParams
                 .Where(mp => mp.MeasurementId == measurementId && mp.FormId == formId)
@@ -116,48 +59,29 @@ public class ReceptionsService : IReceptionsService
             var flatParams = measurementParamsRows.Select(mp => new MeasurementFlatData { 
                 TestId = mp.TestId, 
                 Idx = mp.Idx, 
-                Value = mp.Value,
-                IsConformingCondition = mp.IsConformingCondition
+                Value = mp.Value
             }).ToList();
-            var allDataDict = FormEvalMapper.MapFlatToDict(flatParams, formParamsSchema);
-            var allConditionDict = FormEvalMapper.MapConditionToDict(flatParams, formParamsSchema);
+
+            var measurementDataDict = FormEvalMapper.MapFlatToDict(flatParams, formParamsSchema.Where(fps => !fps.IsCalculated).ToList());
+            dto.MeasurementData = measurementDataDict;
+
+            var calculatedResultsDict = FormEvalMapper.MapFlatToDict(flatParams, formParamsSchema.Where(fps => fps.IsCalculated).ToList());
+            dto.CalculatedResults = calculatedResultsDict;
+
+            var flatCondParams = measurementParamsRows.Select(mp => new MeasurementFlatData { 
+                TestId = mp.TestId, 
+                Idx = mp.Idx, 
+                Value = mp.IsConformingCondition ? 1m : 0m
+            }).ToList();
+
+            var condDataDict = FormEvalMapper.MapFlatToDict(flatCondParams, formParamsSchema.Where(fps => fps.HasCondition).ToList());
 
             foreach (var param in formParamsSchema)
             {
-                object? value = allDataDict.TryGetValue(param.Code, out var val) ? val : null;
-                if (value == null && !param.IsCalculated) value = param.DefaultValue;
-
-                if (param.IsCalculated) dto.CalculatedResults[param.Code] = value;
-                else dto.MeasurementData[param.Code] = value;
-
                 if (param.HasCondition && !string.IsNullOrEmpty(param.Condition))
                 {
-                    object? condVal = allConditionDict.TryGetValue(param.Code, out var cval) ? cval : null;
-                    if (condVal != null)
-                    {
-                        if (condVal is System.Collections.IEnumerable list && !(condVal is string))
-                        {
-                            var passList = new List<bool?>();
-                            foreach (var item in list)
-                            {
-                                if (item == null) passList.Add(null);
-                                else if (item is bool b) passList.Add(b);
-                                else if (decimal.TryParse(item.ToString(), out decimal dec)) passList.Add(dec != 0);
-                                else passList.Add(null);
-                            }
-                            dto.ConditionPass[param.Code] = passList;
-                        }
-                        else
-                        {
-                            if (condVal is bool b) dto.ConditionPass[param.Code] = b;
-                            else if (decimal.TryParse(condVal.ToString(), out decimal dec)) dto.ConditionPass[param.Code] = (dec != 0);
-                            else dto.ConditionPass[param.Code] = null;
-                        }
-                    }
-                    else
-                    {
-                        dto.ConditionPass[param.Code] = null;
-                    }
+                    object? condVal = condDataDict.TryGetValue(param.Code, out var cval) ? cval : null;
+                    dto.ConditionPass[param.Code] = FormEvalMapper.ConvertToConditionPassValue(condVal);
                 }
             }
 
@@ -212,7 +136,7 @@ public class ReceptionsService : IReceptionsService
 
         foreach (var form in allForms)
         {
-            var formTestIds = await _context.FormParams
+            var formTestIds = await _context.FormParamValues
                 .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam)
                 .Select(fp => fp.TestId)
                 .ToListAsync();
@@ -483,7 +407,7 @@ public class ReceptionsService : IReceptionsService
 
         foreach (var form in allForms)
         {
-            var formTestIds = await _context.FormParams
+            var formTestIds = await _context.FormParamValues
                 .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam)
                 .Select(fp => fp.TestId)
                 .ToListAsync();
@@ -756,7 +680,7 @@ public class ReceptionsService : IReceptionsService
                 SpecTest? specTest = null;
                 if (isCertification && activeSpec != null && test != null)
                 {
-                    specTest = activeSpec.SpecTests.FirstOrDefault(st => st.TestId == test.Id);
+                    specTest = activeSpec.SpecTests.FirstOrDefault(st => st.TestId == test.Id && st.KeyIdx == data.Idx);
                 }
 
                 for (var i = 0; i < data.RawValues.Count; i++)
@@ -769,11 +693,14 @@ public class ReceptionsService : IReceptionsService
 
                         if (isCertification && activeSpec != null && specTest != null && specTest.UseUncertainty && test != null)
                         {
-                            if (test.RelativeUncertaintyPct.HasValue)
+                            var targetTv = test.StructureTypeId == 3 
+                                ? test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == data.Idx)
+                                : test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+                            if (targetTv?.RelativeUncertaintyPct.HasValue == true)
                             {
-                                uncertaintyValue = (test.RelativeUncertaintyPct.Value * (decimal)value) / 100m;
+                                uncertaintyValue = (targetTv.RelativeUncertaintyPct.Value * (decimal)value) / 100m;
                             }
-                            coverageFactorK = test.DefaultCoverageFactorK;
+                            coverageFactorK = targetTv?.DefaultCoverageFactorK;
                         }
 
                         _context.ReportTests.Add(new ReportTest
@@ -781,7 +708,7 @@ public class ReceptionsService : IReceptionsService
                             ReportId = newReport.Id,
                             MeasurementId = data.MeasurementId,
                             TestId = data.TestId,
-                            Idx = i,
+                            Idx = test.StructureTypeId == 2 ? i : data.Idx,
                             Value = (decimal)value,
                             UncertaintyValue = uncertaintyValue,
                             CoverageFactorK = coverageFactorK
@@ -849,7 +776,7 @@ public class ReceptionsService : IReceptionsService
         var measurementsList = new List<MeasurementTestDetailDto>();
         foreach (var m in measurements)
         {
-            var dto = await GetMeasurementTestData(m.Id);
+            var dto = await _measurementsService.GetMeasurementTest(m.Id);
             if (dto != null) measurementsList.Add(dto);
         }
 
@@ -896,7 +823,12 @@ public class ReceptionsService : IReceptionsService
             IsCertification = isCertification
         };
 
-        var allTests = await _context.Tests.Include(t => t.Type).Include(t => t.Unit).Include(t => t.TestEnums).ToListAsync();
+        var allTests = await _context.Tests
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Type)
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Unit)
+            .ToListAsync();
         
         var measurementTests = await GetReceptionMeasurementTests(receptionId);
         var measurementParams = await GetReceptionMeasurementParams(receptionId);
@@ -916,24 +848,46 @@ public class ReceptionsService : IReceptionsService
         foreach (var data in reportTestData)
         {
             var test = data.TestInfo!;
+            var idx = data.Idx;
+            var tv = test.TestValues?.FirstOrDefault(v => v.KeyIdx == idx);
+            var tv0 = test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+
+            string testName = test.StructureTypeId == 3 ? test.GetFormattedName(idx) : test.Name;
+            string typeName = "";
+            if (test.StructureTypeId == 2)
+            {
+                typeName = $"[{tv0?.Type?.Name}]";
+            }
+            else if (test.StructureTypeId == 3)
+            {
+                typeName = tv?.Type?.Name ?? "";
+            }
+            else
+            {
+                typeName = tv0?.Type?.Name ?? "";
+            }
+
+            string? unitName = test.StructureTypeId == 3 ? tv?.Unit?.Name : tv0?.Unit?.Name;
+
             var row = new PreviewTestRowDto
             {
                 MeasurementId = data.MeasurementId,
                 HasForm = data.HasForm,
                 NrOrd = data.NrOrd,
                 TestId = data.TestId,
-                TestName = test.Name,
-                TypeName = test.IsArray ? $"[{test.Type.Name}]" : test.Type.Name,
-                UnitName = test.Unit?.Name,
+                Idx = data.Idx,
+                TestName = testName,
+                TypeName = typeName,
+                UnitName = unitName,
                 FormattedValues = data.FormattedValues
             };
             
             if (isCertification && activeSpec != null)
             {
-                var specTest = activeSpec.SpecTests.FirstOrDefault(st => st.TestId == row.TestId);
+                var specTest = activeSpec.SpecTests.FirstOrDefault(st => st.TestId == row.TestId && st.KeyIdx == data.Idx);
                 if (specTest != null)
                 {
-                    row.SpecNote = specTest.Note;
+                    row.SpecNote = specTest.ConditionNote;
 
                     for (var i = 0; i < data.RawValues.Count; i++)
                     {
@@ -945,11 +899,12 @@ public class ReceptionsService : IReceptionsService
 
                             if (specTest.UseUncertainty && test != null)
                             {
-                                if (test.RelativeUncertaintyPct.HasValue)
+                                var targetTv = test.StructureTypeId == 3 ? tv : tv0;
+                                if (targetTv?.RelativeUncertaintyPct.HasValue == true)
                                 {
-                                    uncertaintyValue = (test.RelativeUncertaintyPct.Value * val.Value) / 100m;
+                                    uncertaintyValue = (targetTv.RelativeUncertaintyPct.Value * val.Value) / 100m;
                                 }
-                                coverageFactorK = test.DefaultCoverageFactorK;
+                                coverageFactorK = targetTv?.DefaultCoverageFactorK;
                             }
 
                             string uncDisplay = "";
@@ -1044,7 +999,7 @@ public class ReceptionsService : IReceptionsService
         return res;
     }
 
-    private List<string> FormatValues(MeasurementTestDto t, Test test)
+    private List<string> FormatValues(MeasurementTestDto t, Test test, int keyIdx = 0)
     {
         List<string> rawValues = new();
         if (t.Value is IEnumerable<decimal> enumerable)
@@ -1056,13 +1011,14 @@ public class ReceptionsService : IReceptionsService
             rawValues.Add(t.Value?.ToString() ?? "");
         }
 
-        if (test.TypeId == 3) // Boolean
+        var tv = test.TestValues?.FirstOrDefault(tv => tv.KeyIdx == keyIdx);
+        if (tv?.TypeId == 3) // Boolean
         {
             return rawValues.Select(v => v == "1" || v.ToLower() == "true" ? "Yes" : "No").ToList();
         }
-        if (test.TypeId == 4 && test.TestEnums != null) // Enum
+        if (tv?.TypeId == 4 && tv?.Enums != null) // Enum
         {
-            return rawValues.Select(v => test.TestEnums.FirstOrDefault(e => e.Value.ToString() == v)?.Name ?? v).ToList();
+            return rawValues.Select(v => int.TryParse(v, out int intVal) && intVal >= 1 && intVal <= tv.Enums.Count ? tv.Enums[intVal - 1] : v).ToList();
         }
         
         return rawValues;
@@ -1072,8 +1028,8 @@ public class ReceptionsService : IReceptionsService
     {
         public long MeasurementId { get; set; }
         public long TestId { get; set; }
-        public int Idx { get; set; } // TODO: delete this field
-        public decimal Value { get; set; } // TODO: delete this field
+        public int Idx { get; set; }
+        public decimal Value { get; set; }
         public bool HasForm { get; set; }
         public long NrOrd { get; set; }
         
@@ -1085,7 +1041,12 @@ public class ReceptionsService : IReceptionsService
 
     private async Task<List<InternalReportTestData>> GetReportTestDataInternal(long receptionId)
     {
-        var allTests = await _context.Tests.Include(t => t.Type).Include(t => t.Unit).Include(t => t.TestEnums).ToListAsync();
+        var allTests = await _context.Tests
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Type)
+            .Include(t => t.TestValues)
+                .ThenInclude(tv => tv.Unit)
+            .ToListAsync();
         
         var measurementTests = await GetReceptionMeasurementTests(receptionId);
         var measurementParams = await GetReceptionMeasurementParams(receptionId);
@@ -1099,51 +1060,94 @@ public class ReceptionsService : IReceptionsService
         {
             if (m.Tests != null)
             {
-                foreach (var t in m.Tests)
+                var testGroups = m.Tests.GroupBy(t => t.TestId);
+                foreach (var tGroup in testGroups)
                 {
-                    var test = allTests.First(x => x.Id == t.TestId);
-                    
-                    var data = new InternalReportTestData
+                    var test = allTests.First(x => x.Id == tGroup.Key);
+                    if (test.StructureTypeId == 2) // Array
                     {
-                        MeasurementId = m.Id,
-                        TestId = t.TestId,
-                        Idx = 0,
-                        Value = t.Value is decimal d ? d : (decimal.TryParse(t.Value?.ToString(), out decimal dv) ? dv : 0),
-                        HasForm = false,
-                        NrOrd = test.NrOrd,
-                        TestInfo = test,
-                        FormattedValues = FormatValues(t, test),
-                        RawValues = GetRawValues(t)
-                    };
-                    result.Add(data);
+                        var list = tGroup.Select(t => t.Value is decimal d ? d : (decimal.TryParse(t.Value?.ToString(), out decimal dv) ? dv : (decimal?)null)).Where(v => v.HasValue).Select(v => v!.Value).ToList();
+                        var mockT = new MeasurementTestDto { TestId = test.Id, Value = list };
+                        var data = new InternalReportTestData
+                        {
+                            MeasurementId = m.Id,
+                            TestId = test.Id,
+                            Idx = 0,
+                            Value = list.FirstOrDefault(),
+                            HasForm = false,
+                            NrOrd = test.NrOrd,
+                            TestInfo = test,
+                            FormattedValues = FormatValues(mockT, test, 0),
+                            RawValues = GetRawValues(mockT)
+                        };
+                        result.Add(data);
+                    }
+                    else if (test.StructureTypeId == 3) // Dictionary
+                    {
+                        foreach (var t in tGroup)
+                        {
+                            decimal val = t.Value is decimal d ? d : (decimal.TryParse(t.Value?.ToString(), out decimal dv) ? dv : 0);
+                            var mockT = new MeasurementTestDto { TestId = test.Id, Value = val };
+                            var data = new InternalReportTestData
+                            {
+                                MeasurementId = m.Id,
+                                TestId = test.Id,
+                                Idx = t.KeyIdx,
+                                Value = val,
+                                HasForm = false,
+                                NrOrd = test.NrOrd,
+                                TestInfo = test,
+                                FormattedValues = FormatValues(mockT, test, t.KeyIdx),
+                                RawValues = new List<decimal?> { val }
+                            };
+                            result.Add(data);
+                        }
+                    }
+                    else // Scalar
+                    {
+                        var t = tGroup.First();
+                        decimal val = t.Value is decimal d ? d : (decimal.TryParse(t.Value?.ToString(), out decimal dv) ? dv : 0);
+                        var mockT = new MeasurementTestDto { TestId = test.Id, Value = val };
+                        var data = new InternalReportTestData
+                        {
+                            MeasurementId = m.Id,
+                            TestId = test.Id,
+                            Idx = 0,
+                            Value = val,
+                            HasForm = false,
+                            NrOrd = test.NrOrd,
+                            TestInfo = test,
+                            FormattedValues = FormatValues(mockT, test, 0),
+                            RawValues = new List<decimal?> { val }
+                        };
+                        result.Add(data);
+                    }
                 }
             }
         }
 
         foreach (var m in reportedParams)
         {
-            var formParamsSchema = await _formsService.GetFormParams(m.FormId);
+            var formParamsSchema = await _formsService.GetFormParamValues(m.FormId);
 
             var measurementParamsRows = await _context.MeasurementParams
                 .Where(mp => mp.MeasurementId == m.Id && mp.FormId == m.FormId)
                 .ToListAsync();
 
-            var flatParams = measurementParamsRows.Select(mp => new MeasurementFlatData { TestId = mp.TestId, Idx = mp.Idx, Value = mp.Value }).ToList();
-            var allDataDict = FormEvalMapper.MapFlatToDict(flatParams, formParamsSchema);
-
-            foreach (var kvp in allDataDict)
+            var paramGroups = measurementParamsRows.GroupBy(mp => mp.TestId);
+            foreach (var pGroup in paramGroups)
             {
-                if (kvp.Value == null) continue;
-                
-                var paramInfo = formParamsSchema.FirstOrDefault(p => p.Code == kvp.Key);
-                if (paramInfo == null) continue;
+                var test = allTests.FirstOrDefault(x => x.Id == pGroup.Key);
+                if (test == null || test.IsParam) continue;
 
-                var test = allTests.First(x => x.Id == paramInfo.TestId);
-                if (test.IsParam) continue; // Skip parameters, only include tests (!) in report
+                var paramInfo = formParamsSchema.FirstOrDefault(p => p.TestId == test.Id);
+                long nrOrd = paramInfo?.NrOrd ?? test.NrOrd;
 
-                if (paramInfo.IsArray && kvp.Value is ICollection<decimal?> list)
+                if (test.StructureTypeId == 2) // Array
                 {
-                    var decimalList = list.Where(v => v.HasValue).Select(v => v!.Value).ToList();
+                    var sorted = pGroup.OrderBy(mp => mp.Idx).ToList();
+                    var decimalList = sorted.Select(mp => (decimal?)mp.Value).Where(v => v.HasValue).Select(v => v!.Value).ToList();
+                    var mockT = new MeasurementTestDto { TestId = test.Id, Value = decimalList };
                     var data = new InternalReportTestData
                     {
                         MeasurementId = m.Id,
@@ -1151,17 +1155,39 @@ public class ReceptionsService : IReceptionsService
                         Idx = 0,
                         Value = decimalList.FirstOrDefault(),
                         HasForm = true,
-                        NrOrd = paramInfo.NrOrd,
-                        TestInfo = test
+                        NrOrd = nrOrd,
+                        TestInfo = test,
+                        FormattedValues = FormatValues(mockT, test, 0),
+                        RawValues = GetRawValues(mockT)
                     };
-                    var mockT = new MeasurementTestDto { TestId = test.Id, Value = decimalList };
-                    data.FormattedValues.AddRange(FormatValues(mockT, test));
-                    data.RawValues.AddRange(GetRawValues(mockT));
                     result.Add(data);
                 }
-                else if (!paramInfo.IsArray)
+                else if (test.StructureTypeId == 3) // Dictionary
                 {
-                    decimal val = kvp.Value is decimal d ? d : (decimal.TryParse(kvp.Value.ToString(), out decimal dv) ? dv : 0);
+                    foreach (var mp in pGroup)
+                    {
+                        decimal val = mp.Value;
+                        var mockT = new MeasurementTestDto { TestId = test.Id, Value = val };
+                        var data = new InternalReportTestData
+                        {
+                            MeasurementId = m.Id,
+                            TestId = test.Id,
+                            Idx = mp.Idx,
+                            Value = val,
+                            HasForm = true,
+                            NrOrd = nrOrd,
+                            TestInfo = test,
+                            FormattedValues = FormatValues(mockT, test, mp.Idx),
+                            RawValues = new List<decimal?> { val }
+                        };
+                        result.Add(data);
+                    }
+                }
+                else // Scalar
+                {
+                    var mp = pGroup.First();
+                    decimal val = mp.Value;
+                    var mockT = new MeasurementTestDto { TestId = test.Id, Value = val };
                     var data = new InternalReportTestData
                     {
                         MeasurementId = m.Id,
@@ -1169,12 +1195,11 @@ public class ReceptionsService : IReceptionsService
                         Idx = 0,
                         Value = val,
                         HasForm = true,
-                        NrOrd = paramInfo.NrOrd,
-                        TestInfo = test
+                        NrOrd = nrOrd,
+                        TestInfo = test,
+                        FormattedValues = FormatValues(mockT, test, 0),
+                        RawValues = new List<decimal?> { val }
                     };
-                    var mockT = new MeasurementTestDto { TestId = test.Id, Value = kvp.Value };
-                    data.FormattedValues.AddRange(FormatValues(mockT, test));
-                    data.RawValues.AddRange(GetRawValues(mockT));
                     result.Add(data);
                 }
             }
@@ -1258,7 +1283,11 @@ public class ReceptionsService : IReceptionsService
         foreach (var data in inFlightReportData)
         {
             var test = data.TestInfo;
-            var specTest = activeSpec.SpecTests.FirstOrDefault(st => st.TestId == data.TestId);
+            var idx = data.Idx;
+            var tv = test?.TestValues?.FirstOrDefault(v => v.KeyIdx == idx);
+            var tv0 = test?.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+
+            var specTest = activeSpec.SpecTests.FirstOrDefault(st => st.TestId == data.TestId && st.KeyIdx == idx);
             bool useUncertainty = specTest != null && specTest.UseUncertainty;
 
             for (var i = 0; i < data.RawValues.Count; i++)
@@ -1271,14 +1300,15 @@ public class ReceptionsService : IReceptionsService
 
                     if (useUncertainty && test != null)
                     {
-                        if (test.RelativeUncertaintyPct.HasValue)
+                        var targetTv = test.StructureTypeId == 3 ? tv : tv0;
+                        if (targetTv?.RelativeUncertaintyPct.HasValue == true)
                         {
-                            uncertaintyValue = (test.RelativeUncertaintyPct.Value * val.Value) / 100m;
+                            uncertaintyValue = (targetTv.RelativeUncertaintyPct.Value * val.Value) / 100m;
                         }
-                        coverageFactorK = test.DefaultCoverageFactorK;
+                        coverageFactorK = targetTv?.DefaultCoverageFactorK;
                     }
 
-                    inFlightTestRows.Add((data.MeasurementId, data.HasForm, data.TestId, val.Value, i, uncertaintyValue, coverageFactorK));
+                    inFlightTestRows.Add((data.MeasurementId, data.HasForm, data.TestId, val.Value, test?.StructureTypeId == 2 ? i : idx, uncertaintyValue, coverageFactorK));
                 }
             }
         }

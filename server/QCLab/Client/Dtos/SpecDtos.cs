@@ -29,6 +29,7 @@ public class SpecTestDto
     [Required]
     [Range(1, long.MaxValue, ErrorMessage = "Test Id must be selected")]
     public long TestId { get; set; }
+    public int KeyIdx { get; set; }
     public string TestName { get; set; } = string.Empty;
     public string? UnitName { get; set; }
     public long NrOrd { get; set; }
@@ -38,7 +39,7 @@ public class SpecTestDto
     public string Condition { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Note is required")]
-    public string Note { get; set; } = string.Empty;
+    public string ConditionNote { get; set; } = string.Empty;
 
     public bool UseUncertainty { get; set; }
 
@@ -53,6 +54,7 @@ public class SpecTestDto
 public class SpecTestEvalDto
 {
     public long Id { get; set; }
+    public int KeyIdx { get; set; }
     
     [Required]
     public decimal Value { get; set; }
@@ -83,13 +85,14 @@ public class CreateSpecTestDto
 {
     [Required]
     public long TestId { get; set; }
+    public int KeyIdx { get; set; }
 
     [Required]
     [ConditionFormula]
     public string Condition { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Note is required")]
-    public string Note { get; set; } = string.Empty;
+    public string ConditionNote { get; set; } = string.Empty;
 
     public bool UseUncertainty { get; set; }
 
@@ -108,7 +111,7 @@ public class UpdateSpecTestDto
     public string Condition { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Note is required")]
-    public string Note { get; set; } = string.Empty;
+    public string ConditionNote { get; set; } = string.Empty;
 
     public bool UseUncertainty { get; set; }
 

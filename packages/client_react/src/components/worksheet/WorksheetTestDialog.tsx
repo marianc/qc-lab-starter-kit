@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Dialog, DialogHeader, DialogContent, DialogFooter } from '@/components/common/ui';
 import { worksheetTestSchema } from '@/lib/schemas/worksheet';
-import type { WorksheetTestItem } from '@/types/worksheet';
+import type { WorksheetStructureTypeId, WorksheetTestItem, WorksheetValueType } from '@/types/worksheet';
 import worksheetService from '@/services/worksheetService';
 import specificationsService from '@/services/specificationsService';
 import styles from './WorksheetTestDialog.module.css';
@@ -35,15 +35,20 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
     clearErrors,
     formState: { errors }
   } = useForm<WorksheetFormValues>({
-    resolver: zodResolver(worksheetTestSchema) as any,
+    resolver: zodResolver(worksheetTestSchema) as never,
     defaultValues: {
       name: '',
       code: '',
       description: '',
       measurement_unit: '',
-      value_type: '' as any,
+      value_type: '' as WorksheetValueType,
       enumListString: 'Option 1\nOption 2',
-      is_array: false,
+      structure_type_id: 1,
+      dictionary_name: '',
+      dictionary_code: '',
+      dictionary_description: '',
+      key: '',
+      note: '',
       for_certification: false,
       formula: '',
       code_related_arrays: '',
@@ -54,7 +59,9 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
 
   const watchValueType = watch('value_type');
   const watchFormula = watch('formula');
-  const watchIsArray = watch('is_array');
+  const watchStructureTypeId = Number(watch('structure_type_id')) as WorksheetStructureTypeId;
+  const watchIsArray = watchStructureTypeId === 2;
+  const watchIsDictionary = watchStructureTypeId === 3;
 
   const isCodeUsedAsDependency = React.useMemo(() => {
     if (!item || !item.code) return false;
@@ -115,7 +122,12 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
           measurement_unit: item.measurement_unit || '',
           value_type: item.value_type,
           enumListString: item.enums && item.enums.length > 0 ? item.enums.join('\n') : 'Option 1\nOption 2',
-          is_array: item.is_array,
+          structure_type_id: item.structure_type_id,
+          dictionary_name: item.dictionary_name || '',
+          dictionary_code: item.dictionary_code || '',
+          dictionary_description: item.dictionary_description || '',
+          key: item.key || '',
+          note: item.note || '',
           for_certification: item.for_certification,
           formula: item.formula || '',
           code_related_arrays: item.code_related_arrays || '',
@@ -128,9 +140,14 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
           code: '',
           description: '',
           measurement_unit: '',
-          value_type: '' as any,
+          value_type: '' as WorksheetValueType,
           enumListString: 'Option 1\nOption 2',
-          is_array: false,
+          structure_type_id: 1,
+          dictionary_name: '',
+          dictionary_code: '',
+          dictionary_description: '',
+          key: '',
+          note: '',
           for_certification: false,
           formula: '',
           code_related_arrays: '',
@@ -142,21 +159,32 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
   }, [open, item, reset]);
 
   const onSubmit = async (data: WorksheetFormValues) => {
-    const trimmedCode = data.code.trim();
-    const isDuplicate = items.some(i => 
-      i.code.trim().toLowerCase() === trimmedCode.toLowerCase() && 
+    const structureTypeId = Number(data.structure_type_id) as WorksheetStructureTypeId;
+    const isArray = structureTypeId === 2;
+    const isDictionary = structureTypeId === 3;
+    const dictCode = isDictionary ? (data.dictionary_code || '').trim() : null;
+    const dictName = isDictionary ? (data.dictionary_name || '').trim() : null;
+    const dictKey = isDictionary ? (data.key || '').trim() : null;
+    const dictNote = isDictionary ? (data.note || '').trim() : null;
+    const effectiveCode = isDictionary ? `${dictCode}_${dictKey}` : data.code.trim();
+    const effectiveName = isDictionary
+      ? (dictNote ? `${dictName} - ${dictNote}` : (dictName || ''))
+      : data.name.trim();
+
+    const isDuplicate = items.some(i =>
+      i.code.trim().toLowerCase() === effectiveCode.toLowerCase() &&
       (!item || i.id !== item.id)
     );
 
     if (isDuplicate) {
-      setError('code', {
+      setError(isDictionary ? 'key' : 'code', {
         type: 'manual',
         message: 'Test code must be unique. This code is already used by another test.'
       });
       return;
     }
 
-    const isFormulaValid = await validateFormula(data.formula, data.code, data.is_array);
+    const isFormulaValid = await validateFormula(data.formula, effectiveCode, isArray);
     if (!isFormulaValid) {
       return;
     }
@@ -173,19 +201,25 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
 
     const savedItem: WorksheetTestItem = {
       id: item ? item.id : `test_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: data.name,
-      code: data.code,
-      description: data.description || null,
+      name: effectiveName,
+      code: effectiveCode,
+      description: isDictionary ? (data.dictionary_description || null) : (data.description || null),
       measurement_unit: data.measurement_unit,
       value_type: data.value_type,
       enums: enums,
-      is_array: data.is_array,
+      structure_type_id: structureTypeId,
+      is_array: isArray,
+      dictionary_code: dictCode,
+      dictionary_name: dictName,
+      dictionary_description: isDictionary ? (data.dictionary_description || null) : null,
+      key: dictKey,
+      note: dictNote || null,
       for_certification: data.for_certification,
       formula: data.formula || null,
       formula_dependencies: item?.formula_dependencies || null,
       nr_ord_calc: item?.nr_ord_calc || 0,
-      value: item?.value || null,
-      code_related_arrays: (!data.formula && data.is_array) ? (data.code_related_arrays || null) : null,
+      value: item?.value ?? null,
+      code_related_arrays: (!data.formula && isArray) ? (data.code_related_arrays || null) : null,
       condition: data.condition || null,
       condition_note: data.condition_note && data.condition_note.trim() !== '' ? data.condition_note : null,
       is_conforming_condition: (data.condition && data.condition.trim() !== '') ? (item?.is_conforming_condition ?? true) : null
@@ -199,22 +233,72 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
       <form onSubmit={handleSubmit(onSubmit, (errors) => console.error("Validation errors:", errors))} className={styles.testEditForm}>
         <DialogContent>
           <div className="form-group">
-            <label>Name</label>
-            <input type="text" {...register('name')} className="form-control" />
-            {errors.name && <span className="text-danger">{errors.name.message}</span>}
+            <label htmlFor="structure_type_id">Structure Type</label>
+            <select
+              id="structure_type_id"
+              {...register('structure_type_id', { valueAsNumber: true })}
+              disabled={isCodeUsedAsDependency}
+              className="form-control"
+            >
+              <option value={1}>scalar</option>
+              <option value={2}>array</option>
+              <option value={3}>dictionary</option>
+            </select>
           </div>
 
-          <div className="form-group">
-            <label>Code</label>
-            <input type="text" {...codeRegister} disabled={isCodeUsedAsDependency} className="form-control" />
-            {errors.code && <span className="text-danger">{errors.code.message}</span>}
-          </div>
+          {watchIsDictionary ? (
+            <>
+              <div className="form-group">
+                <label>Dictionary Name</label>
+                <input type="text" {...register('dictionary_name')} className="form-control" />
+                {errors.dictionary_name && <span className="text-danger">{errors.dictionary_name.message}</span>}
+              </div>
 
-          <div className="form-group">
-            <label>Description</label>
-            <textarea {...register('description')} className="form-control" rows={2} />
-            {errors.description && <span className="text-danger">{errors.description.message as string}</span>}
-          </div>
+              <div className="form-group">
+                <label>Dictionary Code</label>
+                <input type="text" {...register('dictionary_code')} disabled={isCodeUsedAsDependency} className="form-control" />
+                {errors.dictionary_code && <span className="text-danger">{errors.dictionary_code.message}</span>}
+              </div>
+
+              <div className="form-group">
+                <label>Dictionary Description</label>
+                <textarea {...register('dictionary_description')} className="form-control" rows={2} />
+                {errors.dictionary_description && <span className="text-danger">{errors.dictionary_description.message as string}</span>}
+              </div>
+
+              <div className="form-group">
+                <label>Key</label>
+                <input type="text" {...register('key')} disabled={isCodeUsedAsDependency} className="form-control" />
+                {errors.key && <span className="text-danger">{errors.key.message}</span>}
+              </div>
+
+              <div className="form-group">
+                <label>Note</label>
+                <input type="text" {...register('note')} className="form-control" />
+                {errors.note && <span className="text-danger">{errors.note.message}</span>}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="form-group">
+                <label>Name</label>
+                <input type="text" {...register('name')} className="form-control" />
+                {errors.name && <span className="text-danger">{errors.name.message}</span>}
+              </div>
+
+              <div className="form-group">
+                <label>Code</label>
+                <input type="text" {...codeRegister} disabled={isCodeUsedAsDependency} className="form-control" />
+                {errors.code && <span className="text-danger">{errors.code.message}</span>}
+              </div>
+
+              <div className="form-group">
+                <label>Description</label>
+                <textarea {...register('description')} className="form-control" rows={2} />
+                {errors.description && <span className="text-danger">{errors.description.message as string}</span>}
+              </div>
+            </>
+          )}
 
           <div className="form-group">
             <label>Measurement Unit</label>
@@ -249,11 +333,6 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
             </div>
           )}
 
-          <div className={`form-group ${styles.checkboxGroup}`}>
-            <input type="checkbox" id="is_array" {...register('is_array')} disabled={isCodeUsedAsDependency} />
-            <label htmlFor="is_array">Is Array</label>
-          </div>
-
           {!watchFormula && watchIsArray && (
             <div className="form-group">
               <label>Code Related Arrays (Optional)</label>
@@ -269,7 +348,12 @@ const WorksheetTestDialog: React.FC<WorksheetTestDialogProps> = ({
               className={`form-control ${styles.formulaTextarea}`} 
               rows={6} 
               placeholder="e.g. [density] * [volume]" 
-              onBlur={async (e) => await validateFormula(e.target.value, watch('code'), watch('is_array'))}
+              onBlur={async (e) => {
+                const effectiveCode = watchIsDictionary
+                  ? `${(watch('dictionary_code') || '').trim()}_${(watch('key') || '').trim()}`
+                  : (watch('code') || '').trim();
+                await validateFormula(e.target.value, effectiveCode, watchIsArray);
+              }}
             />
             {errors.formula && <span className="text-danger">{errors.formula.message as string}</span>}
           </div>

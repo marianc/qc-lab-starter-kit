@@ -197,49 +197,7 @@ public class UniquenessChecker : IUniquenessChecker
     {
         if (entityName == "TestEnum")
         {
-            if (scopeId == null) return true;
-           
-            long testId = 0;
-            if (scopeId is long sInt) testId = sInt;
-            else if (long.TryParse(scopeId.ToString(), out long p)) testId = p;
-
-            long? originalValue = null;
-            if (entityId != null)
-            {
-                if (entityId is long eId) originalValue = eId;
-                else if (long.TryParse(entityId.ToString(), out long pe)) originalValue = pe;
-            }
-
-            if (propertyName == "Value")
-            {
-                long enumValue = 0;
-                if (value is long v) enumValue = v;
-                else long.TryParse(value.ToString(), out enumValue);
-
-                var query = _context.TestEnums.Where(e => e.TestId == testId && e.Value == enumValue);
-                
-                if (originalValue.HasValue)
-                {
-                    query = query.Where(e => e.Value != originalValue.Value);
-                }
-
-                return !query.Any();
-            }
-
-            if (propertyName == "Name")
-            {
-                string? strValue = value as string;
-                if (string.IsNullOrEmpty(strValue)) return true;
-
-                var query = _context.TestEnums.Where(e => e.TestId == testId && e.Name == strValue);
-                
-                if (originalValue.HasValue)
-                {
-                    query = query.Where(e => e.Value != originalValue.Value);
-                }
-
-                return !query.Any();
-            }
+            return true;
         }
         else if (entityName == "ControlCode")
         {

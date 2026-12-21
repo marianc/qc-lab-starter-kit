@@ -93,6 +93,7 @@ public class CertificateAnalysisDto
 public class CertTestColumnDto
 {
     public long TestId { get; set; }
+    public int Idx { get; set; }
     public string Name { get; set; } = string.Empty;
     public long NrOrd { get; set; }
 }
@@ -109,6 +110,7 @@ public class CertificationStatusDto
 public class CertReportTestValueDto
 {
     public long TestId { get; set; }
+    public int Idx { get; set; }
     public List<string> Values { get; set; } = new();
 }
 

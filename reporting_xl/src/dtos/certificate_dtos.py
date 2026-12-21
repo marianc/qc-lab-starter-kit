@@ -4,12 +4,14 @@ from typing import List, Optional
 class CertTestColumnDto(BaseModel):
     model_config = ConfigDict(extra='allow')
     testId: int
+    idx: int = 0
     name: str
     nrOrd: int
 
 class CertReportTestValueDto(BaseModel):
     model_config = ConfigDict(extra='allow')
     testId: int
+    idx: int = 0
     values: List[str] = []
 
 class CertExportRowDto(BaseModel):
