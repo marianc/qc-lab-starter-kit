@@ -871,7 +871,7 @@ class TestValues(Base):
     key_idx: Mapped[int] = mapped_column(Integer, primary_key=True, server_default=text('0'))
     key: Mapped[str] = mapped_column(String(50), nullable=False)
     type_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true.')
-    note: Mapped[Optional[str]] = mapped_column(String(20))
+    note: Mapped[Optional[str]] = mapped_column(String(35))
     enums: Mapped[Optional[list[str]]] = mapped_column(ARRAY(String(length=50)), comment='Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx.')
     unit_id: Mapped[Optional[int]] = mapped_column(BigInteger, comment="Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results.")
     relative_uncertainty_pct: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(5, 2), comment='Expanded relative measurement uncertainty percentage (NUMERIC(5,2), e.g., 3.00 for ▒3.00%). Used by the reporting engine to calculate absolute expanded measurement uncertainty: U = (value * relative_uncertainty_pct / 100). Editable only when for_certification is true; automatically cleared to NULL when for_certification is false.')

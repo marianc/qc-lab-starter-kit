@@ -3908,7 +3908,7 @@ CREATE TABLE public.test_values (
     test_id bigint NOT NULL,
     key_idx integer DEFAULT 0 NOT NULL,
     key character varying(50) NOT NULL,
-    note character varying(20),
+    note character varying(35),
     type_id bigint NOT NULL,
     enums character varying(50)[],
     unit_id bigint,

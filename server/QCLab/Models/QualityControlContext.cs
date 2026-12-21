@@ -2156,7 +2156,7 @@ public partial class QualityControlContext : DbContext
                 .HasMaxLength(50)
                 .HasColumnName("key");
             entity.Property(e => e.Note)
-                .HasMaxLength(20)
+                .HasMaxLength(35)
                 .HasColumnName("note");
             entity.Property(e => e.RelativeUncertaintyPct)
                 .HasPrecision(5, 2)

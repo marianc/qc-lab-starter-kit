@@ -1299,7 +1299,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | `test_id` | `bigint NOT NULL` | Column test_id. |
 | `key_idx` | `integer NOT NULL DEFAULT 0` | Column key_idx. |
 | `key` | `character varying(50) NOT NULL` | Column key. |
-| `note` | `character varying(20)` | Column note. |
+| `note` | `character varying(35)` | Column note. |
 | `type_id` | `bigint NOT NULL` | Foreign key referencing public.value_types(id). Specifies whether results are stored as integer (1), real (2), boolean (3), or enum (4). Locked from editing if is_form_validated is true. |
 | `enums` | `ARRAY` | Discrete lookup choice options for enum-type analytical tests (value_types.id = 4). When creating a new enum test in TestDialog.tsx, the analyst must supply at least two unique items (parsed from enumListString by newline, comma, or semicolon). Individual items can be added or edited via TestEnumDialog.tsx. |
 | `unit_id` | `bigint` | Foreign key referencing public.units(id) (nullable). Identifies the default unit of measure associated with this test's results. |

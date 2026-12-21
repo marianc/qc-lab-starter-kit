@@ -353,7 +353,7 @@ const TestDialog: React.FC<TestDialogProps> = ({ open, testData, onSave, onClose
           ...tv,
           keyIdx: tv.keyIdx,
           key: values.structureTypeId === 3 ? (tv.key || '') : '',
-          note: values.structureTypeId === 3 ? (tv.note || null) : null,
+          note: values.structureTypeId === 3 ? (tv.note || '') : null,
           enums,
           relativeUncertaintyPct: values.forCertification ? tv.relativeUncertaintyPct : null,
           defaultCoverageFactorK: values.forCertification ? tv.defaultCoverageFactorK : null
@@ -458,15 +458,15 @@ const TestDialog: React.FC<TestDialogProps> = ({ open, testData, onSave, onClose
                   {watchStructureTypeId === 3 && (
                     <>
                       <div className="form-group">
-                        <label>Key</label>
-                        <input {...register(`testValues.${index}.key` as const)} className="form-control" placeholder="e.g. density" />
-                        {errors.testValues?.[index]?.key && <span className="text-danger">{errors.testValues[index]?.key?.message as string}</span>}
+                        <label>Note</label>
+                        <input {...register(`testValues.${index}.note` as const)} className="form-control" placeholder="Description of value" maxLength={35} />
+                        {errors.testValues?.[index]?.note && <span className="text-danger">{errors.testValues[index]?.note?.message as string}</span>}
                       </div>
 
                       <div className="form-group">
-                        <label>Note</label>
-                        <input {...register(`testValues.${index}.note` as const)} className="form-control" placeholder="Description of value" />
-                        {errors.testValues?.[index]?.note && <span className="text-danger">{errors.testValues[index]?.note?.message as string}</span>}
+                        <label>Key</label>
+                        <input {...register(`testValues.${index}.key` as const)} className="form-control" placeholder="e.g. density" maxLength={50} />
+                        {errors.testValues?.[index]?.key && <span className="text-danger">{errors.testValues[index]?.key?.message as string}</span>}
                       </div>
                     </>
                   )}

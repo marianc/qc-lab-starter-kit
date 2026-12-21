@@ -10,8 +10,8 @@ export const testEnumSchema = z.object({
 
 export const testValueSchema = z.object({
   idx: z.number().int().optional(),
-  key: z.string().optional().nullable(),
-  note: z.string().optional().nullable(),
+  key: z.string().max(50, "Key must be at most 50 characters.").optional().nullable(),
+  note: z.string().max(35, "Note must be at most 35 characters.").optional().nullable(),
   typeId: z.coerce.number().min(1, "Value Type is required."),
   enums: z.array(z.string()).optional().nullable(),
   enumListString: z.string().optional().nullable(),
@@ -42,6 +42,7 @@ export const testSchema = z.object({
   testValues: z.array(testValueSchema),
 }).superRefine((data, ctx) => {
   const codeRegex = /^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$/;
+  const keyRegex = /^(?!.*__)(?:[a-zA-Z]|[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9])$/;
 
   if (data.structureTypeId === 1 || data.structureTypeId === 2) {
     if (!data.testValues || data.testValues.length !== 1) {
@@ -95,7 +96,13 @@ export const testSchema = z.object({
           message: "Key is required.",
           path: ["testValues", index, "key"]
         });
-      } else if (!codeRegex.test(tv.key)) {
+      } else if (tv.key.length > 50) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Key must be at most 50 characters.",
+          path: ["testValues", index, "key"]
+        });
+      } else if (!keyRegex.test(tv.key)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "Key must start with a letter, end with an alphanumeric character, contain only alphanumeric characters and underscores, and cannot have consecutive underscores.",
@@ -109,6 +116,20 @@ export const testSchema = z.object({
         });
       } else {
         keys.add(tv.key);
+      }
+
+      if (!tv.note || tv.note.trim() === '') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Note is required.",
+          path: ["testValues", index, "note"]
+        });
+      } else if (tv.note.length > 35) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Note must be at most 35 characters.",
+          path: ["testValues", index, "note"]
+        });
       }
 
       if (!tv.typeId || tv.typeId < 1) {
@@ -135,6 +156,23 @@ export const testSchema = z.object({
             });
           }
         }
+      }
+    });
+  } else {
+    data.testValues?.forEach((tv, index) => {
+      if (tv.key && tv.key.length > 50) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Key must be at most 50 characters.",
+          path: ["testValues", index, "key"]
+        });
+      }
+      if (tv.note && tv.note.length > 35) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Note must be at most 35 characters.",
+          path: ["testValues", index, "note"]
+        });
       }
     });
   }

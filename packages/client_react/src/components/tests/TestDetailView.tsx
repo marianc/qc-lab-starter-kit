@@ -186,8 +186,8 @@ const TestDetailView: React.FC<TestDetailViewProps> = ({
                     )}
                     {isDictionary && (
                       <>
-                        <DetailItem label="Key" value={tv.key || "-"} />
                         <DetailItem label="Note" value={tv.note || "-"} />
+                        <DetailItem label="Key" value={tv.key || "-"} />
                       </>
                     )}
                     <DetailItem label="Type" value={tv.typeName || "-"} />

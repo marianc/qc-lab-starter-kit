@@ -7,10 +7,11 @@ public class TestValueDto
 {
     public int KeyIdx { get; set; }
 
-    [StringLength(50, MinimumLength = 2, ErrorMessage = "Code must be between 2 and 50 characters.")]
+    [StringLength(50, ErrorMessage = "Key must be at most 50 characters.")]
     [RegularExpression(@"^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$", ErrorMessage = "Code must start with a letter, end with an alphanumeric character, contain only alphanumeric characters and underscores, and cannot have consecutive underscores.")]
     public string Key { get; set; } = string.Empty;
 
+    [StringLength(35, ErrorMessage = "Note must be at most 35 characters.")]
     public string? Note { get; set; }
 
     [Range(1, long.MaxValue, ErrorMessage = "Value Type is required.")]
@@ -74,7 +75,7 @@ public class TestDto
     public List<TestValueDto> TestValues { get; set; } = new();
 }
 
-public class CreateTestDto
+public class CreateTestDto : IValidatableObject
 {
     [Required(ErrorMessage = "Name is required.")]
     [StringLength(50, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
@@ -105,6 +106,59 @@ public class CreateTestDto
     public bool IsObsolete { get; set; }
 
     public List<TestValueDto> TestValues { get; set; } = new();
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (StructureTypeId == 3)
+        {
+            if (TestValues == null || TestValues.Count < 2)
+            {
+                yield return new ValidationResult("Dictionary structure type requires at least 2 test values.", new[] { nameof(TestValues) });
+            }
+            else
+            {
+                for (int i = 0; i < TestValues.Count; i++)
+                {
+                    var tv = TestValues[i];
+                    if (string.IsNullOrWhiteSpace(tv.Key))
+                    {
+                        yield return new ValidationResult("Key is required.", new[] { $"TestValues[{i}].Key" });
+                    }
+                    else if (tv.Key.Length > 50)
+                    {
+                        yield return new ValidationResult("Key must be at most 50 characters.", new[] { $"TestValues[{i}].Key" });
+                    }
+
+                    if (string.IsNullOrWhiteSpace(tv.Note))
+                    {
+                        yield return new ValidationResult("Note is required.", new[] { $"TestValues[{i}].Note" });
+                    }
+                    else if (tv.Note.Length > 35)
+                    {
+                        yield return new ValidationResult("Note must be at most 35 characters.", new[] { $"TestValues[{i}].Note" });
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (TestValues != null)
+            {
+                for (int i = 0; i < TestValues.Count; i++)
+                {
+                    var tv = TestValues[i];
+                    if (tv.Key != null && tv.Key.Length > 50)
+                    {
+                        yield return new ValidationResult("Key must be at most 50 characters.", new[] { $"TestValues[{i}].Key" });
+                    }
+                    if (tv.Note != null && tv.Note.Length > 35)
+                    {
+                        yield return new ValidationResult("Note must be at most 35 characters.", new[] { $"TestValues[{i}].Note" });
+                    }
+                }
+            }
+        }
+    }
 }
 
 public class UpdateTestDto : CreateTestDto { }
