@@ -1969,7 +1969,7 @@ COMMENT ON COLUMN public.material_tests.test_id IS 'Primary key and foreign key 
 
 CREATE TABLE public.materials (
     id bigint NOT NULL,
-    name character varying(50) NOT NULL,
+    name character varying(65) NOT NULL,
     code character varying(10) NOT NULL,
     description text,
     norm_id bigint,
@@ -2003,7 +2003,7 @@ COMMENT ON COLUMN public.materials.id IS 'Primary key. Unique 64-bit integer ide
 -- Name: COLUMN materials.name; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.materials.name IS 'Unique descriptive name of the material (3 to 50 characters, e.g., ''Aspirin Active Substance'', ''Ethanol 96%'', ''Potassium Dichromate CRM''). Validated for uniqueness on the server and client.';
+COMMENT ON COLUMN public.materials.name IS 'Unique descriptive name of the material (3 to 65 characters, e.g., ''Aspirin Active Substance'', ''Ethanol 96%'', ''Potassium Dichromate CRM''). Validated for uniqueness on the server and client.';
 
 
 --

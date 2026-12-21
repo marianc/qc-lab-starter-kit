@@ -14,7 +14,7 @@ public partial class Material
     public long Id { get; set; }
 
     /// <summary>
-    /// Unique descriptive name of the material (3 to 50 characters, e.g., &apos;Aspirin Active Substance&apos;, &apos;Ethanol 96%&apos;, &apos;Potassium Dichromate CRM&apos;). Validated for uniqueness on the server and client.
+    /// Unique descriptive name of the material (3 to 65 characters, e.g., &apos;Aspirin Active Substance&apos;, &apos;Ethanol 96%&apos;, &apos;Potassium Dichromate CRM&apos;). Validated for uniqueness on the server and client.
     /// </summary>
     public string Name { get; set; } = null!;
 

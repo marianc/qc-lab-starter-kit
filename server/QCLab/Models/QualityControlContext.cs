@@ -965,8 +965,8 @@ public partial class QualityControlContext : DbContext
                 .HasComment("Boolean flag designating the item as a laboratory chemical reagent or volumetric solution. Reagents are filtered out in general views unless the user possesses lab or QC roles (is_lab_pers or is_qc_pers). Managed via ReagentsPage.tsx and reagent_lots.")
                 .HasColumnName("is_reagent");
             entity.Property(e => e.Name)
-                .HasMaxLength(50)
-                .HasComment("Unique descriptive name of the material (3 to 50 characters, e.g., 'Aspirin Active Substance', 'Ethanol 96%', 'Potassium Dichromate CRM'). Validated for uniqueness on the server and client.")
+                .HasMaxLength(65)
+                .HasComment("Unique descriptive name of the material (3 to 65 characters, e.g., 'Aspirin Active Substance', 'Ethanol 96%', 'Potassium Dichromate CRM'). Validated for uniqueness on the server and client.")
                 .HasColumnName("name");
             entity.Property(e => e.NormId)
                 .HasComment("Foreign key referencing public.norms(id) (nullable). Identifies the primary pharmacopeial monograph or compendial standard governing this material.")

@@ -604,7 +604,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | Column Name | Data Type & Definition | Description |
 | :--- | :--- | :--- |
 | `id` | `bigint NOT NULL` | Primary key. Unique 64-bit integer identifier for the material. |
-| `name` | `character varying(50) NOT NULL` | Unique descriptive name of the material (3 to 50 characters, e.g., 'Aspirin Active Substance', 'Ethanol 96%', 'Potassium Dichromate CRM'). Validated for uniqueness on the server and client. |
+| `name` | `character varying(65) NOT NULL` | Unique descriptive name of the material (3 to 65 characters, e.g., 'Aspirin Active Substance', 'Ethanol 96%', 'Potassium Dichromate CRM'). Validated for uniqueness on the server and client. |
 | `code` | `character varying(10) NOT NULL` | Unique uppercase alphanumeric material code (2 to 10 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation. |
 | `description` | `text` | Optional text notes detailing chemical grade, storage conditions, or physical specifications. |
 | `norm_id` | `bigint` | Foreign key referencing public.norms(id) (nullable). Identifies the primary pharmacopeial monograph or compendial standard governing this material. |

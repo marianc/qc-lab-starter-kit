@@ -442,7 +442,7 @@ class Materials(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, comment='Primary key. Unique 64-bit integer identifier for the material.')
-    name: Mapped[str] = mapped_column(String(50), nullable=False, comment="Unique descriptive name of the material (3 to 50 characters, e.g., 'Aspirin Active Substance', 'Ethanol 96%', 'Potassium Dichromate CRM'). Validated for uniqueness on the server and client.")
+    name: Mapped[str] = mapped_column(String(65), nullable=False, comment="Unique descriptive name of the material (3 to 65 characters, e.g., 'Aspirin Active Substance', 'Ethanol 96%', 'Potassium Dichromate CRM'). Validated for uniqueness on the server and client.")
     code: Mapped[str] = mapped_column(String(10), nullable=False, comment='Unique uppercase alphanumeric material code (2 to 10 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation.')
     is_product: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag designating the item as a manufactured finished product eligible for production release and customer Certificate of Analysis generation.')
     is_raw_material: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'), comment='Boolean flag designating the item as an incoming raw material, active substance, or excipient requiring intake QC verification.')
