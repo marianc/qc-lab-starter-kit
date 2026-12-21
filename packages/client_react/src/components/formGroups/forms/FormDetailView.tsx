@@ -11,7 +11,8 @@ import {
 import { 
   ConfirmationDialog, 
   CommentDialog,
-  NotificationDialog 
+  NotificationDialog,
+  SelectDialog
 } from '../../common';
 import FormDialog from './FormDialog';
 import FormParamValueDialog from './FormParamValueDialog';
@@ -51,6 +52,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
 
   const [showFormDialog, setShowFormDialog] = useState(false);
   const [showParamDialog, setShowParamDialog] = useState(false);
+  const [showMultipleParamsDialog, setShowMultipleParamsDialog] = useState(false);
   const [showNewTestDialog, setShowNewTestDialog] = useState(false);
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [showFormulaDialog, setShowFormulaDialog] = useState(false);
@@ -516,6 +518,72 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     );
   };
 
+  const availableTestsForMultiple: { id: number; keyIdx: number; name: string }[] = [];
+  const currentTestKeys = formParamValues.map(p => `${p.testId}_${p.keyIdx ?? 0}`);
+
+  for (const t of allTests) {
+    if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
+      for (const tv of t.testValues) {
+        const keyStr = `${t.id}_${tv.keyIdx}`;
+        if (!currentTestKeys.includes(keyStr)) {
+          const paramSuffix = !t.isParam ? "!" : "";
+          const displayName = formatTestDisplayName(t, tv.keyIdx);
+          const codeStr = formatTestCode(t, tv.keyIdx);
+          const typeName = getTestValueTypeName(t, tv.keyIdx);
+          availableTestsForMultiple.push({
+            id: t.id,
+            keyIdx: tv.keyIdx,
+            name: `${displayName}${paramSuffix} (${codeStr}, ${typeName})`
+          });
+        }
+      }
+    } else {
+      const keyStr = `${t.id}_0`;
+      if (!currentTestKeys.includes(keyStr)) {
+        const paramSuffix = !t.isParam ? "!" : "";
+        const displayName = formatTestDisplayName(t, 0);
+        const codeStr = formatTestCode(t, 0);
+        const typeName = getTestValueTypeName(t, 0);
+        availableTestsForMultiple.push({
+          id: t.id,
+          keyIdx: 0,
+          name: `${displayName}${paramSuffix} (${codeStr}, ${typeName})`
+        });
+      }
+    }
+  }
+  availableTestsForMultiple.sort((a, b) => a.name.localeCompare(b.name));
+
+  const handleMultipleParamsSave = async (selectedIndices: number[]) => {
+    try {
+      for (let i = 0; i < selectedIndices.length; i++) {
+        const idx = selectedIndices[i];
+        const item = availableTestsForMultiple[idx];
+        if (item) {
+          await formsService.addFormParamValue(formId, {
+            testId: item.id,
+            keyIdx: item.keyIdx,
+            isCalculated: false,
+            formula: null,
+            codeRelatedArrays: null,
+            isRequired: false,
+            defaultValue: null,
+            nrOrd: formParamValues.length + i + 1,
+            nrOrdCalc: 0,
+            hasCondition: false,
+            condition: null,
+            conditionNote: null,
+            evals: []
+          } as any);
+        }
+      }
+      setShowMultipleParamsDialog(false);
+      loadData();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   if (!form) return null;
 
   return (
@@ -576,6 +644,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             {!form.isValidated && !form.isCancelled && (
               <div className={styles.actionButtonsList}>
                 <button onClick={() => { setEditingParam(null); setShowParamDialog(true); }} className="action-button primary">Add Form Parameter</button>
+                <button onClick={() => setShowMultipleParamsDialog(true)} className="action-button primary">Add Multiple Parameters</button>
                 <button onClick={() => setShowNewTestDialog(true)} className="action-button primary">Add New Test or Parameter</button>
               </div>
             )}
@@ -764,6 +833,17 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
 
         {showFormDialog && <FormDialog open={true} formData={form} onSave={handleEditFormSave} onClose={() => setShowFormDialog(false)} />}
         {showParamDialog && <FormParamValueDialog open={true} formId={formId} param={editingParam} formParamValues={formParamValues} isFormSubmitted={form.isSubmitted} onSave={handleSaveParam} onClose={() => setShowParamDialog(false)} allTests={allTests} />}
+        {showMultipleParamsDialog && (
+          <SelectDialog 
+            open={true}
+            title="Select Parameters to Add"
+            items={availableTestsForMultiple.map((t, idx) => ({ id: idx, name: t.name }))}
+            selectedIds={[]}
+            onSave={handleMultipleParamsSave}
+            onClose={() => setShowMultipleParamsDialog(false)}
+            idPrefix="form-param"
+          />
+        )}
         {showNewTestDialog && <TestDialog open={true} onSave={handleSaveNewTest} onClose={() => setShowNewTestDialog(false)} />}
         {showCommentDialog && <CommentDialog open={true} onSubmit={handleCommentSubmit} onClose={() => setShowCommentDialog(false)} />}
         {showFormulaDialog && <FormulaDialog formula={selectedFormula} onClose={() => setShowFormulaDialog(false)} />}
