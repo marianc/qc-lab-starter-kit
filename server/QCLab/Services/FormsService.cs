@@ -244,16 +244,33 @@ public class FormsService : IFormsService
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            var existingParams = await _context.FormParamValues.Where(fp => fp.FormId == id).Select(fp => fp.TestId).ToListAsync();
-            var receivedTestIds = paramsData.Where(p => p.TestId != 0).Select(p => p.TestId).ToHashSet();
+            var existingParams = await _context.FormParamValues
+                .Where(fp => fp.FormId == id)
+                .Select(fp => new { fp.TestId, fp.KeyIdx })
+                .ToListAsync();
+            var receivedKeys = paramsData
+                .Where(p => p.TestId != 0)
+                .Select(p => (p.TestId, p.KeyIdx))
+                .ToHashSet();
 
-            var paramsToDelete = existingParams.Where(tid => !receivedTestIds.Contains(tid)).ToList();
+            var paramsToDelete = existingParams
+                .Where(ep => !receivedKeys.Contains((ep.TestId, ep.KeyIdx)))
+                .ToList();
             if (paramsToDelete.Count > 0)
             {
-                var toDelete = await _context.FormParamValues.Where(fp => fp.FormId == id && paramsToDelete.Contains(fp.TestId)).ToListAsync();
+                var deleteKeys = paramsToDelete.Select(ep => (ep.TestId, ep.KeyIdx)).ToHashSet();
+                var toDelete = (await _context.FormParamValues
+                    .Where(fp => fp.FormId == id)
+                    .ToListAsync())
+                    .Where(fp => deleteKeys.Contains((fp.TestId, fp.KeyIdx)))
+                    .ToList();
                 _context.FormParamValues.RemoveRange(toDelete);
 
-                var evalsToDelete = await _context.FormConditionEvals.Where(e => e.FormId == id && paramsToDelete.Contains(e.TestId)).ToListAsync();
+                var evalsToDelete = (await _context.FormConditionEvals
+                    .Where(e => e.FormId == id)
+                    .ToListAsync())
+                    .Where(e => deleteKeys.Contains((e.TestId, e.KeyIdx)))
+                    .ToList();
                 _context.FormConditionEvals.RemoveRange(evalsToDelete);
             }
 
@@ -263,7 +280,7 @@ public class FormsService : IFormsService
 
                 var existing = await _context.FormParamValues
                     .Include(fp => fp.FormConditionEvals)
-                    .FirstOrDefaultAsync(fp => fp.FormId == id && fp.TestId == param.TestId);
+                    .FirstOrDefaultAsync(fp => fp.FormId == id && fp.TestId == param.TestId && fp.KeyIdx == param.KeyIdx);
 
                 if (existing != null)
                 {
@@ -293,6 +310,7 @@ public class FormsService : IFormsService
                         {
                             FormId = id,
                             TestId = param.TestId,
+                            KeyIdx = param.KeyIdx,
                             Value = e.Value,
                             ExpectedResult = e.ExpectedResult,
                             Note = e.Note
@@ -314,6 +332,7 @@ public class FormsService : IFormsService
                     {
                         FormId = id,
                         TestId = param.TestId,
+                        KeyIdx = param.KeyIdx,
                         IsCalculated = param.IsCalculated,
                         Formula = param.Formula,
                         CodeRelatedArrays = param.CodeRelatedArrays,
@@ -339,6 +358,7 @@ public class FormsService : IFormsService
                         {
                             FormId = id,
                             TestId = param.TestId,
+                            KeyIdx = param.KeyIdx,
                             Value = e.Value,
                             ExpectedResult = e.ExpectedResult,
                             Note = e.Note
@@ -1136,6 +1156,7 @@ public class FormsService : IFormsService
                     {
                         FormId = newForm.Id,
                         TestId = ce.TestId,
+                        KeyIdx = ce.KeyIdx,
                         Value = ce.Value,
                         Result = ce.Result,
                         ExpectedResult = ce.ExpectedResult,
