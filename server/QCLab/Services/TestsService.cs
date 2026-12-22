@@ -195,7 +195,7 @@ public class TestsService : ITestsService
             IsParam = isParam,
             ForEnvironmentalControl = newTest.ForEnvironmentalControl,
             ForCertification = isParam ? false : newTest.ForCertification,
-            ForCertifiedReference = (structureTypeId != 1 || isParam || newTest.ForEnvironmentalControl) ? false : newTest.ForCertifiedReference,
+            ForCertifiedReference = (structureTypeId != 1 && structureTypeId != 3 || isParam || newTest.ForEnvironmentalControl) ? false : newTest.ForCertifiedReference,
             NormId = newTest.NormId,
             NormRef = newTest.NormRef,
             SopId = newTest.SopId,
@@ -291,7 +291,7 @@ public class TestsService : ITestsService
             test.IsParam = isParam;
             test.ForEnvironmentalControl = testData.ForEnvironmentalControl;
             test.ForCertification = isParam ? false : testData.ForCertification;
-            test.ForCertifiedReference = (structureTypeId != 1 || isParam || testData.ForEnvironmentalControl) ? false : testData.ForCertifiedReference;
+            test.ForCertifiedReference = (structureTypeId != 1 && structureTypeId != 3 || isParam || testData.ForEnvironmentalControl) ? false : testData.ForCertifiedReference;
             test.NormId = testData.NormId;
             test.NormRef = testData.NormRef;
             test.SopId = testData.SopId;

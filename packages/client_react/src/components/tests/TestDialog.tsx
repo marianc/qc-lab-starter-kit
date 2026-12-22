@@ -137,7 +137,7 @@ const TestDialog: React.FC<TestDialogProps> = ({ open, testData, onSave, onClose
   }, [watchForCertification, setValue, getValues]);
 
   useEffect(() => {
-    if (watchStructureTypeId !== 1 || watchIsParam || watchForEnvironmentalControl) {
+    if ((watchStructureTypeId !== 1 && watchStructureTypeId !== 3) || watchIsParam || watchForEnvironmentalControl) {
       if (getValues('forCertifiedReference')) {
         setValue('forCertifiedReference', false);
       }
@@ -152,7 +152,7 @@ const TestDialog: React.FC<TestDialogProps> = ({ open, testData, onSave, onClose
       if (getValues('isParam')) {
         setValue('isParam', false);
       }
-      if (getValues('structureTypeId') !== 1) {
+      if (getValues('structureTypeId') !== 1 && getValues('structureTypeId') !== 3) {
         setValue('structureTypeId', 1);
       }
     }
@@ -571,7 +571,7 @@ const TestDialog: React.FC<TestDialogProps> = ({ open, testData, onSave, onClose
             </div>
           )}
 
-          {watchStructureTypeId === 1 && !watchIsParam && !watchForEnvironmentalControl && (
+          {(watchStructureTypeId === 1 || watchStructureTypeId === 3) && !watchIsParam && !watchForEnvironmentalControl && (
             <div className={`form-group ${styles.checkboxGroup}`}>
               <input type="checkbox" id="for_certified_reference" {...register('forCertifiedReference')} />
               <label htmlFor="for_certified_reference">For Certified Reference</label>
