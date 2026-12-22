@@ -431,7 +431,7 @@ public class FormsService : IFormsService
         {
             try 
             { 
-                await InternalValidateFormStructure(id); 
+                await InternalValidateFormStructure(id, (dto.TestId, dto.KeyIdx)); 
                 await RecalculateAllEvals(id);
             }
             catch 
@@ -518,7 +518,7 @@ public class FormsService : IFormsService
         {
             try 
             { 
-                await InternalValidateFormStructure(id); 
+                await InternalValidateFormStructure(id, (testId, keyIdx)); 
                 await RecalculateAllEvals(id);
             }
             catch 
@@ -604,7 +604,7 @@ public class FormsService : IFormsService
         await _context.SaveChangesAsync();
     }
 
-    private async Task InternalValidateFormStructure(long formId)
+    private async Task InternalValidateFormStructure(long formId, (long TestId, int KeyIdx)? targetParam = null)
     {
         var formParamValues = await _context.FormParamValues
             .Include(fp => fp.Test)
@@ -652,7 +652,8 @@ public class FormsService : IFormsService
                     throw new Exception($"Calculated field '{paramCode}' is an array but returns a scalar.");
             }
 
-            if (p.HasCondition)
+            var shouldValidateCondition = !targetParam.HasValue || (p.TestId == targetParam.Value.TestId && p.KeyIdx == targetParam.Value.KeyIdx);
+            if (shouldValidateCondition && p.HasCondition)
             {
                 if (string.IsNullOrWhiteSpace(p.Condition))
                 {
@@ -664,17 +665,17 @@ public class FormsService : IFormsService
                     var condParams = QCFormula.Formula.ExtractParameters(p.Condition);
                     if (condParams.Any(cp => cp != "value"))
                     {
-                        throw new Exception($"Invalid condition for '{p.Test.Code}': only scalar parameter 'value' is allowed.");
+                        throw new Exception($"Invalid condition for '{paramCode}': only scalar parameter 'value' is allowed.");
                     }
                 }
                 catch (Exception ex)
                 {
-                    throw new Exception($"Invalid condition syntax for '{p.Test.Code}': {ex.Message}");
+                    throw new Exception($"Invalid condition syntax for '{paramCode}': {ex.Message}");
                 }
 
                 if (p.FormConditionEvals == null || !p.FormConditionEvals.Any())
                 {
-                    throw new Exception($"The parameter '{p.Test.Code}' does not have any verification tests (evaluations) defined. Please edit the parameter and add at least one evaluation.");
+                    throw new Exception($"The parameter '{paramCode}' does not have any verification tests (evaluations) defined. Please edit the parameter and add at least one evaluation.");
                 }
             }
         }
@@ -791,6 +792,7 @@ public class FormsService : IFormsService
         {
             var formParamValues = await _context.FormParamValues
                 .Include(fp => fp.Test)
+                .Include(fp => fp.TestValue)
                 .Where(fp => fp.FormId == id)
                 .OrderBy(fp => fp.NrOrd)
                 .ToListAsync();
@@ -801,15 +803,20 @@ public class FormsService : IFormsService
                 throw new Exception("Form must contain at least one test (!).");
             }
 
-            string GetParameterKeyName(string code, bool isArray) => code + (isArray ? "__" : "");
+            string GetParameterKeyName(FormParamValue fp)
+            {
+                var code = TestValue.FormatTestCode(fp.Test, fp.TestValue);
+                return code + (fp.Test.StructureTypeId == 2 ? "__" : "");
+            }
 
-            var availableCodes = formParamValues.Select(p => GetParameterKeyName(p.Test.Code, p.Test.StructureTypeId == 2)).ToHashSet();
-            var orderedCodes = formParamValues.Select(p => GetParameterKeyName(p.Test.Code, p.Test.StructureTypeId == 2)).ToList();
+            var availableCodes = formParamValues.Select(GetParameterKeyName).ToHashSet();
+            var orderedCodes = formParamValues.Select(GetParameterKeyName).ToList();
 
             var dependencies = new Dictionary<string, List<string>>();
             foreach (var p in formParamValues)
             {
-                var key = GetParameterKeyName(p.Test.Code, p.Test.StructureTypeId == 2);
+                var key = GetParameterKeyName(p);
+                var paramCode = TestValue.FormatTestCode(p.Test, p.TestValue);
                 if (p.IsCalculated && !string.IsNullOrEmpty(p.Formula))
                 {
                     List<string> formulaParams;
@@ -820,7 +827,7 @@ public class FormsService : IFormsService
                     }
                     catch (Exception e)
                     {
-                        throw new Exception($"Syntax error in formula for '{p.Test.Code}': {e.Message}");
+                        throw new Exception($"Syntax error in formula for '{paramCode}': {e.Message}");
                     }
 
                     // 2. All parameters referenced must be present in the form and have correct type
@@ -830,7 +837,7 @@ public class FormsService : IFormsService
                         {
                             var cleanCode = fParam.EndsWith("__") ? fParam.Substring(0, fParam.Length - 2) : fParam;
                             var expectedType = fParam.EndsWith("__") ? "array [[]]" : "scalar []";
-                            throw new Exception($"Formula for '{p.Test.Code}' references '{cleanCode}' as {expectedType}, but it's not found in the form with that type.");
+                            throw new Exception($"Formula for '{paramCode}' references '{cleanCode}' as {expectedType}, but it's not found in the form with that type.");
                         }
                     }
 
@@ -838,11 +845,11 @@ public class FormsService : IFormsService
                     var returnType = QCFormula.Formula.GetFormulaReturnType(p.Formula);
                     if (p.Test.StructureTypeId != 2 && returnType == FormulaReturnType.Array)
                     {
-                        throw new Exception($"Calculated field '{p.Test.Code}' is scalar but its formula returns an array.");
+                        throw new Exception($"Calculated field '{paramCode}' is scalar but its formula returns an array.");
                     }
                     if (p.Test.StructureTypeId == 2 && returnType == FormulaReturnType.Scalar)
                     {
-                        throw new Exception($"Calculated field '{p.Test.Code}' is an array but its formula returns a scalar.");
+                        throw new Exception($"Calculated field '{paramCode}' is an array but its formula returns a scalar.");
                     }
                 }
                 else
