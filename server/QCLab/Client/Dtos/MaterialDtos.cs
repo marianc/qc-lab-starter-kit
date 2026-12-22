@@ -8,7 +8,7 @@ public class MaterialDto
     public long Id { get; set; }
 
     [Unique("Material", ErrorMessage = "Material name is already in use.")]
-    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
+    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 65 characters.")]
     public required string Name { get; set; }
 
     [Unique("Material", ErrorMessage = "Material code is already in use.")]
@@ -31,7 +31,7 @@ public class MaterialDto
 public class CreateMaterialDto
 {
     [Unique("Material", ErrorMessage = "Material name is already in use.")]
-    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
+    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 65 characters.")]
     public required string Name { get; set; }
 
     [Unique("Material", ErrorMessage = "Material code is already in use.")]

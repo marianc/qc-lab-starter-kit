@@ -8,7 +8,7 @@ public class ReagentDto
     public long Id { get; set; }
 
     [Unique("Material", ErrorMessage = "Reagent name is already in use.")]
-    [StringLength(50, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
+    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 65 characters.")]
     public required string Name { get; set; }
 
     [Unique("Material", ErrorMessage = "Reagent code is already in use.")]
@@ -30,7 +30,7 @@ public class ReagentDto
 public class CreateReagentDto
 {
     [Unique("Material", ErrorMessage = "Reagent name is already in use.")]
-    [StringLength(50, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
+    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 65 characters.")]
     public required string Name { get; set; }
 
     [Unique("Material", ErrorMessage = "Reagent code is already in use.")]

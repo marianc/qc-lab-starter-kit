@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const reagentSchema = z.object({
   id: z.number(),
-  name: z.string().min(3, "Name must be between 3 and 50 characters.").max(50, "Name must be between 3 and 50 characters."),
+  name: z.string().min(3, "Name must be between 3 and 65 characters.").max(65, "Name must be between 3 and 65 characters."),
   code: z.string().min(2, "Code must be between 2 and 5 characters.").max(10, "Code must be between 2 and 10 characters.").regex(/^[A-Z][A-Z0-9]*$/, "Code must start with a letter and contain only uppercase alphanumeric characters."),
   description: z.string().optional().nullable(),
   normId: z.any(),
