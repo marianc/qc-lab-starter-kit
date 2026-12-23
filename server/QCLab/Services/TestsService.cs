@@ -101,21 +101,22 @@ public class TestsService : ITestsService
 
         var result = new List<CertifiedReferenceValueDto>();
 
-        // 1. From reagent_supplier_lot_cert_tests (Source = "Supplier")
-        var supplierLotCertTests = await _context.ReagentSupplierLotCertTests
-            .Include(rs => rs.ControlCode)
-                .ThenInclude(rl => rl.ControlCode)
-                    .ThenInclude(rl2 => rl2.ControlCode)
-                        .ThenInclude(cc => cc.Material)
-            .Where(rs => rs.TestId == testId && rs.ControlCode.ControlCode.ControlCode.Material.IsCertifiedReference)
+        // 1. From reagent_supplier_lot_test_values (Source = "Supplier")
+        var supplierLotTestValues = await _context.ReagentSupplierLotTestValues
+            .Include(rs => rs.ReagentSupplierLotCertTest)
+                .ThenInclude(ct => ct.ControlCode)
+                    .ThenInclude(sl => sl.ControlCode)
+                        .ThenInclude(rl => rl.ControlCode)
+                            .ThenInclude(cc => cc.Material)
+            .Where(rs => rs.TestId == testId && rs.Idx == 0 && rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ControlCode.Material.IsCertifiedReference)
             .ToListAsync();
 
-        foreach (var rs in supplierLotCertTests)
+        foreach (var rs in supplierLotTestValues)
         {
             result.Add(new CertifiedReferenceValueDto
             {
-                MaterialName = rs.ControlCode.ControlCode.ControlCode.Material.Name,
-                LotCode = rs.ControlCode.ControlCode.ControlCode.Code,
+                MaterialName = rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ControlCode.Material.Name,
+                LotCode = rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ControlCode.Code,
                 Source = "Supplier",
                 Value = rs.Value,
                 CertificateId = null,

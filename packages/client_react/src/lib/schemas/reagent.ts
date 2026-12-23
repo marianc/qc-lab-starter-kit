@@ -38,18 +38,120 @@ export const productionLotSchema = z.object({
   ingredientControlCodeIds: z.array(z.number()).min(1, "At least one reagent must be selected.")
 });
 
-export const supplierLotCertTestSchema = z.object({
-  testId: z.number().min(1, "Test is required."),
-  value: z.any().refine((val) => val !== undefined && val !== null && val !== '' && (typeof val !== 'number' || !isNaN(val)), {
-    message: "Value is required."
-  }),
-  uncertaintyValue: z.preprocess(
-    (val) => (val === "" || val === undefined || val === null || (typeof val === 'number' && isNaN(val)) ? null : Number(val)),
-    z.number().nullable().optional()
-  ),
-  coverageFactorK: z.preprocess(
-    (val) => (val === "" || val === undefined || val === null || (typeof val === 'number' && isNaN(val)) ? null : Number(val)),
-    z.number().nullable().optional()
-  ),
-  traceabilityStatement: z.string().max(500).optional().nullable(),
+const isValidNumericString = (val: string): boolean => {
+  const trimmed = val.trim();
+  if (trimmed === '') return false;
+  return !Number.isNaN(Number(trimmed));
+};
+
+export const supplierLotTestValueItemSchema = z.object({
+  idx: z.number().int().min(0),
+  key: z.string().optional(),
+  note: z.string().nullable().optional(),
+  typeId: z.number(),
+  unitName: z.string().nullable().optional(),
+  value: z.string(),
+  uncertaintyValue: z.string(),
+  coverageFactorK: z.string(),
 });
+
+export const supplierLotCertTestSchema = z.object({
+  testId: z.number().min(1, 'Test is required.'),
+  structureTypeId: z.number(),
+  traceabilityStatement: z.string().max(500, 'Traceability statement must be at most 500 characters.').nullable().optional(),
+  values: z.array(supplierLotTestValueItemSchema),
+}).superRefine((data, ctx) => {
+  if (data.testId < 1) {
+    return;
+  }
+
+  const validateNumericField = (raw: string, path: (string | number)[], label: string, integerOnly = false) => {
+    const trimmed = raw.trim();
+    if (trimmed === '') return;
+    const num = Number(trimmed);
+    if (Number.isNaN(num)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${label} must be a valid number.`,
+        path,
+      });
+    } else if (integerOnly && !Number.isInteger(num)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${label} must be an integer.`,
+        path,
+      });
+    }
+  };
+
+  if (data.structureTypeId === 3) {
+    let filledCount = 0;
+    data.values.forEach((item, index) => {
+      const hasValue = item.value.trim() !== '';
+      if (hasValue) {
+        filledCount += 1;
+        if (!isValidNumericString(item.value)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Value must be a valid number.',
+            path: ['values', index, 'value'],
+          });
+        } else if (item.typeId === 1 && !Number.isInteger(Number(item.value.trim()))) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Value must be an integer.',
+            path: ['values', index, 'value'],
+          });
+        }
+        validateNumericField(item.uncertaintyValue, ['values', index, 'uncertaintyValue'], 'Uncertainty');
+        validateNumericField(item.coverageFactorK, ['values', index, 'coverageFactorK'], 'Coverage factor');
+      } else {
+        if (item.uncertaintyValue.trim() !== '' || item.coverageFactorK.trim() !== '') {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Value is required when uncertainty or coverage factor is provided.',
+            path: ['values', index, 'value'],
+          });
+        }
+      }
+    });
+
+    if (filledCount < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'At least 2 dictionary item values are required.',
+        path: ['values'],
+      });
+    }
+  } else {
+    const first = data.values[0];
+    if (!first || first.value.trim() === '') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Value is required.',
+        path: ['values', 0, 'value'],
+      });
+      return;
+    }
+
+    if (!isValidNumericString(first.value)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Value must be a valid number.',
+        path: ['values', 0, 'value'],
+      });
+    } else if (first.typeId === 1 && !Number.isInteger(Number(first.value.trim()))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Value must be an integer.',
+        path: ['values', 0, 'value'],
+      });
+    }
+
+    validateNumericField(first.uncertaintyValue, ['values', 0, 'uncertaintyValue'], 'Uncertainty');
+    validateNumericField(first.coverageFactorK, ['values', 0, 'coverageFactorK'], 'Coverage factor');
+  }
+});
+
+export type SupplierLotTestValueItemFormValues = z.infer<typeof supplierLotTestValueItemSchema>;
+export type SupplierLotCertTestFormValues = z.infer<typeof supplierLotCertTestSchema>;

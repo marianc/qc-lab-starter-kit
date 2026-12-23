@@ -3,3 +3,71 @@
   flex-direction: column;
   gap: 1rem;
 }
+
+.errorBanner {
+  margin-bottom: 1rem;
+  color: var(--danger-color, #ef4444);
+}
+
+.dictionarySection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.dictionaryHint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.dictionaryTableWrapper {
+  overflow-x: auto;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 6px;
+}
+
+.dictionaryTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.dictionaryTable th,
+.dictionaryTable td {
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  vertical-align: top;
+  text-align: left;
+}
+
+.dictionaryTable th {
+  background-color: var(--bg-secondary, #f8fafc);
+  font-weight: 600;
+  color: var(--text-color, #1e293b);
+}
+
+.dictionaryTable tr:last-child td {
+  border-bottom: none;
+}
+
+.itemMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.itemName {
+  font-weight: 500;
+  color: var(--text-color, #1e293b);
+}
+
+.itemKey {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.dialogWide {
+  max-width: 780px;
+  width: 95vw;
+}

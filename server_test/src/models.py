@@ -681,6 +681,7 @@ class Tests(Base):
     report_tests: Mapped[list['ReportTests']] = relationship('ReportTests', back_populates='test')
     spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='test')
     certificate_tests: Mapped[list['CertificateTests']] = relationship('CertificateTests', back_populates='test')
+    reagent_supplier_lot_test_values: Mapped[list['ReagentSupplierLotTestValues']] = relationship('ReagentSupplierLotTestValues', back_populates='test')
 
 
 t_category_tests = Table(
@@ -1031,6 +1032,7 @@ class ReagentSupplierLots(ReagentLots):
 
     supplier: Mapped['ReagentSuppliers'] = relationship('ReagentSuppliers', back_populates='reagent_supplier_lots')
     measurement_params: Mapped[list['MeasurementParams']] = relationship('MeasurementParams', back_populates='certified_reference_control_code')
+    reagent_supplier_lot_cert_tests: Mapped[list['ReagentSupplierLotCertTests']] = relationship('ReagentSupplierLotCertTests', back_populates='control_code')
 
 
 t_reception_tests = Table(
@@ -1242,29 +1244,25 @@ class MeasurementTests(Base):
     user_updated: Mapped[Optional['Users']] = relationship('Users', foreign_keys=[user_updated_id], back_populates='measurement_tests_user_updated')
 
 
-class ReagentSupplierLotCertTests(ReagentSupplierLots):
+class ReagentSupplierLotCertTests(Base):
     __tablename__ = 'reagent_supplier_lot_cert_tests'
     __table_args__ = (
-        ForeignKeyConstraint(['control_code_id'], ['reagent_supplier_lots.control_code_id'], name='reagent_supplier_lot_cert_tests_control_code_id_fkey'),
+        ForeignKeyConstraint(['control_code_id'], ['reagent_supplier_lots.control_code_id'], ondelete='CASCADE', name='reagent_supplier_lot_cert_tests_control_code_id_fkey'),
         ForeignKeyConstraint(['test_id'], ['tests.id'], name='reagent_supplier_lot_cert_tests_test_id_fkey'),
-        PrimaryKeyConstraint('control_code_id', name='reagent_supplier_lot_cert_tests_pkey'),
-        {'comment': 'Certified reference parameter values transcribed from '
-                'manufacturer Certificates of Analysis (CoA) for Certified '
-                'Reference Materials (CRMs). Enables strict metrological '
-                'traceability under ISO 17034 and ISO/IEC 17025. When executing a '
-                'worksheet with CRM-dependent parameters '
-                '(tests.for_certified_reference = true), the analyst selects '
-                'active values from this table via SelectCrmDialog.tsx.'}
+        PrimaryKeyConstraint('control_code_id', 'test_id', name='reagent_supplier_lot_cert_tests_pkey'),
+        {'comment': 'Header/certificate-level traceability records for supplier '
+                'Certified Reference Material (CRM) lots and analytical tests. '
+                'Paired with reagent_supplier_lot_test_values for certified values '
+                'and uncertainties.'}
     )
 
-    control_code_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.control_codes(id). Identifies the supplier CRM reagent lot.')
-    test_id: Mapped[int] = mapped_column(BigInteger, nullable=False, comment='Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA.')
-    value: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Certified reference numerical value stated on the manufacturer CoA (e.g., 99.98% purity, 0.1002 N titer).')
-    uncertainty_value: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Stated expanded measurement uncertainty U from the manufacturer certificate (e.g., 0.05).')
-    coverage_factor_k: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Coverage factor k stated on the certificate (typically 2.0 for approx. 95% confidence interval).')
-    traceability_statement: Mapped[Optional[str]] = mapped_column(Text, comment="Formal metrological traceability text transcribed from the CoA (maximum 500 characters, e.g., 'Traceable to NIST SRM 84k').")
+    control_code_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.reagent_supplier_lots(control_code_id). Identifies the supplier CRM reagent lot.')
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA.')
+    traceability_statement: Mapped[Optional[str]] = mapped_column(Text, comment="Formal metrological traceability text transcribed from the CoA (e.g., 'Traceable to NIST SRM 84k').")
 
+    control_code: Mapped['ReagentSupplierLots'] = relationship('ReagentSupplierLots', back_populates='reagent_supplier_lot_cert_tests')
     test: Mapped['Tests'] = relationship('Tests', back_populates='reagent_supplier_lot_cert_tests')
+    reagent_supplier_lot_test_values: Mapped[list['ReagentSupplierLotTestValues']] = relationship('ReagentSupplierLotTestValues', back_populates='reagent_supplier_lot_cert_tests')
 
 
 class ReportTests(Base):
@@ -1360,3 +1358,25 @@ class CertificateTests(Base):
     report_tests: Mapped['ReportTests'] = relationship('ReportTests', back_populates='certificate_tests')
     report: Mapped['Reports'] = relationship('Reports', back_populates='certificate_tests')
     test: Mapped['Tests'] = relationship('Tests', back_populates='certificate_tests')
+
+
+class ReagentSupplierLotTestValues(Base):
+    __tablename__ = 'reagent_supplier_lot_test_values'
+    __table_args__ = (
+        ForeignKeyConstraint(['control_code_id', 'test_id'], ['reagent_supplier_lot_cert_tests.control_code_id', 'reagent_supplier_lot_cert_tests.test_id'], ondelete='CASCADE', name='reagent_supplier_lot_test_values_cert_test_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], name='reagent_supplier_lot_test_values_test_id_fkey'),
+        PrimaryKeyConstraint('control_code_id', 'test_id', 'idx', name='reagent_supplier_lot_test_values_pkey'),
+        {'comment': 'Certified reference parameter values (and replicates/entries via '
+                'idx) transcribed from manufacturer Certificates of Analysis (CoA) '
+                'for Certified Reference Materials (CRMs).'}
+    )
+
+    control_code_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.control_codes(id). Identifies the supplier CRM reagent lot.')
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA.')
+    idx: Mapped[int] = mapped_column(Integer, primary_key=True, server_default=text('0'), comment='Primary key component. Zero-based entry or replicate index (defaults to 0) distinguishing multiple certified values for the same lot and test.')
+    value: Mapped[decimal.Decimal] = mapped_column(Numeric, nullable=False, comment='Certified reference numerical value stated on the manufacturer CoA (e.g., 99.98% purity, 0.1002 N titer).')
+    uncertainty_value: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Stated expanded measurement uncertainty U from the manufacturer certificate (e.g., 0.05).')
+    coverage_factor_k: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric, comment='Coverage factor k stated on the certificate (typically 2.0 for approx. 95% confidence interval).')
+
+    reagent_supplier_lot_cert_tests: Mapped['ReagentSupplierLotCertTests'] = relationship('ReagentSupplierLotCertTests', back_populates='reagent_supplier_lot_test_values')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='reagent_supplier_lot_test_values')

@@ -56,6 +56,8 @@ ALTER TABLE IF EXISTS ONLY public.reception_tests DROP CONSTRAINT IF EXISTS rece
 ALTER TABLE IF EXISTS ONLY public.reception_tests DROP CONSTRAINT IF EXISTS reception_tests_reception_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lots DROP CONSTRAINT IF EXISTS reagent_supplier_lots_supplier_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lots DROP CONSTRAINT IF EXISTS reagent_supplier_lots_control_code_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lot_test_values DROP CONSTRAINT IF EXISTS reagent_supplier_lot_test_values_test_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lot_test_values DROP CONSTRAINT IF EXISTS reagent_supplier_lot_test_values_cert_test_fkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lot_cert_tests DROP CONSTRAINT IF EXISTS reagent_supplier_lot_cert_tests_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lot_cert_tests DROP CONSTRAINT IF EXISTS reagent_supplier_lot_cert_tests_control_code_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_production_lots DROP CONSTRAINT IF EXISTS reagent_production_lots_ingredient_control_code_id_fkey;
@@ -170,6 +172,7 @@ ALTER TABLE IF EXISTS ONLY public.reception_tests DROP CONSTRAINT IF EXISTS rece
 ALTER TABLE IF EXISTS ONLY public.reagent_suppliers DROP CONSTRAINT IF EXISTS reagent_suppliers_pkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_suppliers DROP CONSTRAINT IF EXISTS reagent_suppliers_name_key;
 ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lots DROP CONSTRAINT IF EXISTS reagent_supplier_lots_pkey;
+ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lot_test_values DROP CONSTRAINT IF EXISTS reagent_supplier_lot_test_values_pkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lot_cert_tests DROP CONSTRAINT IF EXISTS reagent_supplier_lot_cert_tests_pkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_production_lots DROP CONSTRAINT IF EXISTS reagent_production_lots_pkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_lots DROP CONSTRAINT IF EXISTS reagent_lots_pkey;
@@ -232,6 +235,7 @@ DROP TABLE IF EXISTS public.reception_types;
 DROP TABLE IF EXISTS public.reception_tests;
 DROP TABLE IF EXISTS public.reagent_suppliers;
 DROP TABLE IF EXISTS public.reagent_supplier_lots;
+DROP TABLE IF EXISTS public.reagent_supplier_lot_test_values;
 DROP TABLE IF EXISTS public.reagent_supplier_lot_cert_tests;
 DROP TABLE IF EXISTS public.reagent_production_lots;
 DROP TABLE IF EXISTS public.reagent_lots;
@@ -2761,9 +2765,6 @@ COMMENT ON COLUMN public.reagent_production_lots.ingredient_control_code_id IS '
 CREATE TABLE public.reagent_supplier_lot_cert_tests (
     control_code_id bigint NOT NULL,
     test_id bigint NOT NULL,
-    value numeric NOT NULL,
-    uncertainty_value numeric,
-    coverage_factor_k numeric,
     traceability_statement text
 );
 
@@ -2772,14 +2773,14 @@ CREATE TABLE public.reagent_supplier_lot_cert_tests (
 -- Name: TABLE reagent_supplier_lot_cert_tests; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.reagent_supplier_lot_cert_tests IS 'Certified reference parameter values transcribed from manufacturer Certificates of Analysis (CoA) for Certified Reference Materials (CRMs). Enables strict metrological traceability under ISO 17034 and ISO/IEC 17025. When executing a worksheet with CRM-dependent parameters (tests.for_certified_reference = true), the analyst selects active values from this table via SelectCrmDialog.tsx.';
+COMMENT ON TABLE public.reagent_supplier_lot_cert_tests IS 'Header/certificate-level traceability records for supplier Certified Reference Material (CRM) lots and analytical tests. Paired with reagent_supplier_lot_test_values for certified values and uncertainties.';
 
 
 --
 -- Name: COLUMN reagent_supplier_lot_cert_tests.control_code_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.control_code_id IS 'Primary key and foreign key referencing public.control_codes(id). Identifies the supplier CRM reagent lot.';
+COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.control_code_id IS 'Primary key and foreign key referencing public.reagent_supplier_lots(control_code_id). Identifies the supplier CRM reagent lot.';
 
 
 --
@@ -2790,31 +2791,73 @@ COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.test_id IS 'Primary key
 
 
 --
--- Name: COLUMN reagent_supplier_lot_cert_tests.value; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.value IS 'Certified reference numerical value stated on the manufacturer CoA (e.g., 99.98% purity, 0.1002 N titer).';
-
-
---
--- Name: COLUMN reagent_supplier_lot_cert_tests.uncertainty_value; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.uncertainty_value IS 'Stated expanded measurement uncertainty U from the manufacturer certificate (e.g., 0.05).';
-
-
---
--- Name: COLUMN reagent_supplier_lot_cert_tests.coverage_factor_k; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.coverage_factor_k IS 'Coverage factor k stated on the certificate (typically 2.0 for approx. 95% confidence interval).';
-
-
---
 -- Name: COLUMN reagent_supplier_lot_cert_tests.traceability_statement; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.traceability_statement IS 'Formal metrological traceability text transcribed from the CoA (maximum 500 characters, e.g., ''Traceable to NIST SRM 84k'').';
+COMMENT ON COLUMN public.reagent_supplier_lot_cert_tests.traceability_statement IS 'Formal metrological traceability text transcribed from the CoA (e.g., ''Traceable to NIST SRM 84k'').';
+
+
+--
+-- Name: reagent_supplier_lot_test_values; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reagent_supplier_lot_test_values (
+    control_code_id bigint NOT NULL,
+    test_id bigint NOT NULL,
+    idx integer DEFAULT 0 NOT NULL,
+    value numeric NOT NULL,
+    uncertainty_value numeric,
+    coverage_factor_k numeric
+);
+
+
+--
+-- Name: TABLE reagent_supplier_lot_test_values; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.reagent_supplier_lot_test_values IS 'Certified reference parameter values (and replicates/entries via idx) transcribed from manufacturer Certificates of Analysis (CoA) for Certified Reference Materials (CRMs).';
+
+
+--
+-- Name: COLUMN reagent_supplier_lot_test_values.control_code_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.reagent_supplier_lot_test_values.control_code_id IS 'Primary key and foreign key referencing public.control_codes(id). Identifies the supplier CRM reagent lot.';
+
+
+--
+-- Name: COLUMN reagent_supplier_lot_test_values.test_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.reagent_supplier_lot_test_values.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA.';
+
+
+--
+-- Name: COLUMN reagent_supplier_lot_test_values.idx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.reagent_supplier_lot_test_values.idx IS 'Primary key component. Zero-based entry or replicate index (defaults to 0) distinguishing multiple certified values for the same lot and test.';
+
+
+--
+-- Name: COLUMN reagent_supplier_lot_test_values.value; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.reagent_supplier_lot_test_values.value IS 'Certified reference numerical value stated on the manufacturer CoA (e.g., 99.98% purity, 0.1002 N titer).';
+
+
+--
+-- Name: COLUMN reagent_supplier_lot_test_values.uncertainty_value; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.reagent_supplier_lot_test_values.uncertainty_value IS 'Stated expanded measurement uncertainty U from the manufacturer certificate (e.g., 0.05).';
+
+
+--
+-- Name: COLUMN reagent_supplier_lot_test_values.coverage_factor_k; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.reagent_supplier_lot_test_values.coverage_factor_k IS 'Coverage factor k stated on the certificate (typically 2.0 for approx. 95% confidence interval).';
 
 
 --
@@ -5520,6 +5563,12 @@ INSERT INTO public.reagent_lot_statuses (id, name) VALUES (4, 'Depleted');
 
 
 --
+-- Data for Name: reagent_supplier_lot_test_values; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: reagent_supplier_lots; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -6505,7 +6554,15 @@ ALTER TABLE ONLY public.reagent_production_lots
 --
 
 ALTER TABLE ONLY public.reagent_supplier_lot_cert_tests
-    ADD CONSTRAINT reagent_supplier_lot_cert_tests_pkey PRIMARY KEY (control_code_id);
+    ADD CONSTRAINT reagent_supplier_lot_cert_tests_pkey PRIMARY KEY (control_code_id, test_id);
+
+
+--
+-- Name: reagent_supplier_lot_test_values reagent_supplier_lot_test_values_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reagent_supplier_lot_test_values
+    ADD CONSTRAINT reagent_supplier_lot_test_values_pkey PRIMARY KEY (control_code_id, test_id, idx);
 
 
 --
@@ -7396,7 +7453,7 @@ ALTER TABLE ONLY public.reagent_production_lots
 --
 
 ALTER TABLE ONLY public.reagent_supplier_lot_cert_tests
-    ADD CONSTRAINT reagent_supplier_lot_cert_tests_control_code_id_fkey FOREIGN KEY (control_code_id) REFERENCES public.reagent_supplier_lots(control_code_id) NOT VALID;
+    ADD CONSTRAINT reagent_supplier_lot_cert_tests_control_code_id_fkey FOREIGN KEY (control_code_id) REFERENCES public.reagent_supplier_lots(control_code_id) ON DELETE CASCADE;
 
 
 --
@@ -7404,7 +7461,23 @@ ALTER TABLE ONLY public.reagent_supplier_lot_cert_tests
 --
 
 ALTER TABLE ONLY public.reagent_supplier_lot_cert_tests
-    ADD CONSTRAINT reagent_supplier_lot_cert_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) NOT VALID;
+    ADD CONSTRAINT reagent_supplier_lot_cert_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+
+
+--
+-- Name: reagent_supplier_lot_test_values reagent_supplier_lot_test_values_cert_test_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reagent_supplier_lot_test_values
+    ADD CONSTRAINT reagent_supplier_lot_test_values_cert_test_fkey FOREIGN KEY (control_code_id, test_id) REFERENCES public.reagent_supplier_lot_cert_tests(control_code_id, test_id) ON DELETE CASCADE;
+
+
+--
+-- Name: reagent_supplier_lot_test_values reagent_supplier_lot_test_values_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reagent_supplier_lot_test_values
+    ADD CONSTRAINT reagent_supplier_lot_test_values_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
 
 
 --

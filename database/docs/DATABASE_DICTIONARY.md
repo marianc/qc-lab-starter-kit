@@ -37,6 +37,7 @@ This document is automatically generated from the live PostgreSQL database schem
 - [reagent_lots](#table-reagent-lots)
 - [reagent_production_lots](#table-reagent-production-lots)
 - [reagent_supplier_lot_cert_tests](#table-reagent-supplier-lot-cert-tests)
+- [reagent_supplier_lot_test_values](#table-reagent-supplier-lot-test-values)
 - [reagent_supplier_lots](#table-reagent-supplier-lots)
 - [reagent_suppliers](#table-reagent-suppliers)
 - [reception_tests](#table-reception-tests)
@@ -874,9 +875,9 @@ This document is automatically generated from the live PostgreSQL database schem
 ## Table: `reagent_supplier_lot_cert_tests`
 <a id="table-reagent-supplier-lot-cert-tests"></a>
 
-**Description:** Certified reference parameter values transcribed from manufacturer Certificates of Analysis (CoA) for Certified Reference Materials (CRMs). Enables strict metrological traceability under ISO 17034 and ISO/IEC 17025. When executing a worksheet with CRM-dependent parameters (tests.for_certified_reference = true), the analyst selects active values from this table via SelectCrmDialog.tsx.
+**Description:** Header/certificate-level traceability records for supplier Certified Reference Material (CRM) lots and analytical tests. Paired with reagent_supplier_lot_test_values for certified values and uncertainties.
 
-**Primary Key:** `control_code_id`
+**Primary Key:** `control_code_id, test_id`
 
 **Foreign Keys:**
 - `control_code_id` -> `reagent_supplier_lots(control_code_id)`
@@ -886,12 +887,36 @@ This document is automatically generated from the live PostgreSQL database schem
 
 | Column Name | Data Type & Definition | Description |
 | :--- | :--- | :--- |
+| `control_code_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.reagent_supplier_lots(control_code_id). Identifies the supplier CRM reagent lot. |
+| `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA. |
+| `traceability_statement` | `text` | Formal metrological traceability text transcribed from the CoA (e.g., 'Traceable to NIST SRM 84k'). |
+
+---
+
+## Table: `reagent_supplier_lot_test_values`
+<a id="table-reagent-supplier-lot-test-values"></a>
+
+**Description:** Certified reference parameter values (and replicates/entries via idx) transcribed from manufacturer Certificates of Analysis (CoA) for Certified Reference Materials (CRMs).
+
+**Primary Key:** `control_code_id, test_id, idx`
+
+**Foreign Keys:**
+- `control_code_id` -> `reagent_supplier_lot_cert_tests(control_code_id)`
+- `control_code_id` -> `reagent_supplier_lot_cert_tests(test_id)`
+- `test_id` -> `reagent_supplier_lot_cert_tests(control_code_id)`
+- `test_id` -> `reagent_supplier_lot_cert_tests(test_id)`
+- `test_id` -> `tests(id)`
+
+### Columns
+
+| Column Name | Data Type & Definition | Description |
+| :--- | :--- | :--- |
 | `control_code_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.control_codes(id). Identifies the supplier CRM reagent lot. |
 | `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA. |
+| `idx` | `integer NOT NULL DEFAULT 0` | Primary key component. Zero-based entry or replicate index (defaults to 0) distinguishing multiple certified values for the same lot and test. |
 | `value` | `numeric NOT NULL` | Certified reference numerical value stated on the manufacturer CoA (e.g., 99.98% purity, 0.1002 N titer). |
 | `uncertainty_value` | `numeric` | Stated expanded measurement uncertainty U from the manufacturer certificate (e.g., 0.05). |
 | `coverage_factor_k` | `numeric` | Coverage factor k stated on the certificate (typically 2.0 for approx. 95% confidence interval). |
-| `traceability_statement` | `text` | Formal metrological traceability text transcribed from the CoA (maximum 500 characters, e.g., 'Traceable to NIST SRM 84k'). |
 
 ---
 

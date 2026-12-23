@@ -100,29 +100,48 @@ public class ReagentLotDto
     public List<string> IngredientMaterialCodes { get; set; } = new();
 }
 
+public class ReagentSupplierLotTestValueDto
+{
+    public int Idx { get; set; }
+    public string? Key { get; set; }
+    public string? Note { get; set; }
+    public long TypeId { get; set; }
+    public string? UnitName { get; set; }
+    public decimal Value { get; set; }
+    public decimal? UncertaintyValue { get; set; }
+    public decimal? CoverageFactorK { get; set; }
+}
+
 public class ReagentSupplierLotCertTestDto
 {
     public long ControlCodeId { get; set; }
     public long TestId { get; set; }
     public required string TestName { get; set; }
     public required string TestCode { get; set; }
+    public long StructureTypeId { get; set; }
     public string? UnitName { get; set; }
+    public string? TraceabilityStatement { get; set; }
+    public List<ReagentSupplierLotTestValueDto> Values { get; set; } = new();
+}
+
+public class UpsertReagentSupplierLotTestValueDto
+{
+    [Required]
+    public int Idx { get; set; }
+    [Required]
     public decimal Value { get; set; }
     public decimal? UncertaintyValue { get; set; }
     public decimal? CoverageFactorK { get; set; }
-    public string? TraceabilityStatement { get; set; }
 }
 
 public class UpsertReagentSupplierLotCertTestDto
 {
     [Required]
     public long TestId { get; set; }
-    [Required]
-    public decimal Value { get; set; }
-    public decimal? UncertaintyValue { get; set; }
-    public decimal? CoverageFactorK { get; set; }
     [StringLength(500)]
     public string? TraceabilityStatement { get; set; }
+    [Required]
+    public List<UpsertReagentSupplierLotTestValueDto> Values { get; set; } = new();
 }
 
 public class CreateSupplierLotDto

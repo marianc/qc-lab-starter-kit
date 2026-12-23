@@ -55,3 +55,9 @@
 .traceabilityCell {
   white-space: pre-wrap;
 }
+
+.actionsBar {
+  margin-top: 1rem;
+  display: flex;
+  gap: 1rem;
+}

@@ -118,6 +118,8 @@ public partial class Test
 
     public virtual ICollection<ReagentSupplierLotCertTest> ReagentSupplierLotCertTests { get; set; } = new List<ReagentSupplierLotCertTest>();
 
+    public virtual ICollection<ReagentSupplierLotTestValue> ReagentSupplierLotTestValues { get; set; } = new List<ReagentSupplierLotTestValue>();
+
     public virtual ICollection<ReportTest> ReportTests { get; set; } = new List<ReportTest>();
 
     public virtual Sop? Sop { get; set; }

@@ -52,7 +52,7 @@ public partial class ReagentSupplierLot
 
     public virtual ICollection<MeasurementParam> MeasurementParams { get; set; } = new List<MeasurementParam>();
 
-    public virtual ReagentSupplierLotCertTest? ReagentSupplierLotCertTest { get; set; }
+    public virtual ICollection<ReagentSupplierLotCertTest> ReagentSupplierLotCertTests { get; set; } = new List<ReagentSupplierLotCertTest>();
 
     public virtual ReagentSupplier Supplier { get; set; } = null!;
 }

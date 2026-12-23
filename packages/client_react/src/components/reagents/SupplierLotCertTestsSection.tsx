@@ -1,16 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import type { ReagentLotDto, ReagentSupplierLotCertTestDto } from '@/types/reagent';
+import React, { useState, useEffect, useCallback } from 'react';
+import type {
+  ReagentLotDto,
+  ReagentSupplierLotCertTestDto,
+  ReagentSupplierLotTestValueDto,
+} from '@/types/reagent';
 import type { TestDto } from '@/types/test';
-import { getTestTypeId, getTestEnums } from '@/types/test';
+import { getTestValueTypeId, getTestValueEnums } from '@/types/test';
 import reagentsService from '@/services/reagentsService';
 import testsService from '@/services/testsService';
 import SupplierLotCertTestDialog from './SupplierLotCertTestDialog';
 import { ConfirmationDialog } from '@/components/common';
 import { getEnumItems } from '@/lib/utils';
-import { 
-  DetailContainer, 
-  DetailColumn, 
-  DetailItem 
+import {
+  DetailContainer,
+  DetailColumn,
+  DetailItem,
 } from '@/components/common/ui';
 import styles from './SupplierLotCertTestsSection.module.css';
 
@@ -19,19 +23,22 @@ interface SupplierLotCertTestsSectionProps {
   onLotUpdated?: () => void;
 }
 
-const SupplierLotCertTestsSection: React.FC<SupplierLotCertTestsSectionProps> = ({ lot, onLotUpdated }) => {
+const SupplierLotCertTestsSection: React.FC<SupplierLotCertTestsSectionProps> = ({
+  lot,
+  onLotUpdated,
+}) => {
   const [certTest, setCertTest] = useState<ReagentSupplierLotCertTestDto | null>(null);
   const [certReferenceTests, setCertReferenceTests] = useState<TestDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
 
-  const fetchCertTest = async () => {
+  const fetchCertTest = useCallback(async () => {
     setLoading(true);
     try {
       const [data, tests] = await Promise.all([
         reagentsService.getSupplierLotCertTest(lot.controlCodeId),
-        testsService.getCertifiedReferenceTests()
+        testsService.getCertifiedReferenceTests(),
       ]);
       setCertTest(data);
       setCertReferenceTests(tests);
@@ -40,13 +47,13 @@ const SupplierLotCertTestsSection: React.FC<SupplierLotCertTestsSectionProps> = 
     } finally {
       setLoading(false);
     }
-  };
+  }, [lot.controlCodeId]);
 
   useEffect(() => {
     if (lot.isCertifiedReference) {
       fetchCertTest();
     }
-  }, [lot.controlCodeId, lot.isCertifiedReference]);
+  }, [lot.isCertifiedReference, fetchCertTest]);
 
   if (!lot.isCertifiedReference) {
     return null;
@@ -84,23 +91,32 @@ const SupplierLotCertTestsSection: React.FC<SupplierLotCertTestsSectionProps> = 
     }
   };
 
-  const displayName = certTest ? (certTest.unitName ? `${certTest.testName} [${certTest.unitName}]` : certTest.testName) : '';
+  const isDictionary = certTest?.structureTypeId === 3;
+  const displayName = certTest
+    ? !isDictionary && certTest.unitName
+      ? `${certTest.testName} [${certTest.unitName}]`
+      : certTest.testName
+    : '';
 
-  const formatValue = (val: any) => {
-    if (val === null || val === undefined || val === '') return '-';
-    if (!certTest) return val.toString();
-    const testDef = certReferenceTests.find(t => t.id === certTest.testId);
-    if (!testDef) return val.toString();
+  const formatItemValue = (item: ReagentSupplierLotTestValueDto): string => {
+    if (item.value === null || item.value === undefined) return '-';
+    if (!certTest) return String(item.value);
+    const testDef = certReferenceTests.find((t) => t.id === certTest.testId);
+    if (!testDef) return String(item.value);
 
-    if (getTestTypeId(testDef) === 3) {
-      return val === 1 || val === true || val.toString().toLowerCase() === 'true' ? 'Yes' : 'No';
+    const typeId = getTestValueTypeId(testDef, item.idx);
+    if (typeId === 3) {
+      return item.value === 1 ? 'Yes' : 'No';
     }
-    if (getTestTypeId(testDef) === 4 && getTestEnums(testDef)) {
-      const entry = getEnumItems(getTestEnums(testDef)!).find(e => e.value.toString() === val.toString());
-      return entry ? entry.name : val.toString();
+    const enums = getTestValueEnums(testDef, item.idx);
+    if (typeId === 4 && enums) {
+      const entry = getEnumItems(enums).find((e) => String(e.value) === String(item.value));
+      return entry ? entry.name : String(item.value);
     }
-    return val.toString();
+    return String(item.value);
   };
+
+  const scalarValue = certTest?.values?.[0];
 
   return (
     <div className={styles.sectionContainer}>
@@ -119,18 +135,66 @@ const SupplierLotCertTestsSection: React.FC<SupplierLotCertTestsSectionProps> = 
         <p className={styles.emptyText}>No certification test value added yet.</p>
       ) : (
         <div>
-          <DetailContainer>
-            <DetailColumn>
-              <DetailItem label="Test" value={displayName} />
-              <DetailItem label="Value" value={formatValue(certTest.value)} />
-              <DetailItem label="Uncertainty" value={certTest.uncertaintyValue?.toString() ?? '-'} />
-              <DetailItem label="Coverage Factor (k)" value={certTest.coverageFactorK?.toString() ?? '-'} />
-              <DetailItem label="Traceability Statement" value={certTest.traceabilityStatement || '-'} />
-            </DetailColumn>
-          </DetailContainer>
+          {isDictionary ? (
+            <>
+              <DetailContainer>
+                <DetailColumn>
+                  <DetailItem label="Test" value={displayName} />
+                  <DetailItem label="Structure" value="Dictionary" />
+                  <DetailItem
+                    label="Traceability Statement"
+                    value={certTest.traceabilityStatement || '-'}
+                  />
+                </DetailColumn>
+              </DetailContainer>
+              <div className={styles.tableWrapper}>
+                <table className={styles.certTable}>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Unit</th>
+                      <th>Value</th>
+                      <th>Uncertainty</th>
+                      <th>Coverage Factor (k)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {certTest.values.map((item) => (
+                      <tr key={item.idx}>
+                        <td>{item.note || item.key || `Item ${item.idx}`}</td>
+                        <td>{item.unitName || '-'}</td>
+                        <td>{formatItemValue(item)}</td>
+                        <td>{item.uncertaintyValue ?? '-'}</td>
+                        <td>{item.coverageFactorK ?? '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <DetailContainer>
+              <DetailColumn>
+                <DetailItem label="Test" value={displayName} />
+                <DetailItem label="Value" value={scalarValue ? formatItemValue(scalarValue) : '-'} />
+                <DetailItem
+                  label="Uncertainty"
+                  value={scalarValue?.uncertaintyValue?.toString() ?? '-'}
+                />
+                <DetailItem
+                  label="Coverage Factor (k)"
+                  value={scalarValue?.coverageFactorK?.toString() ?? '-'}
+                />
+                <DetailItem
+                  label="Traceability Statement"
+                  value={certTest.traceabilityStatement || '-'}
+                />
+              </DetailColumn>
+            </DetailContainer>
+          )}
 
           {!lot.isReadonly && (
-            <div style={{ marginTop: '1rem', display: 'flex', gap: '1rem' }}>
+            <div className={styles.actionsBar}>
               <button onClick={handleEdit} className="action-button edit-button">
                 Edit
               </button>

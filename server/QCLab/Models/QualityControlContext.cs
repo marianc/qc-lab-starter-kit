@@ -69,6 +69,8 @@ public partial class QualityControlContext : DbContext
 
     public virtual DbSet<ReagentSupplierLotCertTest> ReagentSupplierLotCertTests { get; set; }
 
+    public virtual DbSet<ReagentSupplierLotTestValue> ReagentSupplierLotTestValues { get; set; }
+
     public virtual DbSet<Reception> Receptions { get; set; }
 
     public virtual DbSet<ReceptionType> ReceptionTypes { get; set; }
@@ -1489,23 +1491,48 @@ public partial class QualityControlContext : DbContext
 
         modelBuilder.Entity<ReagentSupplierLotCertTest>(entity =>
         {
-            entity.HasKey(e => e.ControlCodeId).HasName("reagent_supplier_lot_cert_tests_pkey");
+            entity.HasKey(e => new { e.ControlCodeId, e.TestId }).HasName("reagent_supplier_lot_cert_tests_pkey");
 
-            entity.ToTable("reagent_supplier_lot_cert_tests", tb => tb.HasComment("Certified reference parameter values transcribed from manufacturer Certificates of Analysis (CoA) for Certified Reference Materials (CRMs). Enables strict metrological traceability under ISO 17034 and ISO/IEC 17025. When executing a worksheet with CRM-dependent parameters (tests.for_certified_reference = true), the analyst selects active values from this table via SelectCrmDialog.tsx."));
+            entity.ToTable("reagent_supplier_lot_cert_tests", tb => tb.HasComment("Header/certificate-level traceability records for supplier Certified Reference Material (CRM) lots and analytical tests. Paired with reagent_supplier_lot_test_values for certified values and uncertainties."));
 
             entity.Property(e => e.ControlCodeId)
-                .ValueGeneratedNever()
-                .HasComment("Primary key and foreign key referencing public.control_codes(id). Identifies the supplier CRM reagent lot.")
+                .HasComment("Primary key and foreign key referencing public.reagent_supplier_lots(control_code_id). Identifies the supplier CRM reagent lot.")
                 .HasColumnName("control_code_id");
-            entity.Property(e => e.CoverageFactorK)
-                .HasComment("Coverage factor k stated on the certificate (typically 2.0 for approx. 95% confidence interval).")
-                .HasColumnName("coverage_factor_k");
             entity.Property(e => e.TestId)
                 .HasComment("Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA.")
                 .HasColumnName("test_id");
             entity.Property(e => e.TraceabilityStatement)
-                .HasComment("Formal metrological traceability text transcribed from the CoA (maximum 500 characters, e.g., 'Traceable to NIST SRM 84k').")
+                .HasComment("Formal metrological traceability text transcribed from the CoA (e.g., 'Traceable to NIST SRM 84k').")
                 .HasColumnName("traceability_statement");
+
+            entity.HasOne(d => d.ControlCode).WithMany(p => p.ReagentSupplierLotCertTests)
+                .HasForeignKey(d => d.ControlCodeId)
+                .HasConstraintName("reagent_supplier_lot_cert_tests_control_code_id_fkey");
+
+            entity.HasOne(d => d.Test).WithMany(p => p.ReagentSupplierLotCertTests)
+                .HasForeignKey(d => d.TestId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("reagent_supplier_lot_cert_tests_test_id_fkey");
+        });
+
+        modelBuilder.Entity<ReagentSupplierLotTestValue>(entity =>
+        {
+            entity.HasKey(e => new { e.ControlCodeId, e.TestId, e.Idx }).HasName("reagent_supplier_lot_test_values_pkey");
+
+            entity.ToTable("reagent_supplier_lot_test_values", tb => tb.HasComment("Certified reference parameter values (and replicates/entries via idx) transcribed from manufacturer Certificates of Analysis (CoA) for Certified Reference Materials (CRMs)."));
+
+            entity.Property(e => e.ControlCodeId)
+                .HasComment("Primary key and foreign key referencing public.control_codes(id). Identifies the supplier CRM reagent lot.")
+                .HasColumnName("control_code_id");
+            entity.Property(e => e.TestId)
+                .HasComment("Primary key and foreign key referencing public.tests(id). The analytical property or analyte certified on the supplier CoA.")
+                .HasColumnName("test_id");
+            entity.Property(e => e.Idx)
+                .HasComment("Primary key component. Zero-based entry or replicate index (defaults to 0) distinguishing multiple certified values for the same lot and test.")
+                .HasColumnName("idx");
+            entity.Property(e => e.CoverageFactorK)
+                .HasComment("Coverage factor k stated on the certificate (typically 2.0 for approx. 95% confidence interval).")
+                .HasColumnName("coverage_factor_k");
             entity.Property(e => e.UncertaintyValue)
                 .HasComment("Stated expanded measurement uncertainty U from the manufacturer certificate (e.g., 0.05).")
                 .HasColumnName("uncertainty_value");
@@ -1513,15 +1540,14 @@ public partial class QualityControlContext : DbContext
                 .HasComment("Certified reference numerical value stated on the manufacturer CoA (e.g., 99.98% purity, 0.1002 N titer).")
                 .HasColumnName("value");
 
-            entity.HasOne(d => d.ControlCode).WithOne(p => p.ReagentSupplierLotCertTest)
-                .HasForeignKey<ReagentSupplierLotCertTest>(d => d.ControlCodeId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("reagent_supplier_lot_cert_tests_control_code_id_fkey");
-
-            entity.HasOne(d => d.Test).WithMany(p => p.ReagentSupplierLotCertTests)
+            entity.HasOne(d => d.Test).WithMany(p => p.ReagentSupplierLotTestValues)
                 .HasForeignKey(d => d.TestId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("reagent_supplier_lot_cert_tests_test_id_fkey");
+                .HasConstraintName("reagent_supplier_lot_test_values_test_id_fkey");
+
+            entity.HasOne(d => d.ReagentSupplierLotCertTest).WithMany(p => p.ReagentSupplierLotTestValues)
+                .HasForeignKey(d => new { d.ControlCodeId, d.TestId })
+                .HasConstraintName("reagent_supplier_lot_test_values_cert_test_fkey");
         });
 
         modelBuilder.Entity<Reception>(entity =>

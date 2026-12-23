@@ -406,25 +406,44 @@ public class ReagentsService : IReagentsService
     public async Task<ReagentSupplierLotCertTestDto?> GetSupplierLotCertTest(long controlCodeId)
     {
         var ct = await _context.ReagentSupplierLotCertTests
+            .Include(ct => ct.ReagentSupplierLotTestValues)
             .Include(ct => ct.Test)
-            .ThenInclude(t => t.TestValues)
-            .ThenInclude(tv => tv.Unit)
+                .ThenInclude(t => t.TestValues)
+                    .ThenInclude(tv => tv.Unit)
             .FirstOrDefaultAsync(ct => ct.ControlCodeId == controlCodeId);
 
         if (ct == null) return null;
 
         var tv0 = ct.Test?.TestValues?.FirstOrDefault(tv => tv.KeyIdx == 0);
+        var values = ct.ReagentSupplierLotTestValues
+            .OrderBy(v => v.Idx)
+            .Select(v =>
+            {
+                var tv = ct.Test?.TestValues?.FirstOrDefault(t => t.KeyIdx == v.Idx);
+                return new ReagentSupplierLotTestValueDto
+                {
+                    Idx = v.Idx,
+                    Key = tv?.Key,
+                    Note = tv?.Note,
+                    TypeId = tv?.TypeId ?? 0,
+                    UnitName = tv?.Unit?.Name,
+                    Value = v.Value,
+                    UncertaintyValue = v.UncertaintyValue,
+                    CoverageFactorK = v.CoverageFactorK
+                };
+            })
+            .ToList();
+
         return new ReagentSupplierLotCertTestDto
         {
             ControlCodeId = ct.ControlCodeId,
             TestId = ct.TestId,
-            TestName = ct.Test.Name,
+            TestName = ct.Test!.Name,
             TestCode = ct.Test.Code,
+            StructureTypeId = ct.Test.StructureTypeId,
             UnitName = tv0?.Unit != null ? tv0.Unit.Name : null,
-            Value = ct.Value,
-            UncertaintyValue = ct.UncertaintyValue,
-            CoverageFactorK = ct.CoverageFactorK,
-            TraceabilityStatement = ct.TraceabilityStatement
+            TraceabilityStatement = ct.TraceabilityStatement,
+            Values = values
         };
     }
 
@@ -443,31 +462,99 @@ public class ReagentsService : IReagentsService
             throw new InvalidOperationException("Cannot modify cert test because supplier lot is readonly.");
         }
 
-        var test = await _context.Tests.FirstOrDefaultAsync(t => t.Id == dto.TestId);
+        var test = await _context.Tests
+            .Include(t => t.TestValues)
+            .FirstOrDefaultAsync(t => t.Id == dto.TestId);
+
         if (test == null || !test.ForCertifiedReference)
         {
             throw new ArgumentException("Selected test is not valid for certified reference.");
         }
 
+        if (dto.Values == null || dto.Values.Count == 0)
+        {
+            throw new ArgumentException("At least one test value is required.");
+        }
+
+        var validKeyIndices = test.TestValues.Select(tv => tv.KeyIdx).ToHashSet();
+        if (dto.Values.Select(v => v.Idx).Distinct().Count() != dto.Values.Count)
+        {
+            throw new ArgumentException("Duplicate index entries are not allowed.");
+        }
+
+        if (test.StructureTypeId == 3) // Dictionary
+        {
+            if (dto.Values.Count < 2)
+            {
+                throw new ArgumentException("Dictionary tests require at least 2 filled item values.");
+            }
+            if (dto.Values.Any(v => !validKeyIndices.Contains(v.Idx)))
+            {
+                throw new ArgumentException("One or more dictionary item indices are invalid for this test.");
+            }
+        }
+        else // Scalar or Array
+        {
+            if (dto.Values.Count != 1 || dto.Values[0].Idx != 0)
+            {
+                throw new ArgumentException("Scalar or array tests require exactly one value with idx 0.");
+            }
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        // Remove any existing cert tests for this lot with a different test_id (cascade deletes their values)
+        var otherCertTests = await _context.ReagentSupplierLotCertTests
+            .Where(ct => ct.ControlCodeId == controlCodeId && ct.TestId != dto.TestId)
+            .ToListAsync();
+
+        if (otherCertTests.Count > 0)
+        {
+            _context.ReagentSupplierLotCertTests.RemoveRange(otherCertTests);
+            await _context.SaveChangesAsync();
+        }
+
         var certTest = await _context.ReagentSupplierLotCertTests
-            .FirstOrDefaultAsync(ct => ct.ControlCodeId == controlCodeId);
+            .Include(ct => ct.ReagentSupplierLotTestValues)
+            .FirstOrDefaultAsync(ct => ct.ControlCodeId == controlCodeId && ct.TestId == dto.TestId);
 
         if (certTest == null)
         {
             certTest = new ReagentSupplierLotCertTest
             {
-                ControlCodeId = controlCodeId
+                ControlCodeId = controlCodeId,
+                TestId = dto.TestId,
+                TraceabilityStatement = dto.TraceabilityStatement
             };
             _context.ReagentSupplierLotCertTests.Add(certTest);
+            await _context.SaveChangesAsync();
+        }
+        else
+        {
+            certTest.TraceabilityStatement = dto.TraceabilityStatement;
+            if (certTest.ReagentSupplierLotTestValues.Count > 0)
+            {
+                _context.ReagentSupplierLotTestValues.RemoveRange(certTest.ReagentSupplierLotTestValues);
+                await _context.SaveChangesAsync();
+            }
         }
 
-        certTest.TestId = dto.TestId;
-        certTest.Value = dto.Value;
-        certTest.UncertaintyValue = dto.UncertaintyValue;
-        certTest.CoverageFactorK = dto.CoverageFactorK;
-        certTest.TraceabilityStatement = dto.TraceabilityStatement;
+        var newValues = dto.Values
+            .OrderBy(v => v.Idx)
+            .Select(v => new ReagentSupplierLotTestValue
+            {
+                ControlCodeId = controlCodeId,
+                TestId = dto.TestId,
+                Idx = v.Idx,
+                Value = v.Value,
+                UncertaintyValue = v.UncertaintyValue,
+                CoverageFactorK = v.CoverageFactorK
+            })
+            .ToList();
 
+        _context.ReagentSupplierLotTestValues.AddRange(newValues);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task DeleteSupplierLotCertTest(long controlCodeId)
@@ -485,12 +572,13 @@ public class ReagentsService : IReagentsService
             throw new InvalidOperationException("Cannot delete cert test because supplier lot is readonly.");
         }
 
-        var certTest = await _context.ReagentSupplierLotCertTests
-            .FirstOrDefaultAsync(ct => ct.ControlCodeId == controlCodeId);
+        var certTests = await _context.ReagentSupplierLotCertTests
+            .Where(ct => ct.ControlCodeId == controlCodeId)
+            .ToListAsync();
 
-        if (certTest != null)
+        if (certTests.Count > 0)
         {
-            _context.ReagentSupplierLotCertTests.Remove(certTest);
+            _context.ReagentSupplierLotCertTests.RemoveRange(certTests);
             await _context.SaveChangesAsync();
         }
     }

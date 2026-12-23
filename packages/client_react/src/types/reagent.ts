@@ -114,22 +114,37 @@ export interface UpdateProductionLotDto {
   ingredientControlCodeIds: number[];
 }
 
+export interface ReagentSupplierLotTestValueDto {
+  idx: number;
+  key?: string | null;
+  note?: string | null;
+  typeId: number;
+  unitName?: string | null;
+  value: number;
+  uncertaintyValue?: number | null;
+  coverageFactorK?: number | null;
+}
+
 export interface ReagentSupplierLotCertTestDto {
   controlCodeId: number;
   testId: number;
   testName: string;
   testCode: string;
+  structureTypeId: number;
   unitName?: string | null;
+  traceabilityStatement?: string | null;
+  values: ReagentSupplierLotTestValueDto[];
+}
+
+export interface UpsertReagentSupplierLotTestValueDto {
+  idx: number;
   value: number;
   uncertaintyValue?: number | null;
   coverageFactorK?: number | null;
-  traceabilityStatement?: string | null;
 }
 
 export interface UpsertReagentSupplierLotCertTestDto {
   testId: number;
-  value: number;
-  uncertaintyValue?: number | null;
-  coverageFactorK?: number | null;
   traceabilityStatement?: string | null;
+  values: UpsertReagentSupplierLotTestValueDto[];
 }
