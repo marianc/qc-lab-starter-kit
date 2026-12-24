@@ -72,6 +72,7 @@ export interface UpdateCertificateDto {
 export interface CertificateActionDto {
   commentsSubmitted: string | null;
   commentsCancelled: string | null;
+  selectedMeasurementIds?: number[];
 }
 
 export interface CertificateAnalysisDto {

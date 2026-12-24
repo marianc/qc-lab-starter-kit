@@ -46,6 +46,7 @@ const CertificateDetailView: React.FC<Props> = ({
   const [allTests, setAllTests] = useState<TestDto[]>(initialAllTests || []);
   const [currentUser, setCurrentUser] = useState<UserSessionDto | null>(initialUser || null);
   const [isQCPersonnel, setIsQCPersonnel] = useState(false);
+  const [selectedMeasurements, setSelectedMeasurements] = useState<Record<number, boolean>>({});
 
   const [showSpecificationOverlay, setShowSpecificationOverlay] = useState(false);
   const [selectedSpecificationId, setSelectedSpecificationId] = useState<number | null>(null);
@@ -65,6 +66,27 @@ const CertificateDetailView: React.FC<Props> = ({
       if (data) {
         const mat = await materialsService.getMaterial(data.materialId);
         setMaterialName(mat?.name || '');
+        setSelectedMeasurements(prev => {
+          const currentMeasurementIds = new Set(data.tests.map(t => t.measurementId));
+          const updated: Record<number, boolean> = {};
+
+          // Preserve present user checkbox selections
+          for (const [mIdStr, isSelected] of Object.entries(prev)) {
+            const mId = Number(mIdStr);
+            if (currentMeasurementIds.has(mId)) {
+              updated[mId] = isSelected;
+            }
+          }
+
+          // New measurements detected -> checked by default (true)
+          data.tests.forEach(t => {
+            if (updated[t.measurementId] === undefined) {
+              updated[t.measurementId] = true;
+            }
+          });
+
+          return updated;
+        });
       }
     } catch (err) {
       console.error('Error fetching certificate:', err);
@@ -102,10 +124,17 @@ const CertificateDetailView: React.FC<Props> = ({
     }
   };
 
+  const getSelectedMeasurementIds = () => {
+    if (!certificate) return [];
+    const uniqueMids = Array.from(new Set(certificate.tests.map(t => t.measurementId)));
+    return uniqueMids.filter(mId => selectedMeasurements[mId] !== false);
+  };
+
   const handleAnalyzeResults = async () => {
     if (!certificate) return;
     try {
-      const res = await certificatesService.analyzeResults(certificate.id);
+      const selectedIds = getSelectedMeasurementIds();
+      const res = await certificatesService.analyzeResults(certificate.id, selectedIds);
       if (certificate.isConformingSpec !== res.isConformingSpec) {
         await certificatesService.updateCertificate(certificate.id, { isConformingSpec: res.isConformingSpec });
       }
@@ -121,7 +150,8 @@ const CertificateDetailView: React.FC<Props> = ({
     await handleRefreshTests();
 
     try {
-      const res = await certificatesService.analyzeResults(certificate.id);
+      const selectedIds = getSelectedMeasurementIds();
+      const res = await certificatesService.analyzeResults(certificate.id, selectedIds);
       if (certificate.isConformingSpec !== res.isConformingSpec) {
         await certificatesService.updateCertificate(certificate.id, { isConformingSpec: res.isConformingSpec });
       }
@@ -160,7 +190,8 @@ const CertificateDetailView: React.FC<Props> = ({
     try {
       await certificatesService.submitCertificate(certificate.id, {
         commentsSubmitted: combinedComment,
-        commentsCancelled: null
+        commentsCancelled: null,
+        selectedMeasurementIds: getSelectedMeasurementIds()
       });
       setShowSubmitDialog(false);
       setShowConfirmReplace(false);
@@ -256,6 +287,20 @@ const CertificateDetailView: React.FC<Props> = ({
               Report #{test.reportId} {test.reportIsCancelled ? '!' : ''}
             </button>
           </td>
+          {!certificate.isSubmitted && (i === 0 || tests[i - 1].measurementId !== test.measurementId) && (
+            <td rowSpan={sameMeasurementCount} style={{ textAlign: 'center', verticalAlign: 'middle' }}>
+              <input 
+                type="checkbox"
+                checked={selectedMeasurements[test.measurementId] !== false}
+                onChange={(e) => {
+                  setSelectedMeasurements(prev => ({
+                    ...prev,
+                    [test.measurementId]: e.target.checked
+                  }));
+                }}
+              />
+            </td>
+          )}
         </tr>
       );
     }
@@ -353,6 +398,7 @@ const CertificateDetailView: React.FC<Props> = ({
                     <th>Test Count</th>
                     <th>Conforming</th>
                     <th>Source Report</th>
+                    {!certificate.isSubmitted && <th>Select</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -370,20 +416,22 @@ const CertificateDetailView: React.FC<Props> = ({
               )}
 
               <div className={styles.certificateActions}>
-                <div className={styles.actionSection}>
-                  <button 
-                    onClick={async () => {
-                      try {
-                        await certificatesService.downloadPdf(certificate.id);
-                      } catch (err: any) {
-                        setErrorMessage(err.message || 'Failed to generate PDF report');
-                      }
-                    }} 
-                    className="action-button secondary"
-                  >
-                    Print to PDF
-                  </button>
-                </div>
+                {certificate.isSubmitted && (
+                  <div className={styles.actionSection}>
+                    <button 
+                      onClick={async () => {
+                        try {
+                          await certificatesService.downloadPdf(certificate.id);
+                        } catch (err: any) {
+                          setErrorMessage(err.message || 'Failed to generate PDF report');
+                        }
+                      }} 
+                      className="action-button secondary"
+                    >
+                      Print to PDF
+                    </button>
+                  </div>
+                )}
                 {isQCPersonnel && (
                   <>
                     {!certificate.isSubmitted ? (

@@ -277,7 +277,8 @@ namespace QCLab
             apiGroup.MapPost("/certificates/generate", ([FromBody] GenerateCertificateDto dto, ICertificatesService s, HttpContext httpContext) => s.GenerateCertificate(dto, AuthUtils.GetCurrentUserId(httpContext))).RequireQcPers();
             apiGroup.MapPut("/certificates/{id}", (long id, [FromBody] UpdateCertificateDto dto, ICertificatesService s) => s.UpdateCertificate(id, dto)).RequireQcPers();
             apiGroup.MapPut("/certificates/{id}/refresh_tests", (long id, ICertificatesService s) => s.RefreshTests(id)).RequireQcPers();
-            apiGroup.MapGet("/certificates/{id}/analyze_results", (long id, ICertificatesService s) => s.AnalyzeResults(id));
+            apiGroup.MapPost("/certificates/{id}/analyze_results", async (long id, [FromBody] CertificateSelectionRequestDto? dto, ICertificatesService s) => 
+                await s.AnalyzeResults(id, dto?.SelectedMeasurementIds));
             apiGroup.MapPut("/certificates/{id}/submit", async (long id, [FromBody] CertificateActionDto dto, ICertificatesService s, HttpContext httpContext) =>
             {
                 long userId = QCLab.Utils.AuthUtils.GetCurrentUserId(httpContext);

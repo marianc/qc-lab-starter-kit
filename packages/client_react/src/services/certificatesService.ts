@@ -44,8 +44,8 @@ const certificatesService = {
     await apiClient.put(`/api/certificates/${id}/refresh_tests`);
   },
 
-  analyzeResults: async (id: number): Promise<CertificateAnalysisDto> => {
-    const response = await apiClient.get<CertificateAnalysisDto>(`/api/certificates/${id}/analyze_results`);
+  analyzeResults: async (id: number, selectedMeasurementIds?: number[]): Promise<CertificateAnalysisDto> => {
+    const response = await apiClient.post<CertificateAnalysisDto>(`/api/certificates/${id}/analyze_results`, { selectedMeasurementIds });
     return response.data;
   },
 

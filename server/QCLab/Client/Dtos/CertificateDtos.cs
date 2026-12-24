@@ -81,6 +81,12 @@ public class CertificateActionDto
 {
     public string? CommentsSubmitted { get; set; }
     public string? CommentsCancelled { get; set; }
+    public List<long>? SelectedMeasurementIds { get; set; }
+}
+
+public class CertificateSelectionRequestDto
+{
+    public List<long>? SelectedMeasurementIds { get; set; }
 }
 
 public class CertificateAnalysisDto
