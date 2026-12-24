@@ -20,7 +20,7 @@ const NotificationDialog: React.FC<Props> = ({
         <h3>{title}</h3>
       </DialogHeader>
       <DialogContent>
-        {typeof message === 'string' ? <p>{message}</p> : message}
+        {typeof message === 'string' ? <p style={{ whiteSpace: 'pre-wrap' }}>{message}</p> : message}
       </DialogContent>
       <DialogFooter>
         <button onClick={onClose} className="action-button primary">OK</button>

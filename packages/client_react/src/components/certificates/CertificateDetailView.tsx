@@ -119,7 +119,24 @@ const CertificateDetailView: React.FC<Props> = ({
   const handleSubmitClick = async () => {
     if (!certificate) return;
     await handleRefreshTests();
-    await handleAnalyzeResults();
+
+    try {
+      const res = await certificatesService.analyzeResults(certificate.id);
+      if (certificate.isConformingSpec !== res.isConformingSpec) {
+        await certificatesService.updateCertificate(certificate.id, { isConformingSpec: res.isConformingSpec });
+      }
+      await fetchCertificate();
+      setAnalysisResultMessage(res.analysisResult);
+
+      if (!res.isCertificateValid) {
+        setErrorMessage(res.analysisResult || 'Certificate is not valid for submission.');
+        return;
+      }
+    } catch (err: any) {
+      console.error('Error analyzing results:', err);
+      setErrorMessage(err.message || 'Error analyzing certificate results');
+      return;
+    }
 
     try {
       const hasExisting = await certificatesService.hasExistingValidCertificates(certificate.id);

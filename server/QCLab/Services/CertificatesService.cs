@@ -596,26 +596,57 @@ public class CertificatesService : ICertificatesService
     // GET /certificates/{id}/analyze_results
     public async Task<CertificateAnalysisDto> AnalyzeResults(long id)
     {
-        var certificate = await _context.Certificates.FindAsync(id);
+        var certificate = await _context.Certificates
+            .Include(c => c.ControlCode)
+                .ThenInclude(cc => cc.Material)
+            .Include(c => c.CertificateTests)
+                .ThenInclude(ct => ct.Test)
+                    .ThenInclude(t => t.TestValues)
+            .FirstOrDefaultAsync(c => c.Id == id);
+
         if (certificate == null) throw new ArgumentException("Certificate not found");
 
-        var nonConformingSpecCount = await _context.CertificateTests.CountAsync(ct => ct.CertificateId == id && !ct.IsConformingSpec);
-        var nonConformingUncertaintyCount = await _context.CertificateTests.CountAsync(ct => ct.CertificateId == id && !ct.IsConformingUncertainty);
+        var nonConformingSpecCount = certificate.CertificateTests.Count(ct => !ct.IsConformingSpec);
+        var nonConformingUncertaintyCount = certificate.CertificateTests.Count(ct => !ct.IsConformingUncertainty);
 
         var specTests = await _context.SpecTests.Where(st => st.SpecId == certificate.SpecId).ToListAsync();
         var mandatoryTestIds = specTests.Where(st => st.TestFrequency > 0).Select(st => st.TestId).ToHashSet();
 
-        var certTestIds = await _context.CertificateTests
-            .Where(ct => ct.CertificateId == id)
-            .Select(ct => ct.TestId)
-            .ToListAsync();
+        var certTestIds = certificate.CertificateTests.Select(ct => ct.TestId).ToList();
         var certTestIdsSet = new HashSet<long>(certTestIds);
 
         var missingTestIds = mandatoryTestIds.Where(tid => !certTestIdsSet.Contains(tid)).ToList();
 
+        // CRM reagent validation rule: is_reagent = true and is_certified_reference = true -> check for duplicate certified test entries (count > 1 per TestId, Idx)
+        var material = certificate.ControlCode?.Material;
+        bool hasCertifiedReferenceDuplicate = false;
+        var duplicateCertifiedTestNames = new List<string>();
+
+        if (material != null && material.IsReagent && material.IsCertifiedReference)
+        {
+            var certifiedRefDuplicates = certificate.CertificateTests
+                .Where(ct => ct.Test != null && ct.Test.ForCertifiedReference)
+                .GroupBy(ct => new { ct.TestId, ct.Idx })
+                .Select(g => new { 
+                    TestId = g.Key.TestId, 
+                    Idx = g.Key.Idx, 
+                    Count = g.Count(),
+                    TestName = g.First().Test.StructureTypeId == 3 ? g.First().Test.GetFormattedName((int)g.Key.Idx) : g.First().Test.Name 
+                })
+                .Where(x => x.Count > 1)
+                .ToList();
+
+            if (certifiedRefDuplicates.Count > 0)
+            {
+                hasCertifiedReferenceDuplicate = true;
+                duplicateCertifiedTestNames = certifiedRefDuplicates.Select(t => t.TestName).ToList();
+            }
+        }
+
         string analysisResult;
-        bool isConformingSpec = nonConformingSpecCount == 0 && missingTestIds.Count == 0;
+        bool isConformingSpec = nonConformingSpecCount == 0 && missingTestIds.Count == 0 && !hasCertifiedReferenceDuplicate;
         bool isConformingUncertainty = nonConformingUncertaintyCount == 0;
+        bool isCertificateValid = missingTestIds.Count == 0 && !hasCertifiedReferenceDuplicate;
 
         if (isConformingSpec && isConformingUncertainty)
         {
@@ -627,7 +658,11 @@ public class CertificatesService : ICertificatesService
         }
         else
         {
-            analysisResult = $"{nonConformingSpecCount} of testing results are out of specification";
+            var messages = new List<string>();
+            if (nonConformingSpecCount > 0)
+            {
+                messages.Add($"{nonConformingSpecCount} of testing results are out of specification");
+            }
             if (missingTestIds.Count > 0)
             {
                 var missingTests = await _context.Tests
@@ -635,15 +670,22 @@ public class CertificatesService : ICertificatesService
                     .Select(t => t.Name)
                     .ToListAsync();
                 
-                analysisResult += "\nMissing tests:\n" + string.Join("\n", missingTests);
+                messages.Add("Missing tests:\n" + string.Join("\n", missingTests));
             }
+            if (hasCertifiedReferenceDuplicate)
+            {
+                messages.Add("Duplicate certified tests found for CRM reagent (maximum 1 allowed):\n" + string.Join("\n", duplicateCertifiedTestNames.Select(n => $"- {n}")));
+            }
+
+            analysisResult = string.Join("\n\n", messages);
         }
 
         return new CertificateAnalysisDto 
         { 
             AnalysisResult = analysisResult, 
             IsConformingSpec = isConformingSpec,
-            IsConformingUncertainty = isConformingUncertainty
+            IsConformingUncertainty = isConformingUncertainty,
+            IsCertificateValid = isCertificateValid
         };
     }
 
@@ -766,6 +808,7 @@ public class CertificatesService : ICertificatesService
         string analysisResult;
         bool isConformingSpecOverall = nonConformingSpecCount == 0 && missingTestIds.Count == 0;
         bool isConformingUncertaintyOverall = nonConformingUncertaintyCount == 0;
+        bool isCertificateValidOverall = missingTestIds.Count == 0;
 
         if (isConformingSpecOverall && isConformingUncertaintyOverall)
         {
@@ -793,7 +836,8 @@ public class CertificatesService : ICertificatesService
         { 
             AnalysisResult = analysisResult, 
             IsConformingSpec = isConformingSpecOverall,
-            IsConformingUncertainty = isConformingUncertaintyOverall
+            IsConformingUncertainty = isConformingUncertaintyOverall,
+            IsCertificateValid = isCertificateValidOverall
         };
     }
 
@@ -842,6 +886,11 @@ public class CertificatesService : ICertificatesService
             var analysis = await AnalyzeResults(id);
             certificate.IsConformingSpec = analysis.IsConformingSpec;
             certificate.IsConformingUncertainty = analysis.IsConformingUncertainty;
+
+            if (!analysis.IsCertificateValid)
+            {
+                throw new InvalidOperationException($"Cannot issue certificate because it is not valid:\n{analysis.AnalysisResult}");
+            }
 
             await _context.SaveChangesAsync();
 

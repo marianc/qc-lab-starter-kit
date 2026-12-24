@@ -88,6 +88,7 @@ public class CertificateAnalysisDto
     public string AnalysisResult { get; set; } = string.Empty;
     public bool IsConformingSpec { get; set; }
     public bool IsConformingUncertainty { get; set; } = true;
+    public bool IsCertificateValid { get; set; } = true;
 }
 
 public class CertTestColumnDto

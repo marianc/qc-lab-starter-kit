@@ -78,6 +78,7 @@ export interface CertificateAnalysisDto {
   analysisResult: string;
   isConformingSpec: boolean;
   isConformingUncertainty: boolean;
+  isCertificateValid: boolean;
 }
 
 export interface CertificationStatusDto {
