@@ -5,3 +5,52 @@
 .mt15 {
   margin-top: 1.5rem;
 }
+
+.crmRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crmInputWrap {
+  flex: 1;
+}
+
+.readonlyRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.readonlyValue {
+  margin: 0;
+}
+
+.dictionaryGroup {
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 6px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  background-color: var(--bg-secondary, #f8fafc);
+}
+
+.dictionaryGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.dictionaryGroupTitle {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-color, #1e293b);
+}
+
+.dictionaryGroupItems {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

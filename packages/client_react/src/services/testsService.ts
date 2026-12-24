@@ -88,8 +88,11 @@ const testsService = {
     return (response.data || []).map(adaptTestFromApi);
   },
 
-  async getCertifiedReferenceValues(testId: number): Promise<CrmValueItemDto[]> {
-    const response = await apiClient.get<CrmValueItemDto[]>(`api/tests/${testId}/certified_reference_values`);
+  async getCertifiedReferenceValues(testId: number, requiredIdx?: number[]): Promise<CrmValueItemDto[]> {
+    const query = requiredIdx && requiredIdx.length > 0
+      ? `?requiredIdx=${encodeURIComponent(requiredIdx.join(','))}`
+      : '';
+    const response = await apiClient.get<CrmValueItemDto[]>(`api/tests/${testId}/certified_reference_values${query}`);
     return response.data;
   },
 

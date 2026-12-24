@@ -874,7 +874,21 @@ namespace QCLab
             apiGroup.MapGet("/tests", (ITestsService s) => s.GetAllTests());
             apiGroup.MapGet("/tests/certified_ids", (ITestsService s) => s.GetCertifiedTestIds());
             apiGroup.MapGet("/tests/certified_reference", (ITestsService s) => s.GetCertifiedReferenceTests());
-            apiGroup.MapGet("/tests/{id}/certified_reference_values", (long id, ITestsService s) => s.GetCertifiedReferenceValues(id));
+            apiGroup.MapGet("/tests/{id}/certified_reference_values", (long id, string? requiredIdx, ITestsService s) =>
+            {
+                int[]? parsedIndices = null;
+                if (!string.IsNullOrWhiteSpace(requiredIdx))
+                {
+                    parsedIndices = requiredIdx
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(part => int.TryParse(part, out var v) ? (int?)v : null)
+                        .Where(v => v.HasValue)
+                        .Select(v => v!.Value)
+                        .Distinct()
+                        .ToArray();
+                }
+                return s.GetCertifiedReferenceValues(id, parsedIndices);
+            });
             apiGroup.MapGet("/tests/check_code_uniqueness", (ITestsService s, string code, long? id) => s.CheckCodeUniqueness(code, id).ContinueWith(t => new { is_unique = t.Result }));
             apiGroup.MapGet("/tests/{id}", (long id, ITestsService s) => s.GetTest(id));
             apiGroup.MapPost("/tests", ([FromBody] CreateTestDto dto, ITestsService s) => s.CreateTest(dto)).RequireQcPers();

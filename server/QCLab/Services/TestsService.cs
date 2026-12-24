@@ -91,14 +91,57 @@ public class TestsService : ITestsService
         return tests.Select(MapTestToDto).ToList();
     }
 
-    public async Task<List<CertifiedReferenceValueDto>> GetCertifiedReferenceValues(long testId)
+    public async Task<List<CertifiedReferenceValueDto>> GetCertifiedReferenceValues(long testId, int[]? requiredIndices = null)
     {
-        var test = await _context.Tests.FindAsync(testId);
+        var test = await _context.Tests
+            .Include(t => t.TestValues)
+            .FirstOrDefaultAsync(t => t.Id == testId);
+
         if (test == null || !test.ForCertifiedReference)
         {
             return new List<CertifiedReferenceValueDto>();
         }
 
+        // Only materials marked as reagent & certified reference with this test applicable in material_tests
+        var eligibleMaterialIds = await _context.Materials
+            .Where(m => m.IsReagent && m.IsCertifiedReference && m.Tests.Any(t => t.Id == testId))
+            .Select(m => m.Id)
+            .ToListAsync();
+
+        if (eligibleMaterialIds.Count == 0)
+        {
+            return new List<CertifiedReferenceValueDto>();
+        }
+
+        var requiredSet = new HashSet<int>();
+        if (test.StructureTypeId == 3) // Dictionary
+        {
+            if (requiredIndices != null && requiredIndices.Length > 0)
+            {
+                foreach (var idx in requiredIndices)
+                {
+                    requiredSet.Add(idx);
+                }
+            }
+            else
+            {
+                foreach (var tv in test.TestValues)
+                {
+                    requiredSet.Add(tv.KeyIdx);
+                }
+            }
+        }
+        else
+        {
+            requiredSet.Add(0);
+        }
+
+        if (requiredSet.Count == 0)
+        {
+            return new List<CertifiedReferenceValueDto>();
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
         var result = new List<CertifiedReferenceValueDto>();
 
         // 1. From reagent_supplier_lot_test_values (Source = "Supplier")
@@ -108,20 +151,40 @@ public class TestsService : ITestsService
                     .ThenInclude(sl => sl.ControlCode)
                         .ThenInclude(rl => rl.ControlCode)
                             .ThenInclude(cc => cc.Material)
-            .Where(rs => rs.TestId == testId && rs.Idx == 0 && rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ControlCode.Material.IsCertifiedReference)
+            .Where(rs =>
+                rs.TestId == testId &&
+                eligibleMaterialIds.Contains(rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ControlCode.MaterialId) &&
+                rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.StatusId == 2 &&
+                rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ExpirationDate >= today)
             .ToListAsync();
 
-        foreach (var rs in supplierLotTestValues)
+        foreach (var group in supplierLotTestValues.GroupBy(rs => rs.ControlCodeId))
         {
+            var valuesMap = group
+                .GroupBy(v => v.Idx)
+                .ToDictionary(g => g.Key, g => g.First().Value);
+
+            if (!requiredSet.All(idx => valuesMap.ContainsKey(idx)))
+            {
+                continue;
+            }
+
+            var first = group.First();
+            var reagentLot = first.ReagentSupplierLotCertTest.ControlCode.ControlCode;
+            var controlCode = reagentLot.ControlCode;
+            var primaryIdx = valuesMap.ContainsKey(0) ? 0 : requiredSet.OrderBy(i => i).First();
+
             result.Add(new CertifiedReferenceValueDto
             {
-                MaterialName = rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ControlCode.Material.Name,
-                LotCode = rs.ReagentSupplierLotCertTest.ControlCode.ControlCode.ControlCode.Code,
+                MaterialName = controlCode.Material.Name,
+                LotCode = controlCode.Code,
                 Source = "Supplier",
-                Value = rs.Value,
+                ExpirationDate = reagentLot.ExpirationDate,
+                Value = valuesMap[primaryIdx],
+                Values = valuesMap,
                 CertificateId = null,
-                ControlCodeId = rs.ControlCodeId,
-                TestId = rs.TestId
+                ControlCodeId = first.ControlCodeId,
+                TestId = testId
             });
         }
 
@@ -130,24 +193,52 @@ public class TestsService : ITestsService
             .Include(ct => ct.Certificate)
                 .ThenInclude(c => c.ControlCode)
                     .ThenInclude(cc => cc.Material)
-            .Where(ct => ct.TestId == testId && !ct.Certificate.IsCancelled && ct.Certificate.ControlCode.Material.IsCertifiedReference)
+            .Include(ct => ct.Certificate)
+                .ThenInclude(c => c.ControlCode)
+                    .ThenInclude(cc => cc.ReagentLot)
+            .Where(ct =>
+                ct.TestId == testId &&
+                !ct.Certificate.IsCancelled &&
+                eligibleMaterialIds.Contains(ct.Certificate.ControlCode.MaterialId) &&
+                ct.Certificate.ControlCode.ReagentLot != null &&
+                ct.Certificate.ControlCode.ReagentLot.StatusId == 2 &&
+                ct.Certificate.ControlCode.ReagentLot.ExpirationDate >= today)
             .ToListAsync();
 
-        foreach (var ct in certTests)
+        foreach (var group in certTests.GroupBy(ct => ct.CertificateId))
         {
+            var valuesMap = group
+                .GroupBy(v => v.Idx)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ReportId).First().Value);
+
+            if (!requiredSet.All(idx => valuesMap.ContainsKey(idx)))
+            {
+                continue;
+            }
+
+            var first = group.First();
+            var controlCode = first.Certificate.ControlCode;
+            var reagentLot = controlCode.ReagentLot!;
+            var primaryIdx = valuesMap.ContainsKey(0) ? 0 : requiredSet.OrderBy(i => i).First();
+
             result.Add(new CertifiedReferenceValueDto
             {
-                MaterialName = ct.Certificate.ControlCode.Material.Name,
-                LotCode = ct.Certificate.ControlCode.Code,
+                MaterialName = controlCode.Material.Name,
+                LotCode = controlCode.Code,
                 Source = "Cert",
-                Value = ct.Value,
-                CertificateId = ct.CertificateId,
+                ExpirationDate = reagentLot.ExpirationDate,
+                Value = valuesMap[primaryIdx],
+                Values = valuesMap,
+                CertificateId = first.CertificateId,
                 ControlCodeId = null,
-                TestId = ct.TestId
+                TestId = testId
             });
         }
 
-        return result;
+        return result
+            .OrderBy(r => r.MaterialName)
+            .ThenBy(r => r.LotCode)
+            .ToList();
     }
 
     // GET /tests/check_code_uniqueness

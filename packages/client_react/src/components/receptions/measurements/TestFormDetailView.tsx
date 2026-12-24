@@ -82,16 +82,24 @@ const TestFormDetailView: React.FC<Props> = ({
   
   const [crmSelections, setCrmSelections] = useState<Record<string, CrmSelectionDto>>({});
   const [showCrmDialog, setShowCrmDialog] = useState(false);
-  const [activeCrmParam, setActiveCrmParam] = useState<FormParamValueDto | null>(null);
+  const [activeCrmParams, setActiveCrmParams] = useState<FormParamValueDto[]>([]);
+  const [activeCrmTest, setActiveCrmTest] = useState<TestDto | null>(null);
   const [crmValues, setCrmValues] = useState<CrmValueItemDto[]>([]);
   const [crmLoading, setCrmLoading] = useState(false);
 
-  const openCrmDialog = async (param: FormParamValueDto) => {
-    setActiveCrmParam(param);
+  const openCrmDialog = async (params: FormParamValueDto[], test: TestDto | null) => {
+    if (params.length === 0) return;
+    const primary = params[0];
+    setActiveCrmParams(params);
+    setActiveCrmTest(test);
     setShowCrmDialog(true);
     setCrmLoading(true);
     try {
-      const values = await testsService.getCertifiedReferenceValues(param.testId);
+      const requiredIdx =
+        test?.structureTypeId === 3
+          ? params.map(p => p.keyIdx ?? 0)
+          : undefined;
+      const values = await testsService.getCertifiedReferenceValues(primary.testId, requiredIdx);
       setCrmValues(values);
     } catch (err) {
       console.error('Failed to load certified reference values:', err);
@@ -102,34 +110,84 @@ const TestFormDetailView: React.FC<Props> = ({
   };
 
   const handleSelectCrmValue = (item: CrmValueItemDto) => {
-    if (!activeCrmParam) return;
-    const test = allTests.find(t => t.id === activeCrmParam.testId);
-    const isDict = test?.structureTypeId === 3;
-    const tv = isDict ? test.testValues?.find(v => v.keyIdx === activeCrmParam.keyIdx) : null;
-    const dictKey = tv?.key || (isDict ? `k${activeCrmParam.keyIdx}` : null);
+    if (activeCrmParams.length === 0) return;
+    const primary = activeCrmParams[0];
+    const isDict = activeCrmTest?.structureTypeId === 3;
 
-    if (isDict && dictKey) {
-      setFormData(prev => ({
-        ...prev,
-        [activeCrmParam.code]: {
-          ...(prev[activeCrmParam.code] || {}),
-          [dictKey]: item.value
-        }
-      }));
+    if (isDict && activeCrmTest) {
+      setFormData(prev => {
+        const updatedDict: Record<string, unknown> = { ...(prev[primary.code] || {}) };
+        activeCrmParams.forEach(p => {
+          const keyIdx = p.keyIdx ?? 0;
+          const tv = activeCrmTest.testValues?.find(v => v.keyIdx === keyIdx);
+          const dictKey = tv?.key || `k${keyIdx}`;
+          const rawVal =
+            item.values && item.values[String(keyIdx)] !== undefined
+              ? item.values[String(keyIdx)]
+              : null;
+          updatedDict[dictKey] = rawVal;
+        });
+        return {
+          ...prev,
+          [primary.code]: updatedDict
+        };
+      });
     } else {
-      handleFormChange(activeCrmParam.code, item.value);
+      const rawVal =
+        item.values && item.values['0'] !== undefined
+          ? item.values['0']
+          : item.value;
+      handleFormChange(primary.code, rawVal);
     }
 
     setCrmSelections(prev => ({
       ...prev,
-      [activeCrmParam.code]: {
-        certifiedReferenceCertificateId: item.certificateId ?? null,
-        certifiedReferenceControlCodeId: item.controlCodeId ?? null,
+      [primary.code]: {
+        certifiedReferenceCertificateId: item.source === 'Cert' ? (item.certificateId ?? null) : null,
+        certifiedReferenceControlCodeId: item.source === 'Supplier' ? (item.controlCodeId ?? null) : null,
         lotCode: item.lotCode,
         source: item.source
       }
     }));
     setShowCrmDialog(false);
+  };
+
+  const renderCrmSourceButton = (code: string) => {
+    const selection = crmSelections[code];
+    if (!selection) return null;
+    if (selection.certifiedReferenceCertificateId) {
+      return (
+        <button
+          type="button"
+          onClick={() => setSelectedCertificateId(selection.certifiedReferenceCertificateId!)}
+          className="action-button secondary small-button"
+        >
+          Certificate #{selection.certifiedReferenceCertificateId}
+        </button>
+      );
+    }
+    if (selection.certifiedReferenceControlCodeId) {
+      const lotLabel = selection.lotCode
+        ? `Supplier Lot ${selection.lotCode}`
+        : `Supplier Lot ${selection.certifiedReferenceControlCodeId}`;
+      return (
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              const lot = await reagentsService.getReagentLot(selection.certifiedReferenceControlCodeId!);
+              setSelectedSupplierLot({ controlCodeId: lot.controlCodeId, reagentId: lot.materialId });
+            } catch (err) {
+              console.error('Failed to fetch supplier lot for CRM detail view', err);
+            }
+          }}
+          className="action-button secondary small-button"
+        >
+          {lotLabel}
+        </button>
+      );
+    }
+    return null;
   };
 
   useEffect(() => {
@@ -286,6 +344,39 @@ const TestFormDetailView: React.FC<Props> = ({
   };
 
   const nonArrayParams = useMemo(() => formParamValues.filter(p => p.structureTypeId !== 2), [formParamValues]);
+  const nonArrayEntries = useMemo(() => {
+    type Entry =
+      | { kind: 'single'; param: FormParamValueDto; test: TestDto | null }
+      | { kind: 'dictionary'; testId: number; code: string; test: TestDto; params: FormParamValueDto[] };
+
+    const entries: Entry[] = [];
+    const dictMap = new Map<string, { kind: 'dictionary'; testId: number; code: string; test: TestDto; params: FormParamValueDto[] }>();
+
+    nonArrayParams.forEach(param => {
+      const test = allTests.find(t => t.id === param.testId) ?? null;
+      if (test && test.structureTypeId === 3) {
+        const groupKey = `${param.testId}:${param.code}`;
+        const existing = dictMap.get(groupKey);
+        if (existing) {
+          existing.params.push(param);
+        } else {
+          const group: { kind: 'dictionary'; testId: number; code: string; test: TestDto; params: FormParamValueDto[] } = {
+            kind: 'dictionary',
+            testId: param.testId,
+            code: param.code,
+            test,
+            params: [param]
+          };
+          dictMap.set(groupKey, group);
+          entries.push(group);
+        }
+      } else {
+        entries.push({ kind: 'single', param, test });
+      }
+    });
+
+    return entries;
+  }, [nonArrayParams, allTests]);
   const standaloneArrayParams = useMemo(() => formParamValues.filter(p => p.structureTypeId === 2 && !p.codeRelatedArrays), [formParamValues]);
   const groupedArrayParams = useMemo(() => {
     const groups: Record<string, FormParamValueDto[]> = {};
@@ -561,8 +652,46 @@ const TestFormDetailView: React.FC<Props> = ({
           </DetailContainer>
 
           <h2>Form Data</h2>
-          {nonArrayParams.map(param => {
-            const test = allTests.find(t => t.id === param.testId);
+          {nonArrayEntries.map(entry => {
+            if (entry.kind === 'dictionary') {
+              const isCrm = entry.test.forCertifiedReference;
+              return (
+                <div key={`dict-${entry.testId}-${entry.code}`} className={styles.dictionaryGroup}>
+                  <div className={styles.dictionaryGroupHeader}>
+                    <h3 className={styles.dictionaryGroupTitle}>{entry.test.name}</h3>
+                    {isCrm && (
+                      measurement.isReadonly ? (
+                        renderCrmSourceButton(entry.code)
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openCrmDialog(entry.params, entry.test)}
+                          className="action-button secondary"
+                        >
+                          Get Value
+                        </button>
+                      )
+                    )}
+                  </div>
+                  <div className={styles.dictionaryGroupItems}>
+                    {entry.params.map(param => (
+                      <div key={`${param.testId}-${param.keyIdx ?? 0}`} className="form-group">
+                        <label htmlFor={`${param.code}-${param.keyIdx ?? 0}`}>
+                          {formatTestLabelWithUnit(entry.test, param.keyIdx ?? 0, param.name, param.unitName)}
+                        </label>
+                        {measurement.isReadonly ? (
+                          <p className={styles.readonlyValue}>{getDisplayValue(param, formData[param.code])}</p>
+                        ) : (
+                          renderControl(param, Boolean(isCrm))
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+
+            const { param, test } = entry;
             const isCrm = test?.forCertifiedReference;
             return (
               <div key={`${param.testId}-${param.keyIdx ?? 0}`} className="form-group">
@@ -570,53 +699,19 @@ const TestFormDetailView: React.FC<Props> = ({
                   {formatTestLabelWithUnit(test, param.keyIdx ?? 0, param.name, param.unitName)}
                 </label>
                 {measurement.isReadonly ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <p style={{ margin: 0 }}>{getDisplayValue(param, formData[param.code])}</p>
-                    {isCrm && (() => {
-                      const selection = crmSelections[param.code];
-                      if (!selection) return null;
-                      if (selection.certifiedReferenceCertificateId) {
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCertificateId(selection.certifiedReferenceCertificateId!)}
-                            className="action-button secondary small-button"
-                          >
-                            Certificate #{selection.certifiedReferenceCertificateId}
-                          </button>
-                        );
-                      }
-                      if (selection.certifiedReferenceControlCodeId) {
-                        const lotLabel = selection.lotCode ? `Supplier Lot ${selection.lotCode}` : `Supplier Lot ${selection.certifiedReferenceControlCodeId}`;
-                        return (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                const lot = await reagentsService.getReagentLot(selection.certifiedReferenceControlCodeId!);
-                                setSelectedSupplierLot({ controlCodeId: lot.controlCodeId, reagentId: lot.materialId });
-                              } catch (err) {
-                                console.error('Failed to fetch supplier lot for CRM detail view', err);
-                              }
-                            }}
-                            className="action-button secondary small-button"
-                          >
-                            {lotLabel}
-                          </button>
-                        );
-                      }
-                      return null;
-                    })()}
+                  <div className={styles.readonlyRow}>
+                    <p className={styles.readonlyValue}>{getDisplayValue(param, formData[param.code])}</p>
+                    {isCrm && renderCrmSourceButton(param.code)}
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ flex: 1 }}>
+                  <div className={styles.crmRow}>
+                    <div className={styles.crmInputWrap}>
                       {renderControl(param, Boolean(isCrm))}
                     </div>
                     {isCrm && (
-                      <button 
-                        type="button" 
-                        onClick={() => openCrmDialog(param)} 
+                      <button
+                        type="button"
+                        onClick={() => openCrmDialog([param], test)}
                         className="action-button secondary"
                       >
                         Get Value
@@ -772,7 +867,8 @@ const TestFormDetailView: React.FC<Props> = ({
 
         <SelectCrmDialog
           open={showCrmDialog}
-          activeCrmParam={activeCrmParam}
+          activeCrmParams={activeCrmParams}
+          activeCrmTest={activeCrmTest}
           crmLoading={crmLoading}
           crmValues={crmValues}
           crmSelections={crmSelections}

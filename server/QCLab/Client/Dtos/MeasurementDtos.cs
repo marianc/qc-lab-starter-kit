@@ -64,7 +64,9 @@ public class CertifiedReferenceValueDto
     public required string MaterialName { get; set; }
     public required string LotCode { get; set; }
     public required string Source { get; set; }
+    public DateOnly ExpirationDate { get; set; }
     public decimal Value { get; set; }
+    public Dictionary<int, decimal> Values { get; set; } = new();
     public long? CertificateId { get; set; }
     public long? ControlCodeId { get; set; }
     public long TestId { get; set; }

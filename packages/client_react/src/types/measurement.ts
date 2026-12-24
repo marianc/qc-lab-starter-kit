@@ -58,7 +58,9 @@ export interface CrmValueItemDto {
   materialName: string;
   lotCode: string;
   source: 'Cert' | 'Supplier';
-  value: any;
+  expirationDate?: string;
+  value: number;
+  values?: Record<string, number>;
   certificateId?: number | null;
   controlCodeId?: number | null;
   testId: number;

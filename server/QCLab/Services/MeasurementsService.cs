@@ -991,8 +991,16 @@ public class MeasurementsService : IMeasurementsService
                 }
                 if (crmSelections != null && crmSelections.TryGetValue(formParam.Code, out var crmSel))
                 {
-                    certId = crmSel?.CertifiedReferenceCertificateId;
-                    controlCodeId = crmSel?.CertifiedReferenceControlCodeId;
+                    if (crmSel?.CertifiedReferenceCertificateId.HasValue == true)
+                    {
+                        certId = crmSel.CertifiedReferenceCertificateId;
+                        controlCodeId = null;
+                    }
+                    else if (crmSel?.CertifiedReferenceControlCodeId.HasValue == true)
+                    {
+                        certId = null;
+                        controlCodeId = crmSel.CertifiedReferenceControlCodeId;
+                    }
                 }
             }
             targetItems.Add((item.TestId, item.Idx, item.Value, isConforming, certId, controlCodeId));
@@ -1012,8 +1020,16 @@ public class MeasurementsService : IMeasurementsService
                 }
                 if (crmSelections != null && crmSelections.TryGetValue(formParam.Code, out var crmSel))
                 {
-                    certId = crmSel?.CertifiedReferenceCertificateId;
-                    controlCodeId = crmSel?.CertifiedReferenceControlCodeId;
+                    if (crmSel?.CertifiedReferenceCertificateId.HasValue == true)
+                    {
+                        certId = crmSel.CertifiedReferenceCertificateId;
+                        controlCodeId = null;
+                    }
+                    else if (crmSel?.CertifiedReferenceControlCodeId.HasValue == true)
+                    {
+                        certId = null;
+                        controlCodeId = crmSel.CertifiedReferenceControlCodeId;
+                    }
                 }
             }
             targetItems.Add((item.TestId, item.Idx, item.Value, isConforming, certId, controlCodeId));
