@@ -1353,7 +1353,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | :--- | :--- | :--- |
 | `id` | `bigint NOT NULL` | Primary key. Unique 64-bit integer identifier for the test/parameter definition. |
 | `code` | `character varying(50) NOT NULL` | Unique identifier token (2 to 50 characters) used as a mathematical variable in QC formulas (e.g., 'assay', 'lod_wt_loss', 'ph_val'). Must conform to regex /^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$/ (starts with letter, ends with alphanumeric, only alphanumeric and single underscores). Locked from editing if is_form_validated is true to maintain formula AST parsing validity. |
-| `name` | `character varying(50) NOT NULL` | Unique descriptive name of the test (3 to 50 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25°C'). Locked from editing if is_form_validated is true. |
+| `name` | `character varying(65) NOT NULL` | Unique descriptive name of the test (3 to 65 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25°C'). Locked from editing if is_form_validated is true. |
 | `description` | `text` | Extended explanatory text describing the test scope, analytical principle, or sampling preparation. |
 | `structure_type_id` | `bigint NOT NULL DEFAULT 1` | Column structure_type_id. |
 | `is_param` | `boolean NOT NULL DEFAULT false` | Boolean flag designating this test as an intermediate calculation parameter or raw input (e.g. tare weight, sample mass, dilution factor) rather than a reportable specification test. In TestDialog.tsx, setting is_param to true resets and disables for_certification and for_certified_reference; when for_environmental_control is true, is_param is always set to true. Locked from editing if is_form_validated is true. |

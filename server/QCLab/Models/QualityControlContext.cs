@@ -2068,8 +2068,8 @@ public partial class QualityControlContext : DbContext
                 .HasComment("Boolean flag designating this test as an intermediate calculation parameter or raw input (e.g. tare weight, sample mass, dilution factor) rather than a reportable specification test. In TestDialog.tsx, setting is_param to true resets and disables for_certification and for_certified_reference; when for_environmental_control is true, is_param is always set to true. Locked from editing if is_form_validated is true.")
                 .HasColumnName("is_param");
             entity.Property(e => e.Name)
-                .HasMaxLength(50)
-                .HasComment("Unique descriptive name of the test (3 to 50 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25°C'). Locked from editing if is_form_validated is true.")
+                .HasMaxLength(65)
+                .HasComment("Unique descriptive name of the test (3 to 65 characters, e.g., 'Assay by HPLC', 'Loss on Drying', 'pH at 25°C'). Locked from editing if is_form_validated is true.")
                 .HasColumnName("name");
             entity.Property(e => e.NormId)
                 .HasComment("Foreign key referencing public.norms(id) (nullable). Identifies the governing compendial standard. In TestDialog.tsx, selecting a norm filters available SOPs to those belonging to that norm, and clearing the norm resets norm_ref to NULL, sop_id to NULL, and empties the SOP list.")

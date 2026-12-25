@@ -4002,7 +4002,7 @@ COMMENT ON COLUMN public.test_values.default_coverage_factor_k IS 'Default cover
 CREATE TABLE public.tests (
     id bigint NOT NULL,
     code character varying(50) NOT NULL,
-    name character varying(50) NOT NULL,
+    name character varying(65) NOT NULL,
     description text,
     structure_type_id bigint DEFAULT 1 NOT NULL,
     is_param boolean DEFAULT false NOT NULL,
@@ -4047,7 +4047,7 @@ COMMENT ON COLUMN public.tests.code IS 'Unique identifier token (2 to 50 charact
 -- Name: COLUMN tests.name; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.tests.name IS 'Unique descriptive name of the test (3 to 50 characters, e.g., ''Assay by HPLC'', ''Loss on Drying'', ''pH at 25°C''). Locked from editing if is_form_validated is true.';
+COMMENT ON COLUMN public.tests.name IS 'Unique descriptive name of the test (3 to 65 characters, e.g., ''Assay by HPLC'', ''Loss on Drying'', ''pH at 25°C''). Locked from editing if is_form_validated is true.';
 
 
 --

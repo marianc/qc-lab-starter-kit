@@ -19,7 +19,7 @@ public partial class Test
     public string Code { get; set; } = null!;
 
     /// <summary>
-    /// Unique descriptive name of the test (3 to 50 characters, e.g., &apos;Assay by HPLC&apos;, &apos;Loss on Drying&apos;, &apos;pH at 25°C&apos;). Locked from editing if is_form_validated is true.
+    /// Unique descriptive name of the test (3 to 65 characters, e.g., &apos;Assay by HPLC&apos;, &apos;Loss on Drying&apos;, &apos;pH at 25°C&apos;). Locked from editing if is_form_validated is true.
     /// </summary>
     public string Name { get; set; } = null!;
 

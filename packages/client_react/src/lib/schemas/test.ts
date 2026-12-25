@@ -22,7 +22,7 @@ export const testValueSchema = z.object({
 
 export const testSchema = z.object({
   id: z.number(),
-  name: z.string().min(3).max(50),
+  name: z.string().min(3).max(65),
   code: z.string().min(2).max(50).regex(/^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$/, "Code must start with a letter, end with an alphanumeric character, contain only alphanumeric characters and underscores, and cannot have consecutive underscores."),
   description: z.string().optional().nullable(),
   typeId: z.coerce.number().optional().nullable(),

@@ -38,7 +38,7 @@ public class TestDto
     public long Id { get; set; }
 
     [Required(ErrorMessage = "Name is required.")]
-    [StringLength(50, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
+    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 65 characters.")]
     public required string Name { get; set; }
 
     [Required(ErrorMessage = "Code is required.")]
@@ -78,7 +78,7 @@ public class TestDto
 public class CreateTestDto : IValidatableObject
 {
     [Required(ErrorMessage = "Name is required.")]
-    [StringLength(50, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
+    [StringLength(65, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 65 characters.")]
     public required string Name { get; set; }
 
     [Required(ErrorMessage = "Code is required.")]
