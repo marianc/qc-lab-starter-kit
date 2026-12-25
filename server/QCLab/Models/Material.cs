@@ -19,7 +19,7 @@ public partial class Material
     public string Name { get; set; } = null!;
 
     /// <summary>
-    /// Unique uppercase alphanumeric material code (2 to 10 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation.
+    /// Unique uppercase alphanumeric material code (2 to 15 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation.
     /// </summary>
     public string Code { get; set; } = null!;
 

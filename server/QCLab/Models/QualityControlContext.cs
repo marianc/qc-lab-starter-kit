@@ -936,8 +936,8 @@ public partial class QualityControlContext : DbContext
                 .HasComment("Chemical Abstracts Service (CAS) registry number (maximum 20 characters, e.g., '50-78-2' for Acetylsalicylic acid). Used primarily for chemical identification and reagent safety.")
                 .HasColumnName("cas_number");
             entity.Property(e => e.Code)
-                .HasMaxLength(10)
-                .HasComment("Unique uppercase alphanumeric material code (2 to 10 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation.")
+                .HasMaxLength(15)
+                .HasComment("Unique uppercase alphanumeric material code (2 to 15 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation.")
                 .HasColumnName("code");
             entity.Property(e => e.CommentsObsolete)
                 .HasComment("Mandatory documented justification explaining why the material was marked obsolete. Cleared to NULL if reactivated.")

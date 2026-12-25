@@ -1762,7 +1762,7 @@ COMMENT ON COLUMN public.material_tests.test_id IS 'Primary key and foreign key 
 CREATE TABLE public.materials (
     id bigint NOT NULL,
     name character varying(65) NOT NULL,
-    code character varying(10) NOT NULL,
+    code character varying(15) NOT NULL,
     description text,
     norm_id bigint,
     is_product boolean DEFAULT false NOT NULL,
@@ -1804,7 +1804,7 @@ COMMENT ON COLUMN public.materials.name IS 'Unique descriptive name of the mater
 -- Name: COLUMN materials.code; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.materials.code IS 'Unique uppercase alphanumeric material code (2 to 10 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation.';
+COMMENT ON COLUMN public.materials.code IS 'Unique uppercase alphanumeric material code (2 to 15 characters, regex /^[A-Z][A-Z0-9]*$/). Used for inventory identification and batch code generation.';
 
 
 --

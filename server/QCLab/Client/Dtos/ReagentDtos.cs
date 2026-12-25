@@ -12,7 +12,7 @@ public class ReagentDto
     public required string Name { get; set; }
 
     [Unique("Material", ErrorMessage = "Reagent code is already in use.")]
-    [StringLength(10, MinimumLength = 2, ErrorMessage = "Code must be between 2 and 10 characters.")]
+    [StringLength(15, MinimumLength = 2, ErrorMessage = "Code must be between 2 and 15 characters.")]
     [RegularExpression("^[A-Z][A-Z0-9]*$", ErrorMessage = "Code must start with a letter and contain only uppercase alphanumeric characters.")]
     public required string Code { get; set; }
 
@@ -34,7 +34,7 @@ public class CreateReagentDto
     public required string Name { get; set; }
 
     [Unique("Material", ErrorMessage = "Reagent code is already in use.")]
-    [StringLength(10, MinimumLength = 2, ErrorMessage = "Code must be between 2 and 10 characters.")]
+    [StringLength(15, MinimumLength = 2, ErrorMessage = "Code must be between 2 and 15 characters.")]
     [RegularExpression("^[A-Z][A-Z0-9]*$", ErrorMessage = "Code must start with a letter and contain only uppercase alphanumeric characters.")]
     public required string Code { get; set; }
 
