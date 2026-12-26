@@ -137,7 +137,7 @@ public class ReceptionsService : IReceptionsService
         foreach (var form in allForms)
         {
             var formTestIds = await _context.FormParamValues
-                .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam)
+                .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam && fp.IsPublic)
                 .Select(fp => fp.TestId)
                 .ToListAsync();
 
@@ -408,7 +408,7 @@ public class ReceptionsService : IReceptionsService
         foreach (var form in allForms)
         {
             var formTestIds = await _context.FormParamValues
-                .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam)
+                .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam && fp.IsPublic)
                 .Select(fp => fp.TestId)
                 .ToListAsync();
 
@@ -1145,6 +1145,7 @@ public class ReceptionsService : IReceptionsService
 
                 if (test.StructureTypeId == 2) // Array
                 {
+                    if (paramInfo == null || !paramInfo.IsPublic) continue;
                     var sorted = pGroup.OrderBy(mp => mp.Idx).ToList();
                     var decimalList = sorted.Select(mp => (decimal?)mp.Value).Where(v => v.HasValue).Select(v => v!.Value).ToList();
                     var mockT = new MeasurementTestDto { TestId = test.Id, Value = decimalList };
@@ -1166,6 +1167,8 @@ public class ReceptionsService : IReceptionsService
                 {
                     foreach (var mp in pGroup)
                     {
+                        var dictParamInfo = formParamsSchema.FirstOrDefault(p => p.TestId == test.Id && p.KeyIdx == mp.Idx);
+                        if (dictParamInfo == null || !dictParamInfo.IsPublic) continue;
                         decimal val = mp.Value;
                         var mockT = new MeasurementTestDto { TestId = test.Id, Value = val };
                         var data = new InternalReportTestData
@@ -1175,7 +1178,7 @@ public class ReceptionsService : IReceptionsService
                             Idx = mp.Idx,
                             Value = val,
                             HasForm = true,
-                            NrOrd = nrOrd,
+                            NrOrd = dictParamInfo.NrOrd,
                             TestInfo = test,
                             FormattedValues = FormatValues(mockT, test, mp.Idx),
                             RawValues = new List<decimal?> { val }
@@ -1185,6 +1188,7 @@ public class ReceptionsService : IReceptionsService
                 }
                 else // Scalar
                 {
+                    if (paramInfo == null || !paramInfo.IsPublic) continue;
                     var mp = pGroup.First();
                     decimal val = mp.Value;
                     var mockT = new MeasurementTestDto { TestId = test.Id, Value = val };

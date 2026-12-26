@@ -496,6 +496,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | `form_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.forms(id). The parent form template. |
 | `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical test or parameter mapped to this form field. |
 | `key_idx` | `integer NOT NULL DEFAULT 0` | Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests). |
+| `is_public` | `boolean NOT NULL DEFAULT false` | Boolean flag indicating whether an output test (tests.is_param = false) is publicly exposed outside the form for reports, certificates, and applicability checks. Always false when tests.is_param = true. |
 | `is_calculated` | `boolean NOT NULL DEFAULT false` | Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false). |
 | `formula` | `text` | Mathematical expression evaluated by the QCFormula ANTLR engine (e.g., 'ROUND(([tare_plus_sample] - [tare_dry]) / [sample_mass] * 100, 4)'). References scalar parameters as [code] and array parameters as [[code]]. Mandatory if is_calculated is true. |
 | `formula_dependencies` | `text` | Extracted list of test variable codes upon which this formula depends. Populated automatically by the QCFormula dependency resolver. |

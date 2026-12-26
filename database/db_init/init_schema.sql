@@ -1414,6 +1414,7 @@ CREATE TABLE public.form_param_values (
     form_id bigint NOT NULL,
     test_id bigint NOT NULL,
     key_idx integer DEFAULT 0 NOT NULL,
+    is_public boolean DEFAULT false NOT NULL,
     is_calculated boolean DEFAULT false NOT NULL,
     formula text,
     formula_dependencies text,
@@ -1456,6 +1457,13 @@ COMMENT ON COLUMN public.form_param_values.test_id IS 'Primary key and foreign k
 --
 
 COMMENT ON COLUMN public.form_param_values.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, idx). Zero-based index identifying the specific test value definition (0 for scalar/array tests, or the dictionary entry index for dictionary tests).';
+
+
+--
+-- Name: COLUMN form_param_values.is_public; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.form_param_values.is_public IS 'Boolean flag indicating whether an output test (tests.is_param = false) is publicly exposed outside the form for reports, certificates, and applicability checks. Always false when tests.is_param = true.';
 
 
 --

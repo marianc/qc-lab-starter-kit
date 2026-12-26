@@ -296,7 +296,7 @@ public class ElectronicSignatureService
                 if (form == null) throw new ArgumentException($"Form {entityId} not found.");
 
                 var formParamValues = form.FormParamValues?
-                    .Select(fp => new { fp.TestId, fp.KeyIdx, fp.IsCalculated, fp.Formula, fp.CodeRelatedArrays, fp.IsRequired, fp.DefaultValue, fp.NrOrd, fp.NrOrdCalc, fp.HasCondition, fp.Condition, fp.ConditionNote })
+                    .Select(fp => new { fp.TestId, fp.KeyIdx, fp.IsPublic, fp.IsCalculated, fp.Formula, fp.CodeRelatedArrays, fp.IsRequired, fp.DefaultValue, fp.NrOrd, fp.NrOrdCalc, fp.HasCondition, fp.Condition, fp.ConditionNote })
                     .OrderBy(fp => fp.NrOrd)
                     .ToList() ?? new();
 

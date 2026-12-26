@@ -888,6 +888,9 @@ public partial class QualityControlContext : DbContext
             entity.Property(e => e.IsCalculated)
                 .HasComment("Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).")
                 .HasColumnName("is_calculated");
+            entity.Property(e => e.IsPublic)
+                .HasComment("Boolean flag indicating whether an output test (tests.is_param = false) is publicly exposed outside the form for reports, certificates, and applicability checks. Always false when tests.is_param = true.")
+                .HasColumnName("is_public");
             entity.Property(e => e.IsRequired)
                 .HasComment("Boolean flag specifying whether a value for this parameter is strictly required before the worksheet can be completed.")
                 .HasColumnName("is_required");

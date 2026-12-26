@@ -14,6 +14,7 @@ export const formParamValueSchema = z.object({
   formula: z.string().optional().nullable(),
   codeRelatedArrays: z.string().optional().nullable(),
   isRequired: z.boolean(),
+  isPublic: z.boolean(),
   defaultValue: z.coerce.number().optional().nullable(),
   nrOrd: z.number().int(),
   nrOrdCalc: z.number().int(),

@@ -25,6 +25,7 @@ public class FormParamSimpleDto
     public decimal? DefaultValue { get; set; }
     public long NrOrd { get; set; }
     public string? ConditionNote { get; set; }
+    public bool IsPublic { get; set; }
 }
 
 public class FormDetailDto
@@ -96,6 +97,7 @@ public class FormParamValueDto
     [RegularExpression(@"^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$" , ErrorMessage = "Code must start with a letter, end with an alphanumeric character, contain only alphanumeric characters and underscores, and cannot have consecutive underscores.")]
     public string? CodeRelatedArrays { get; set; }
     public bool IsRequired { get; set; }
+    public bool IsPublic { get; set; }
     public decimal? DefaultValue { get; set; }
     public long NrOrd { get; set; }
     public long NrOrdCalc { get; set; }
@@ -130,6 +132,7 @@ public class BatchUpdateFormParamValueDto
     [RegularExpression(@"^(?!.*__)[a-zA-Z][a-zA-Z0-9_]*[a-zA-Z0-9]$" , ErrorMessage = "Code must start with a letter, end with an alphanumeric character, contain only alphanumeric characters and underscores, and cannot have consecutive underscores.")]
     public string? CodeRelatedArrays { get; set; }
     public bool IsRequired { get; set; }
+    public bool IsPublic { get; set; }
     public decimal? DefaultValue { get; set; }
     public long NrOrd { get; set; }
     public long NrOrdCalc { get; set; }

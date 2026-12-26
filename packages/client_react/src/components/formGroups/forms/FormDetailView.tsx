@@ -138,6 +138,10 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
     return `${displayName}${paramSuffix} (${codeStr}, ${typeName})`;
   };
 
+  const isParamTest = (testId: number): boolean => {
+    return allTests.find(t => t.id === testId)?.isParam ?? false;
+  };
+
   const formatValue = (val: number, typeId: number, testId: number, keyIdx: number = 0) => {
     if (typeId === 1) return val.toFixed(0);
     if (typeId === 3) return val === 1 ? "Yes" : "No";
@@ -302,6 +306,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
               formula: null,
               codeRelatedArrays: null,
               isRequired: false,
+              isPublic: !fetched.isParam,
               defaultValue: null,
               nrOrd: formParamValues.length + i + 1,
               nrOrdCalc: 0,
@@ -309,7 +314,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
               condition: null,
               conditionNote: null,
               evals: []
-            } as any);
+            });
           }
         } else {
           await formsService.addFormParamValue(formId, {
@@ -319,6 +324,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             formula: null,
             codeRelatedArrays: null,
             isRequired: false,
+            isPublic: !fetched.isParam,
             defaultValue: null,
             nrOrd: formParamValues.length + 1,
             nrOrdCalc: 0,
@@ -326,7 +332,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             condition: null,
             conditionNote: null,
             evals: []
-          } as any);
+          });
         }
         loadData();
       }
@@ -560,6 +566,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
         const idx = selectedIndices[i];
         const item = availableTestsForMultiple[idx];
         if (item) {
+          const itemTest = allTests.find(t => t.id === item.id);
           await formsService.addFormParamValue(formId, {
             testId: item.id,
             keyIdx: item.keyIdx,
@@ -567,6 +574,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             formula: null,
             codeRelatedArrays: null,
             isRequired: false,
+            isPublic: itemTest ? !itemTest.isParam : false,
             defaultValue: null,
             nrOrd: formParamValues.length + i + 1,
             nrOrdCalc: 0,
@@ -574,7 +582,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
             condition: null,
             conditionNote: null,
             evals: []
-          } as any);
+          });
         }
       }
       setShowMultipleParamsDialog(false);
@@ -652,6 +660,7 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
               <thead>
                 <tr>
                   <th>Test</th>
+                  <th>Is Public</th>
                   <th>Calculated</th>
                   <th>Dependencies</th>
                   <th>Code Array Columns</th>
@@ -677,6 +686,15 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
                       onDragEnter={() => handleDragEnter(index)}
                       onDragEnd={handleDragEnd}>
                     <td>{getTestName(param.testId, param.keyIdx ?? 0)}</td>
+                    <td>
+                      {isParamTest(param.testId) ? (
+                        "-"
+                      ) : (
+                        <span className={`status-badge ${param.isPublic ? 'success' : 'secondary'}`}>
+                          {param.isPublic ? "Yes" : "No"}
+                        </span>
+                      )}
+                    </td>
                     <td>{param.isCalculated ? "Yes" : "No"}</td>
                     <td onClick={() => { if(param.formula) { setSelectedFormula(param.formula); setShowFormulaDialog(true); } }} className={param.formula ? styles.clickable : ""}>
                       {param.dependencies}

@@ -24,6 +24,11 @@ public partial class FormParamValue
     public int KeyIdx { get; set; }
 
     /// <summary>
+    /// Boolean flag indicating whether an output test (tests.is_param = false) is publicly exposed outside the form for reports, certificates, and applicability checks. Always false when tests.is_param = true.
+    /// </summary>
+    public bool IsPublic { get; set; }
+
+    /// <summary>
     /// Boolean flag indicating whether this parameter is derived via a mathematical formula (true) or entered as a manual raw measurement (false).
     /// </summary>
     public bool IsCalculated { get; set; }

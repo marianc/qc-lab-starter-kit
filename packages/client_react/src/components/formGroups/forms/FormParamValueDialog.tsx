@@ -58,6 +58,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
       formula: '',
       codeRelatedArrays: '',
       isRequired: false,
+      isPublic: false,
       defaultValue: null,
       nrOrd: 0,
       nrOrdCalc: 0,
@@ -132,6 +133,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
   useEffect(() => {
     if (open) {
       if (param) {
+        const paramTest = allTests.find(t => t.id === param.testId);
         reset({
           testId: param.testId,
           keyIdx: param.keyIdx ?? 0,
@@ -139,6 +141,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
           formula: param.formula || '',
           codeRelatedArrays: param.codeRelatedArrays || '',
           isRequired: param.isRequired,
+          isPublic: paramTest?.isParam ? false : Boolean(param.isPublic),
           defaultValue: param.defaultValue,
           nrOrd: param.nrOrd,
           nrOrdCalc: param.nrOrdCalc,
@@ -161,6 +164,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
           formula: '',
           codeRelatedArrays: '',
           isRequired: false,
+          isPublic: false,
           defaultValue: null,
           nrOrd: formParamValues.length + 1,
           nrOrdCalc: 0,
@@ -178,6 +182,9 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
   const handleTestIdChange = (testId: number, keyIdx: number = 0, clearDefault: boolean = true) => {
     if (clearDefault) setValue('defaultValue', null);
     const test = allTests.find(t => t.id === testId);
+    if (!param) {
+      setValue('isPublic', test ? !test.isParam : false);
+    }
     const tid = getTestValueTypeId(test, keyIdx);
     const enums = getTestValueEnums(test, keyIdx);
     if (test && tid === 4 && enums) {
@@ -315,6 +322,7 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
         formula: values.formula || null,
         codeRelatedArrays: values.codeRelatedArrays || null,
         isRequired: values.isRequired,
+        isPublic: selectedTest?.isParam ? false : values.isPublic,
         defaultValue: values.defaultValue || null,
         nrOrd: values.nrOrd,
         nrOrdCalc: values.nrOrdCalc,
@@ -375,6 +383,17 @@ const FormParamDialog: React.FC<FormParamDialogProps> = ({
             )}
             {errors.testId && <span className="text-danger">{errors.testId.message}</span>}
           </div>
+
+          {selectedTest && !selectedTest.isParam && (
+            <div className={`form-group ${styles.checkboxGroup}`}>
+              <input
+                type="checkbox"
+                id="is_public"
+                {...register('isPublic')}
+              />
+              <label htmlFor="is_public">Is Public</label>
+            </div>
+          )}
 
           <div className={`form-group ${styles.checkboxGroup}`}>
             <input 

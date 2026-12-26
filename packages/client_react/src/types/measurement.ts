@@ -102,6 +102,7 @@ export interface MeasurementFormParamSchemaDto {
   name: string;
   typeId: number;
   isParam: boolean;
+  isPublic?: boolean;
   structureTypeId: number;
   isCalculated: boolean;
   formula: string | null;

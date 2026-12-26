@@ -449,11 +449,14 @@ public class MeasurementsService : IMeasurementsService
 
                 var nonParamTestExists = await _context.MeasurementParams
                     .Include(mp => mp.Test)
-                    .AnyAsync(mp => mp.MeasurementId == id && mp.FormId == measurement.FormId.Value && !mp.Test.IsParam);
+                    .AnyAsync(mp => mp.MeasurementId == id
+                        && mp.FormId == measurement.FormId.Value
+                        && !mp.Test.IsParam
+                        && _context.FormParamValues.Any(fp => fp.FormId == mp.FormId && fp.TestId == mp.TestId && fp.KeyIdx == mp.Idx && fp.IsPublic));
 
                 if (!nonParamTestExists)
                 {
-                    throw new InvalidOperationException("Cannot report: No non-parameter test found for this measurement and form.");
+                    throw new InvalidOperationException("Cannot report: No public test found for this measurement and form.");
                 }
 
                 // Check for invalid condition values

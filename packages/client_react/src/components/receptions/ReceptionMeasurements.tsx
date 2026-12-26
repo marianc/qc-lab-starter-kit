@@ -79,6 +79,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
                 name: formatTestDisplayName(test, fp.keyIdx),
                 typeId: fp.typeId || (test ? (getTestTypeId(test) || 0) : 0),
                 isParam: test?.isParam || false,
+                isPublic: fp.isPublic,
                 structureTypeId: fp.structureTypeId || test?.structureTypeId || 1,
                 isCalculated: fp.isCalculated,
                 formula: fp.formula || null,

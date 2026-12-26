@@ -112,7 +112,7 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
         const params = await formsService.getFormParamValues(formId);
         params.forEach(p => {
           const testObj = allTests.find(t => t.id === p.testId);
-          if (testObj && !testObj.isParam) {
+          if (testObj && !testObj.isParam && p.isPublic) {
             formTestIdSet.add(p.testId);
           }
         });

@@ -43,7 +43,8 @@ public class FormsService : IFormsService
                     IsRequired = fp.IsRequired,
                     DefaultValue = fp.DefaultValue,
                     NrOrd = fp.NrOrd,
-                    ConditionNote = fp.ConditionNote
+                    ConditionNote = fp.ConditionNote,
+                    IsPublic = fp.IsPublic
                 }).ToList()
             })
             .ToListAsync();
@@ -164,6 +165,7 @@ public class FormsService : IFormsService
                 Formula = p.Formula,
                 CodeRelatedArrays = p.CodeRelatedArrays,
                 IsRequired = p.IsRequired,
+                IsPublic = p.IsPublic,
                 DefaultValue = p.DefaultValue,
                 NrOrd = p.NrOrd,
                 NrOrdCalc = p.NrOrdCalc,
@@ -278,6 +280,9 @@ public class FormsService : IFormsService
             {
                 if (param.TestId == 0) continue;
 
+                var test = await _context.Tests.FindAsync(param.TestId);
+                var isPublic = test != null && !test.IsParam && param.IsPublic;
+
                 var existing = await _context.FormParamValues
                     .Include(fp => fp.FormConditionEvals)
                     .FirstOrDefaultAsync(fp => fp.FormId == id && fp.TestId == param.TestId && fp.KeyIdx == param.KeyIdx);
@@ -288,6 +293,7 @@ public class FormsService : IFormsService
                     existing.Formula = param.Formula;
                     existing.CodeRelatedArrays = param.CodeRelatedArrays;
                     existing.IsRequired = param.IsRequired;
+                    existing.IsPublic = isPublic;
                     existing.DefaultValue = param.DefaultValue;
                     existing.NrOrd = param.NrOrd;
                     existing.NrOrdCalc = 0;
@@ -337,6 +343,7 @@ public class FormsService : IFormsService
                         Formula = param.Formula,
                         CodeRelatedArrays = param.CodeRelatedArrays,
                         IsRequired = param.IsRequired,
+                        IsPublic = isPublic,
                         DefaultValue = param.DefaultValue,
                         NrOrd = param.NrOrd,
                         NrOrdCalc = 0,
@@ -404,6 +411,9 @@ public class FormsService : IFormsService
             _context.FormParams.Add(parentParam);
         }
 
+        var test = await _context.Tests.FindAsync(dto.TestId);
+        if (test == null) throw new ArgumentException("Test not found");
+
         var formParam = new FormParamValue
         {
             FormId = id,
@@ -413,6 +423,7 @@ public class FormsService : IFormsService
             Formula = dto.Formula,
             CodeRelatedArrays = dto.CodeRelatedArrays,
             IsRequired = dto.IsRequired,
+            IsPublic = !test.IsParam && dto.IsPublic,
             DefaultValue = dto.DefaultValue,
             NrOrd = dto.NrOrd,
             NrOrdCalc = dto.NrOrdCalc,
@@ -478,17 +489,20 @@ public class FormsService : IFormsService
         if (form.IsValidated) throw new InvalidOperationException("Cannot modify a validated form.");
 
         var formParam = await _context.FormParamValues
+            .Include(fp => fp.Test)
             .Include(fp => fp.FormConditionEvals)
             .FirstOrDefaultAsync(fp => fp.FormId == id && fp.TestId == testId && fp.KeyIdx == keyIdx);
         if (formParam == null) throw new ArgumentException("Form parameter not found");
 
         var oldIsCalculated = formParam.IsCalculated;
+        var oldIsPublic = formParam.IsPublic;
         var oldFormula = formParam.Formula;
         var oldHasCondition = formParam.HasCondition;
         var oldCondition = formParam.Condition;
         var oldConditionNote = formParam.ConditionNote;
 
         formParam.IsCalculated = dto.IsCalculated;
+        formParam.IsPublic = !formParam.Test.IsParam && dto.IsPublic;
         formParam.Formula = dto.Formula;
         formParam.CodeRelatedArrays = dto.CodeRelatedArrays;
         formParam.IsRequired = dto.IsRequired;
@@ -544,6 +558,7 @@ public class FormsService : IFormsService
             catch 
             { 
                 formParam.IsCalculated = oldIsCalculated; 
+                formParam.IsPublic = oldIsPublic;
                 formParam.Formula = oldFormula; 
                 formParam.HasCondition = oldHasCondition;
                 formParam.Condition = oldCondition;
@@ -634,9 +649,9 @@ public class FormsService : IFormsService
             .OrderBy(fp => fp.NrOrd)
             .ToListAsync();
 
-        if (!formParamValues.Any(p => !p.Test.IsParam))
+        if (!formParamValues.Any(p => !p.Test.IsParam && p.IsPublic))
         {
-            throw new Exception("Form must contain at least one test (!).");
+            throw new Exception("Form must contain at least one public test (!).");
         }
 
         string GetParameterKeyName(FormParamValue fp)
@@ -738,13 +753,13 @@ public class FormsService : IFormsService
 
         if (form.IsSubmitted)
         {
-            // 1. Cannot delete if it is the last test
-            if (!formParam.Test.IsParam)
+            // 1. Cannot delete if it is the last public test
+            if (!formParam.Test.IsParam && formParam.IsPublic)
             {
-                var otherTestsCount = await _context.FormParamValues.CountAsync(fp => fp.FormId == id && (fp.TestId != testId || fp.KeyIdx != keyIdx) && !fp.Test.IsParam);
+                var otherTestsCount = await _context.FormParamValues.CountAsync(fp => fp.FormId == id && (fp.TestId != testId || fp.KeyIdx != keyIdx) && !fp.Test.IsParam && fp.IsPublic);
                 if (otherTestsCount == 0)
                 {
-                    throw new InvalidOperationException("A form must contain at least one test. Cannot delete the last test.");
+                    throw new InvalidOperationException("A form must contain at least one public test. Cannot delete the last public test.");
                 }
             }
 
@@ -817,10 +832,10 @@ public class FormsService : IFormsService
                 .OrderBy(fp => fp.NrOrd)
                 .ToListAsync();
 
-            // 1. Must contain at least one test
-            if (!formParamValues.Any(p => !p.Test.IsParam))
+            // 1. Must contain at least one public test
+            if (!formParamValues.Any(p => !p.Test.IsParam && p.IsPublic))
             {
-                throw new Exception("Form must contain at least one test (!).");
+                throw new Exception("Form must contain at least one public test (!).");
             }
 
             string GetParameterKeyName(FormParamValue fp)
@@ -935,10 +950,10 @@ public class FormsService : IFormsService
                 }
             }
             
-            // Validate: The form should have at least one calculated test ('is_param' = false)
-            if (!formParamValues.Any(p => p.IsCalculated && !p.Test.IsParam))
+            // Validate: The form should have at least one public calculated test ('is_param' = false and 'is_public' = true)
+            if (!formParamValues.Any(p => p.IsCalculated && !p.Test.IsParam && p.IsPublic))
             {
-                throw new Exception("The form should have at least one calculated test (!*).");
+                throw new Exception("The form should have at least one public calculated test (!*).");
             }
 
             // 2. All tests in 'Test Data for Formula Validation' should be PASS (is_match)
@@ -1144,6 +1159,7 @@ public class FormsService : IFormsService
                     Condition = p.Condition,
                     ConditionNote = p.ConditionNote,
                     IsRequired = p.IsRequired,
+                    IsPublic = p.IsPublic,
                     DefaultValue = p.DefaultValue,
                     NrOrd = p.NrOrd,
                     NrOrdCalc = p.NrOrdCalc

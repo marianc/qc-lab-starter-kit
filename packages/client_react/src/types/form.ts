@@ -18,6 +18,7 @@ export interface FormParamValueSimpleDto {
   defaultValue: number | null;
   nrOrd: number;
   conditionNote: string | null;
+  isPublic: boolean;
 }
 
 export interface FormDetailDto {
@@ -79,6 +80,7 @@ export interface FormParamValueDto {
   formula: string | null;
   codeRelatedArrays: string | null;
   isRequired: boolean;
+  isPublic: boolean;
   defaultValue: number | null;
   nrOrd: number;
   nrOrdCalc: number;
@@ -109,6 +111,7 @@ export interface BatchUpdateFormParamValueDto {
   formula: string | null;
   codeRelatedArrays: string | null;
   isRequired: boolean;
+  isPublic: boolean;
   defaultValue: number | null;
   nrOrd: number;
   nrOrdCalc: number;
