@@ -984,8 +984,8 @@ public class FormsService : IFormsService
                 }
             }
 
-            // 3. Check for orphan parameters (is_param = true but not used in any formula)
-            // Exception: parameters marked with for_environmental_control = true and has_condition = true are valid even if not used in any formula
+            // 3. Check for orphan private records (is_param = true OR is_public = false, and not used in any formula)
+            // Exception: records with has_condition = true are valid even if not used in any formula
             var allUsedCodes = new HashSet<string>();
             foreach (var p in formParamValues.Where(fp => fp.IsCalculated && !string.IsNullOrEmpty(fp.Formula)))
             {
@@ -998,14 +998,14 @@ public class FormsService : IFormsService
             }
             
             var orphanParams = formParamValues
-                .Where(p => p.Test.IsParam && !(p.Test.ForEnvironmentalControl && p.HasCondition))
+                .Where(p => (p.Test.IsParam || !p.IsPublic) && !p.HasCondition)
                 .Where(p => !allUsedCodes.Contains(GetParameterKeyName(p)))
                 .ToList();
 
             if (orphanParams.Any())
             {
                 var orphanCodes = string.Join(", ", orphanParams.Select(p => TestValue.FormatTestCode(p.Test, p.TestValue)));
-                throw new Exception($"The following parameters are orphans (not used in any formula): {orphanCodes}. Remove them or use them before validating.");
+                throw new Exception($"The following private parameters/tests are orphans (not used in any formula and without a condition): {orphanCodes}. Remove them, use them in a formula, add a condition, or make them public before validating.");
             }
 
             form.IsValidated = true;
