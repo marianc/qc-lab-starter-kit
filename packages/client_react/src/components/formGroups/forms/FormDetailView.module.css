@@ -36,6 +36,11 @@
     width: 40px;
 }
 
+:global(.data-table) td.centeredCell {
+    vertical-align: middle;
+    text-align: center;
+}
+
 .evalDataSection {
     margin-top: 2rem;
 }

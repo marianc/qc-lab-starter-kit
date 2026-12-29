@@ -1,0 +1,6 @@
+.calcIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-color, #334155);
+}

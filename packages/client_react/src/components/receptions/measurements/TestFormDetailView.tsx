@@ -13,6 +13,7 @@ import ConfirmationDialog from '@/components/common/ConfirmationDialog';
 import SelectDialog from '@/components/common/SelectDialog';
 import SelectSopVersionsDialog, { type SopVersionSelectItem } from './SelectSopVersionsDialog';
 import SelectReagentLotsDialog from './SelectReagentLotsDialog';
+import CalculationIcon from '@/components/common/ui/CalculationIcon';
 import TestFormEditDetailView from './TestFormEditDetailView';
 import TestingFormA from './TestingFormA';
 import type { TestDto, TestEquipmentDto } from '@/types/test';
@@ -540,36 +541,7 @@ const TestFormDetailView: React.FC<Props> = ({
                         )}
                       </td>
                       <td className={styles.centeredCell}>
-                        {row.isCalculated ? (
-                          <span
-                            className={styles.calcIcon}
-                            title="Calculated"
-                            aria-label="Calculated"
-                          >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <rect x="4" y="2" width="16" height="20" rx="2" />
-                              <line x1="8" y1="6" x2="16" y2="6" />
-                              <line x1="8" y1="11" x2="10" y2="11" />
-                              <line x1="14" y1="11" x2="16" y2="11" />
-                              <line x1="8" y1="15" x2="10" y2="15" />
-                              <line x1="14" y1="15" x2="16" y2="15" />
-                              <line x1="8" y1="19" x2="10" y2="19" />
-                              <line x1="14" y1="19" x2="16" y2="19" />
-                            </svg>
-                          </span>
-                        ) : (
-                          '-'
-                        )}
+                        {row.isCalculated ? <CalculationIcon /> : '-'}
                       </td>
                       <td>{row.unitName}</td>
                       <td>

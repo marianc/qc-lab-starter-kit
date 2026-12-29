@@ -27,13 +27,6 @@
   text-align: center;
 }
 
-.calcIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-color, #334155);
-}
-
 .emptyTableMessage {
   color: var(--text-muted, #64748b);
   font-style: italic;

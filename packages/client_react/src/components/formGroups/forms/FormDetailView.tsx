@@ -20,6 +20,7 @@ import FormulaDialog from './FormulaDialog';
 import TestDialog from '../../tests/TestDialog';
 import FormValidationDetailView from './FormValidationDetailView';
 import SignatureManifestBlock from '@/components/common/SignatureManifestBlock';
+import CalculationIcon from '@/components/common/ui/CalculationIcon';
 import styles from './FormDetailView.module.css';
 import { getEnumItems } from '@/lib/utils';
 import type { TestDto, FormParamValueEnumDto } from '@/types/test';
@@ -695,7 +696,9 @@ const FormDetailView: React.FC<FormDetailViewProps> = ({
                         </span>
                       )}
                     </td>
-                    <td>{param.isCalculated ? "Yes" : "No"}</td>
+                    <td className={styles.centeredCell}>
+                      {param.isCalculated ? <CalculationIcon /> : '-'}
+                    </td>
                     <td onClick={() => { if(param.formula) { setSelectedFormula(param.formula); setShowFormulaDialog(true); } }} className={param.formula ? styles.clickable : ""}>
                       {param.dependencies}
                     </td>
