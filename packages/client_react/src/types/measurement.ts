@@ -45,6 +45,23 @@ export interface MeasurementParamDetailDto {
   calculatedResults: Record<string, any>;
   conditionPass: Record<string, any>;
   crmSelections: Record<string, CrmSelectionDto>;
+  params?: MeasurementParamRowDto[];
+}
+
+export interface MeasurementParamRowDto {
+  testId: number;
+  idx: number;
+  value: number;
+  isConformingCondition: boolean;
+  hasCondition: boolean;
+  conditionNote: string | null;
+  certifiedReferenceCertificateId: number | null;
+  certifiedReferenceControlCodeId: number | null;
+  certifiedReferenceLotCode: string | null;
+  certifiedReferenceSource: 'Cert' | 'Supplier' | null;
+  forCertifiedReference: boolean;
+  structureTypeId: number;
+  nrOrd: number;
 }
 
 export interface CrmSelectionDto {

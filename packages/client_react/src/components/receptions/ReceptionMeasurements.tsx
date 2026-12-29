@@ -7,6 +7,7 @@ import MeasurementTestDialog from './measurements/MeasurementTestDialog';
 import MeasurementMultipleTestsDialog from './measurements/MeasurementMultipleTestsDialog';
 import TestResultsDetailView from './measurements/TestResultsDetailView';
 import TestFormDetailView from './measurements/TestFormDetailView';
+import TestFormEditDetailView from './measurements/TestFormEditDetailView';
 // Custom forms would be imported here
 import TestingFormA from './measurements/TestingFormA'; 
 
@@ -29,7 +30,7 @@ interface Props {
 }
 
 interface DetailViewConfig {
-  type: 'results' | 'formGeneric' | 'customForm';
+  type: 'results' | 'formGeneric' | 'formEdit' | 'customForm';
   measurementId: number;
   formId?: number;
   customComponentName?: string;
@@ -257,7 +258,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
       if (form?.isCustomized && form.customNav) {
         setDetailViewConfig({ type: 'customForm', measurementId: 0, formId: selectedFormId, customComponentName: form.customNav });
       } else {
-        setDetailViewConfig({ type: 'formGeneric', measurementId: 0, formId: selectedFormId });
+        setDetailViewConfig({ type: 'formEdit', measurementId: 0, formId: selectedFormId });
       }
     }
   };
@@ -336,13 +337,17 @@ const ReceptionMeasurements: React.FC<Props> = ({
       return <TestFormDetailView {...commonProps} formId={detailViewConfig.formId!} />;
     }
 
+    if (detailViewConfig.type === 'formEdit') {
+      return <TestFormEditDetailView {...commonProps} formId={detailViewConfig.formId!} />;
+    }
+
     if (detailViewConfig.type === 'customForm') {
       // Manual mapping of custom components
       if (detailViewConfig.customComponentName === 'TestingFormA') {
         return <TestingFormA {...commonProps} formId={detailViewConfig.formId!} />;
       }
       // Fallback
-      return <TestFormDetailView {...commonProps} formId={detailViewConfig.formId!} />;
+      return <TestFormEditDetailView {...commonProps} formId={detailViewConfig.formId!} />;
     }
 
     return null;
@@ -497,12 +502,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
                           </button>
                           <button 
                             onClick={() => {
-                              const form = applicableForms.find(f => f.id === m.formId);
-                              if (form?.isCustomized && form.customNav) {
-                                setDetailViewConfig({ type: 'customForm', measurementId: m.id, formId: m.formId, customComponentName: form.customNav });
-                              } else {
-                                setDetailViewConfig({ type: 'formGeneric', measurementId: m.id, formId: m.formId });
-                              }
+                              setDetailViewConfig({ type: 'formGeneric', measurementId: m.id, formId: m.formId });
                             }}
                             className={`action-button ${m.isReadonly ? 'secondary' : 'edit-button'} small-button`}
                           >
@@ -564,12 +564,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
                                 </button>
                                 <button 
                                   onClick={() => {
-                                    const form = applicableForms.find(f => f.id === m.formId);
-                                    if (form?.isCustomized && form.customNav) {
-                                      setDetailViewConfig({ type: 'customForm', measurementId: m.id, formId: m.formId, customComponentName: form.customNav });
-                                    } else {
-                                      setDetailViewConfig({ type: 'formGeneric', measurementId: m.id, formId: m.formId });
-                                    }
+                                    setDetailViewConfig({ type: 'formGeneric', measurementId: m.id, formId: m.formId });
                                   }}
                                   className={`action-button ${m.isReadonly ? 'secondary' : 'edit-button'} small-button`}
                                 >

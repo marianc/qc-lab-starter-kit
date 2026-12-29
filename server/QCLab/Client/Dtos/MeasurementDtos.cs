@@ -57,6 +57,24 @@ public class MeasurementParamDetailDto
     public Dictionary<string, object?> CalculatedResults { get; set; } = new();
     public Dictionary<string, object?> ConditionPass { get; set; } = new();
     public Dictionary<string, CrmSelectionDto> CrmSelections { get; set; } = new();
+    public List<MeasurementParamRowDto> Params { get; set; } = new();
+}
+
+public class MeasurementParamRowDto
+{
+    public long TestId { get; set; }
+    public int Idx { get; set; }
+    public decimal Value { get; set; }
+    public bool IsConformingCondition { get; set; }
+    public bool HasCondition { get; set; }
+    public string? ConditionNote { get; set; }
+    public long? CertifiedReferenceCertificateId { get; set; }
+    public long? CertifiedReferenceControlCodeId { get; set; }
+    public string? CertifiedReferenceLotCode { get; set; }
+    public string? CertifiedReferenceSource { get; set; }
+    public bool ForCertifiedReference { get; set; }
+    public long StructureTypeId { get; set; }
+    public long NrOrd { get; set; }
 }
 
 public class CertifiedReferenceValueDto

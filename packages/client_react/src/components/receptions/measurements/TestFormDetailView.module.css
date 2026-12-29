@@ -6,51 +6,39 @@
   margin-top: 1.5rem;
 }
 
-.crmRow {
+.commentActions {
+  margin-top: 0.5rem;
+}
+
+.formActionsBar {
+  margin-top: 1rem;
   display: flex;
+  gap: 0.75rem;
   align-items: center;
-  gap: 8px;
 }
 
-.crmInputWrap {
-  flex: 1;
+.centeredCell {
+  vertical-align: middle;
+  text-align: center;
 }
 
-.readonlyRow {
-  display: flex;
+:global(.data-table) td.crmActionsCell {
+  vertical-align: middle;
+  text-align: center;
+}
+
+.calcIcon {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  color: var(--text-color, #334155);
 }
 
-.readonlyValue {
-  margin: 0;
+.emptyTableMessage {
+  color: var(--text-muted, #64748b);
+  font-style: italic;
 }
 
-.dictionaryGroup {
-  border: 1px solid var(--border-color, #cbd5e1);
-  border-radius: 6px;
-  padding: 0.9rem 1rem;
-  margin-bottom: 1rem;
-  background-color: var(--bg-secondary, #f8fafc);
-}
-
-.dictionaryGroupHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-}
-
-.dictionaryGroupTitle {
-  margin: 0;
-  font-size: 0.98rem;
-  font-weight: 600;
-  color: var(--text-color, #1e293b);
-}
-
-.dictionaryGroupItems {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.loadingText {
+  padding: 1rem 0;
 }

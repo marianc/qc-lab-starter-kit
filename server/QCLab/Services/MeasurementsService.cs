@@ -111,6 +111,10 @@ public class MeasurementsService : IMeasurementsService
             var formParamsSchema = await _formsService.GetFormParamValues(formId);
 
             var measurementParams = await _context.MeasurementParams
+                .Include(mp => mp.Test)
+                .Include(mp => mp.CertifiedReferenceControlCode)
+                    .ThenInclude(rsl => rsl!.ControlCode)
+                        .ThenInclude(rl => rl.ControlCode)
                 .Where(mp => mp.MeasurementId == measurementId && mp.FormId == formId)
                 .ToListAsync();
 
@@ -144,22 +148,49 @@ public class MeasurementsService : IMeasurementsService
             }
 
             var crmSelections = new Dictionary<string, CrmSelectionDto>();
+            var paramRows = new List<MeasurementParamRowDto>();
             foreach (var mp in measurementParams)
             {
-                if (mp.CertifiedReferenceCertificateId.HasValue || mp.CertifiedReferenceControlCodeId.HasValue)
+                var paramSchema = formParamsSchema.FirstOrDefault(p => p.TestId == mp.TestId && (p.StructureTypeId == 2 || p.KeyIdx == mp.Idx));
+                string? crmSource = mp.CertifiedReferenceCertificateId.HasValue
+                    ? "Cert"
+                    : (mp.CertifiedReferenceControlCodeId.HasValue ? "Supplier" : null);
+                string? crmLotCode = mp.CertifiedReferenceControlCode?.ControlCode?.ControlCode?.Code;
+
+                if ((mp.CertifiedReferenceCertificateId.HasValue || mp.CertifiedReferenceControlCodeId.HasValue) && paramSchema != null)
                 {
-                    var paramSchema = formParamsSchema.FirstOrDefault(p => p.TestId == mp.TestId && (p.StructureTypeId == 2 || p.KeyIdx == mp.Idx));
-                    if (paramSchema != null)
+                    crmSelections[paramSchema.Code] = new CrmSelectionDto
                     {
-                        crmSelections[paramSchema.Code] = new CrmSelectionDto
-                        {
-                            CertifiedReferenceCertificateId = mp.CertifiedReferenceCertificateId,
-                            CertifiedReferenceControlCodeId = mp.CertifiedReferenceControlCodeId
-                        };
-                    }
+                        CertifiedReferenceCertificateId = mp.CertifiedReferenceCertificateId,
+                        CertifiedReferenceControlCodeId = mp.CertifiedReferenceControlCodeId,
+                        LotCode = crmLotCode,
+                        Source = crmSource
+                    };
                 }
+
+                paramRows.Add(new MeasurementParamRowDto
+                {
+                    TestId = mp.TestId,
+                    Idx = mp.Idx,
+                    Value = mp.Value,
+                    IsConformingCondition = mp.IsConformingCondition,
+                    HasCondition = paramSchema?.HasCondition ?? false,
+                    ConditionNote = paramSchema?.ConditionNote,
+                    CertifiedReferenceCertificateId = mp.CertifiedReferenceCertificateId,
+                    CertifiedReferenceControlCodeId = mp.CertifiedReferenceControlCodeId,
+                    CertifiedReferenceLotCode = crmLotCode,
+                    CertifiedReferenceSource = crmSource,
+                    ForCertifiedReference = mp.Test?.ForCertifiedReference ?? false,
+                    StructureTypeId = mp.Test?.StructureTypeId ?? paramSchema?.StructureTypeId ?? 1,
+                    NrOrd = paramSchema?.NrOrd ?? 0
+                });
             }
             dto.CrmSelections = crmSelections;
+            dto.Params = paramRows
+                .OrderBy(r => r.NrOrd)
+                .ThenBy(r => r.TestId)
+                .ThenBy(r => r.Idx)
+                .ToList();
 
             return dto;
         }

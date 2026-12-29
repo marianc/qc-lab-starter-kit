@@ -1,35 +1,39 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useAuthStore } from '@/store/authStore';
-import { 
-  DetailView, 
-  DetailViewHeader, 
-  DetailViewContent, 
-  DetailContainer, 
-  DetailColumn, 
-  DetailItem 
+import {
+  DetailView,
+  DetailViewHeader,
+  DetailViewContent,
+  DetailContainer,
+  DetailColumn,
+  DetailItem
 } from '@/components/common/ui';
 import MeasurementEditDialog from './MeasurementEditDialog';
 import ConfirmationDialog from '@/components/common/ConfirmationDialog';
-import ArrayItemDialog from '@/components/common/ArrayItemDialog';
 import SelectDialog from '@/components/common/SelectDialog';
 import SelectSopVersionsDialog, { type SopVersionSelectItem } from './SelectSopVersionsDialog';
 import SelectReagentLotsDialog from './SelectReagentLotsDialog';
-import SelectCrmDialog from './SelectCrmDialog';
-import type { TestDto, FormParamValueEnumDto, TestEquipmentDto } from '@/types/test';
-import { isArrayTest, getTestTypeId, getTestUnitName, getTestEnums, formatTestDisplayName, formatTestLabelWithUnit, formatTestNameWithUnit } from '@/types/test';
-import type { MeasurementSopVersionDto, SopDto } from '@/types/sop';
+import TestFormEditDetailView from './TestFormEditDetailView';
+import TestingFormA from './TestingFormA';
+import type { TestDto, TestEquipmentDto } from '@/types/test';
+import { formatTestDisplayName, getTestValueTypeId, getTestValueEnums } from '@/types/test';
+import type { MeasurementSopVersionDto } from '@/types/sop';
 import type { EquipmentDto } from '@/types/equipment';
 import type { FormDto, FormParamValueDto } from '@/types/form';
 import type { ReceptionDetailDto } from '@/types/reception';
-import type { MeasurementParamDetailDto, MeasurementReagentLotDto, MeasurementApplicableReagentLotDto, CrmValueItemDto, CrmSelectionDto } from '@/types/measurement';
+import type {
+  MeasurementParamDetailDto,
+  MeasurementParamRowDto,
+  MeasurementReagentLotDto,
+  MeasurementApplicableReagentLotDto
+} from '@/types/measurement';
 import measurementsService from '@/services/measurementsService';
-import testsService from '@/services/testsService';
 import formsService from '@/services/formsService';
 import equipmentsService from '@/services/equipmentsService';
 import reagentsService from '@/services/reagentsService';
 import CertificateDetailView from '@/components/certificates/CertificateDetailView';
 import SupplierLotDetailView from '@/components/reagents/SupplierLotDetailView';
-import { formatDate, getEnumItems, cleanNumeric } from '@/lib/utils';
+import { formatDate, getEnumItems } from '@/lib/utils';
 import styles from './TestFormDetailView.module.css';
 
 interface Props {
@@ -43,182 +47,76 @@ interface Props {
   reception: ReceptionDetailDto;
 }
 
-const TestFormDetailView: React.FC<Props> = ({ 
-  measurementId, 
-  formId, 
+interface MeasurementTableRow {
+  key: string;
+  testId: number;
+  idx: number;
+  testLabel: string;
+  isParam: boolean;
+  isPublic: boolean;
+  isCalculated: boolean;
+  unitName: string;
+  formattedValues: string[];
+  conditionNote: string;
+  conformities: (boolean | null)[];
+  forCertifiedReference: boolean;
+  certificateId: number | null;
+  controlCodeId: number | null;
+  lotCode: string | null;
+  isDictionary: boolean;
+}
+
+const TestFormDetailView: React.FC<Props> = ({
+  measurementId,
+  formId,
   receptionId,
-  onClose, 
-  breadcrumbs, 
-  allTests, 
+  onClose,
+  breadcrumbs,
+  allTests,
   allForms,
   reception
 }) => {
   const { user: currentUser } = useAuthStore();
   const [measurement, setMeasurement] = useState<MeasurementParamDetailDto | null>(null);
-  const [formData, setFormData] = useState<Record<string, any>>({});
   const [formParamValues, setFormParamValues] = useState<FormParamValueDto[]>([]);
   const [formName, setFormName] = useState('');
-  const [allFormParamValueEnums, setAllFormParamValueEnums] = useState<FormParamValueEnumDto[]>([]);
   const [associatedEquipments, setAssociatedEquipments] = useState<TestEquipmentDto[]>([]);
   const [associatedSopVersions, setAssociatedSopVersions] = useState<MeasurementSopVersionDto[]>([]);
   const [associatedReagentLots, setAssociatedReagentLots] = useState<MeasurementReagentLotDto[]>([]);
   const [allEquipments, setAllEquipments] = useState<EquipmentDto[]>([]);
-  
+
   const [selectedCertificateId, setSelectedCertificateId] = useState<number | null>(null);
-  const [selectedSupplierLot, setSelectedSupplierLot] = useState<{ controlCodeId: number; reagentId: number } | null>(null);
-  
+  const [selectedSupplierLot, setSelectedSupplierLot] = useState<{
+    controlCodeId: number;
+    reagentId: number;
+  } | null>(null);
+
+  const [showEditMeasurements, setShowEditMeasurements] = useState(false);
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
-  const [showArrayItemDialog, setShowArrayItemDialog] = useState(false);
   const [showEquipmentDialog, setShowEquipmentDialog] = useState(false);
   const [showSopVersionsDialog, setShowSopVersionsDialog] = useState(false);
   const [showReagentLotsDialog, setShowReagentLotsDialog] = useState(false);
   const [applicableSopVersions, setApplicableSopVersions] = useState<SopVersionSelectItem[]>([]);
-  const [applicableReagentLots, setApplicableReagentLots] = useState<MeasurementApplicableReagentLotDto[]>([]);
-  
-  const [groupedParamsForDialog, setGroupedParamsForDialog] = useState<FormParamValueDto[]>([]);
-  const [editingArrayIndex, setEditingArrayIndex] = useState<number>(-1);
-  const [initialArrayItemValue, setInitialArrayItemValue] = useState<Record<string, any>>({});
-  
-  const [crmSelections, setCrmSelections] = useState<Record<string, CrmSelectionDto>>({});
-  const [showCrmDialog, setShowCrmDialog] = useState(false);
-  const [activeCrmParams, setActiveCrmParams] = useState<FormParamValueDto[]>([]);
-  const [activeCrmTest, setActiveCrmTest] = useState<TestDto | null>(null);
-  const [crmValues, setCrmValues] = useState<CrmValueItemDto[]>([]);
-  const [crmLoading, setCrmLoading] = useState(false);
+  const [applicableReagentLots, setApplicableReagentLots] = useState<
+    MeasurementApplicableReagentLotDto[]
+  >([]);
 
-  const openCrmDialog = async (params: FormParamValueDto[], test: TestDto | null) => {
-    if (params.length === 0) return;
-    const primary = params[0];
-    setActiveCrmParams(params);
-    setActiveCrmTest(test);
-    setShowCrmDialog(true);
-    setCrmLoading(true);
-    try {
-      const requiredIdx =
-        test?.structureTypeId === 3
-          ? params.map(p => p.keyIdx ?? 0)
-          : undefined;
-      const values = await testsService.getCertifiedReferenceValues(primary.testId, requiredIdx);
-      setCrmValues(values);
-    } catch (err) {
-      console.error('Failed to load certified reference values:', err);
-      setCrmValues([]);
-    } finally {
-      setCrmLoading(false);
+  const currentForm = useMemo(
+    () => allForms.find(form => form.id === formId) ?? null,
+    [allForms, formId]
+  );
+
+  const loadInitialData = useCallback(async () => {
+    if (currentForm) {
+      setFormName(currentForm.name);
     }
-  };
-
-  const handleSelectCrmValue = (item: CrmValueItemDto) => {
-    if (activeCrmParams.length === 0) return;
-    const primary = activeCrmParams[0];
-    const isDict = activeCrmTest?.structureTypeId === 3;
-
-    if (isDict && activeCrmTest) {
-      setFormData(prev => {
-        const updatedDict: Record<string, unknown> = { ...(prev[primary.code] || {}) };
-        activeCrmParams.forEach(p => {
-          const keyIdx = p.keyIdx ?? 0;
-          const tv = activeCrmTest.testValues?.find(v => v.keyIdx === keyIdx);
-          const dictKey = tv?.key || `k${keyIdx}`;
-          const rawVal =
-            item.values && item.values[String(keyIdx)] !== undefined
-              ? item.values[String(keyIdx)]
-              : null;
-          updatedDict[dictKey] = rawVal;
-        });
-        return {
-          ...prev,
-          [primary.code]: updatedDict
-        };
-      });
-    } else {
-      const rawVal =
-        item.values && item.values['0'] !== undefined
-          ? item.values['0']
-          : item.value;
-      handleFormChange(primary.code, rawVal);
-    }
-
-    setCrmSelections(prev => ({
-      ...prev,
-      [primary.code]: {
-        certifiedReferenceCertificateId: item.source === 'Cert' ? (item.certificateId ?? null) : null,
-        certifiedReferenceControlCodeId: item.source === 'Supplier' ? (item.controlCodeId ?? null) : null,
-        lotCode: item.lotCode,
-        source: item.source
-      }
-    }));
-    setShowCrmDialog(false);
-  };
-
-  const renderCrmSourceButton = (code: string) => {
-    const selection = crmSelections[code];
-    if (!selection) return null;
-    if (selection.certifiedReferenceCertificateId) {
-      return (
-        <button
-          type="button"
-          onClick={() => setSelectedCertificateId(selection.certifiedReferenceCertificateId!)}
-          className="action-button secondary small-button"
-        >
-          Certificate #{selection.certifiedReferenceCertificateId}
-        </button>
-      );
-    }
-    if (selection.certifiedReferenceControlCodeId) {
-      const lotLabel = selection.lotCode
-        ? `Supplier Lot ${selection.lotCode}`
-        : `Supplier Lot ${selection.certifiedReferenceControlCodeId}`;
-      return (
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              const lot = await reagentsService.getReagentLot(selection.certifiedReferenceControlCodeId!);
-              setSelectedSupplierLot({ controlCodeId: lot.controlCodeId, reagentId: lot.materialId });
-            } catch (err) {
-              console.error('Failed to fetch supplier lot for CRM detail view', err);
-            }
-          }}
-          className="action-button secondary small-button"
-        >
-          {lotLabel}
-        </button>
-      );
-    }
-    return null;
-  };
-
-  useEffect(() => {
-    loadInitialData();
-    equipmentsService.getAllEquipments().then(setAllEquipments);
-  }, [measurementId, formId]);
-
-  const loadInitialData = async () => {
-    const f = allForms.find(form => form.id === formId);
-    if (!f) return;
-
-    setFormName(f.name);
-    
-    const rawParams = await formsService.getFormParamValues(formId);
-    const params: FormParamValueDto[] = rawParams
-      .filter(p => !p.isCalculated)
-      .sort((a, b) => a.nrOrd - b.nrOrd);
-
-    setFormParamValues(params);
-
-    const enumParamTestIds = params.filter(p => p.typeId === 4).map(p => p.testId);
-    const enums = allTests
-      .filter(t => enumParamTestIds.includes(t.id) && getTestEnums(t))
-      .flatMap(t => getEnumItems(getTestEnums(t)!).map(e => ({ ...e, testId: t.id })));
-    setAllFormParamValueEnums(enums);
 
     if (measurementId === 0) {
       setMeasurement({
         id: 0,
-        receptionId: receptionId,
-        formId: formId,
+        receptionId,
+        formId,
         isReported: false,
         useDefaultEquipment: true,
         isReadonly: false,
@@ -230,60 +128,44 @@ const TestFormDetailView: React.FC<Props> = ({
         measurementData: {},
         calculatedResults: {},
         conditionPass: {},
-        crmSelections: {}
+        crmSelections: {},
+        params: []
       });
-      const initialData: Record<string, any> = {};
-      params.forEach(p => {
-        const test = allTests.find(t => t.id === p.testId);
-        if (p.structureTypeId === 2) {
-          initialData[p.code] = [];
-        } else if (test?.structureTypeId === 3) {
-          if (!initialData[p.code]) initialData[p.code] = {};
-          const tv = test.testValues?.find(v => v.keyIdx === p.keyIdx);
-          const dictKey = tv?.key || `k${p.keyIdx}`;
-          initialData[p.code][dictKey] = null;
-        } else {
-          initialData[p.code] = null;
-        }
-      });
-      setFormData(initialData);
       setAssociatedEquipments([]);
-    } else {
-      try {
-        const data = await measurementsService.getMeasurementParam(measurementId);
-        setMeasurement(data);
-        setCrmSelections(data.crmSelections || {});
-        const combinedData = { ...data.measurementData, ...data.calculatedResults };
-        
-        // Ensure all array and dict params have correct initial structure with all keys populated
-        params.forEach(p => {
-          const test = allTests.find(t => t.id === p.testId);
-          if (p.structureTypeId === 2 && (!combinedData[p.code] || !Array.isArray(combinedData[p.code]))) {
-            combinedData[p.code] = [];
-          } else if (test?.structureTypeId === 3) {
-            if (!combinedData[p.code] || typeof combinedData[p.code] !== 'object') {
-              combinedData[p.code] = {};
-            }
-            const tv = test.testValues?.find(v => v.keyIdx === p.keyIdx);
-            const dictKey = tv?.key || `k${p.keyIdx}`;
-            if (combinedData[p.code][dictKey] === undefined) {
-              combinedData[p.code][dictKey] = null;
-            }
-          }
-        });
-        setFormData(combinedData);
+      setAssociatedSopVersions([]);
+      setAssociatedReagentLots([]);
+      return;
+    }
 
-        const equipments = await measurementsService.getMeasurementEquipments(measurementId);
-        setAssociatedEquipments(equipments);
+    try {
+      const [
+        formParams,
+        data,
+        equipments,
+        sops,
+        reagentLots,
+        applicableSops,
+        applicableReagents
+      ] = await Promise.all([
+        formsService.getFormParamValues(formId),
+        measurementsService.getMeasurementParam(measurementId),
+        measurementsService.getMeasurementEquipments(measurementId),
+        measurementsService.getMeasurementSopVersions(measurementId),
+        measurementsService.getMeasurementReagentLots(measurementId),
+        measurementsService.getMeasurementApplicableSopVersions(measurementId),
+        measurementsService.getMeasurementApplicableReagentLots(measurementId)
+      ]);
 
-        const sops = await measurementsService.getMeasurementSopVersions(measurementId);
-        setAssociatedSopVersions(sops);
+      setFormParamValues(
+        [...formParams].sort((a, b) => a.nrOrd - b.nrOrd || a.testId - b.testId || (a.keyIdx ?? 0) - (b.keyIdx ?? 0))
+      );
+      setMeasurement(data);
+      setAssociatedEquipments(equipments);
+      setAssociatedSopVersions(sops);
+      setAssociatedReagentLots(reagentLots);
 
-        const reagentLots = await measurementsService.getMeasurementReagentLots(measurementId);
-        setAssociatedReagentLots(reagentLots);
-
-        const applicableSops = await measurementsService.getMeasurementApplicableSopVersions(measurementId);
-        const selectableItems: SopVersionSelectItem[] = applicableSops.map((sop: MeasurementSopVersionDto) => ({
+      const selectableItems: SopVersionSelectItem[] = applicableSops.map(
+        (sop: MeasurementSopVersionDto) => ({
           id: sop.id,
           sopId: sop.sopId,
           docCode: sop.docCode,
@@ -291,21 +173,168 @@ const TestFormDetailView: React.FC<Props> = ({
           versionNumber: sop.versionNumber,
           isActive: sop.isActive,
           name: `${sop.docCode} (v${sop.versionNumber}) - ${sop.title}`
-        }));
-        setApplicableSopVersions(selectableItems);
+        })
+      );
+      setApplicableSopVersions(selectableItems);
+      setApplicableReagentLots(applicableReagents);
+    } catch (err) {
+      console.error('Failed to fetch measurement param:', err);
+    }
+  }, [currentForm, currentUser, formId, measurementId, receptionId]);
 
-        const applicableReagents = await measurementsService.getMeasurementApplicableReagentLots(measurementId);
-        setApplicableReagentLots(applicableReagents);
-      } catch (err) {
-        console.error('Failed to fetch measurement param:', err);
+  useEffect(() => {
+    void loadInitialData();
+    equipmentsService.getAllEquipments().then(setAllEquipments).catch(console.error);
+  }, [loadInitialData]);
+
+  const formatSingleValue = useCallback(
+    (testId: number, keyIdx: number, rawVal: number): string => {
+      const test = allTests.find(t => t.id === testId);
+      if (!test) return rawVal.toString();
+      const typeId = getTestValueTypeId(test, keyIdx);
+      if (typeId === 3) {
+        return rawVal === 1 ? 'Yes' : 'No';
+      }
+      if (typeId === 4) {
+        const enums = getTestValueEnums(test, keyIdx);
+        if (enums) {
+          const entry = getEnumItems(enums).find(e => e.value.toString() === rawVal.toString());
+          if (entry) return entry.name;
+        }
+      }
+      return rawVal.toString();
+    },
+    [allTests]
+  );
+
+  const getUnitName = useCallback(
+    (testId: number, keyIdx: number): string => {
+      const test = allTests.find(t => t.id === testId);
+      if (!test) return '-';
+      const tv = test.testValues?.find(v => v.keyIdx === keyIdx) || test.testValues?.[0];
+      const unitName = tv?.unitName;
+      return unitName && unitName.trim() !== '' ? unitName : '-';
+    },
+    [allTests]
+  );
+
+  const tableRows = useMemo<MeasurementTableRow[]>(() => {
+    const rawParams: MeasurementParamRowDto[] = measurement?.params ?? [];
+    const rows: MeasurementTableRow[] = [];
+
+    for (const fp of formParamValues) {
+      const keyIdx = fp.keyIdx ?? 0;
+      const test = allTests.find(t => t.id === fp.testId);
+      const isParam = test?.isParam ?? false;
+      const structureTypeId = fp.structureTypeId || test?.structureTypeId || 1;
+      const forCertifiedReference = test?.forCertifiedReference ?? false;
+      const isDictionary = structureTypeId === 3;
+      const displayName = formatTestDisplayName(test, keyIdx);
+      const testLabel = `${displayName}${fp.isCalculated ? '*' : ''}${!isParam ? '!' : ''}`;
+      const unitName = getUnitName(fp.testId, keyIdx);
+      const conditionNote =
+        fp.conditionNote && fp.conditionNote.trim() !== '' ? fp.conditionNote : '-';
+
+      if (structureTypeId === 2) {
+        const group = rawParams
+          .filter(p => p.testId === fp.testId)
+          .sort((a, b) => a.idx - b.idx);
+        const first = group[0];
+
+        rows.push({
+          key: `arr-${fp.testId}`,
+          testId: fp.testId,
+          idx: 0,
+          testLabel,
+          isParam,
+          isPublic: fp.isPublic,
+          isCalculated: fp.isCalculated,
+          unitName,
+          formattedValues:
+            group.length > 0 ? group.map(g => formatSingleValue(g.testId, 0, g.value)) : ['-'],
+          conditionNote,
+          conformities:
+            group.length > 0
+              ? group.map(g => (fp.hasCondition ? g.isConformingCondition : null))
+              : [null],
+          forCertifiedReference: first?.forCertifiedReference ?? forCertifiedReference,
+          certificateId: first?.certifiedReferenceCertificateId ?? null,
+          controlCodeId: first?.certifiedReferenceControlCodeId ?? null,
+          lotCode: first?.certifiedReferenceLotCode ?? null,
+          isDictionary: false
+        });
+      } else {
+        const matched = rawParams.find(p => p.testId === fp.testId && p.idx === keyIdx);
+
+        rows.push({
+          key: `${fp.testId}-${keyIdx}-${fp.isCalculated ? 'calc' : 'input'}`,
+          testId: fp.testId,
+          idx: keyIdx,
+          testLabel,
+          isParam,
+          isPublic: fp.isPublic,
+          isCalculated: fp.isCalculated,
+          unitName,
+          formattedValues: matched ? [formatSingleValue(matched.testId, keyIdx, matched.value)] : ['-'],
+          conditionNote,
+          conformities: [matched && fp.hasCondition ? matched.isConformingCondition : null],
+          forCertifiedReference: matched?.forCertifiedReference ?? forCertifiedReference,
+          certificateId: matched?.certifiedReferenceCertificateId ?? null,
+          controlCodeId: matched?.certifiedReferenceControlCodeId ?? null,
+          lotCode: matched?.certifiedReferenceLotCode ?? null,
+          isDictionary
+        });
       }
     }
+
+    return rows;
+  }, [formParamValues, measurement?.params, allTests, formatSingleValue, getUnitName]);
+
+  const handleOpenSupplierLot = async (controlCodeId: number) => {
+    try {
+      const lot = await reagentsService.getReagentLot(controlCodeId);
+      setSelectedSupplierLot({ controlCodeId: lot.controlCodeId, reagentId: lot.materialId });
+    } catch (err) {
+      console.error('Failed to fetch supplier lot for CRM detail view', err);
+    }
+  };
+
+  const renderCrmButton = (row: MeasurementTableRow) => {
+    if (!row.forCertifiedReference) return null;
+    if (row.certificateId) {
+      return (
+        <button
+          type="button"
+          onClick={() => setSelectedCertificateId(row.certificateId)}
+          className="action-button secondary small-button"
+        >
+          Certificate #{row.certificateId}
+        </button>
+      );
+    }
+    if (row.controlCodeId) {
+      const lotLabel = row.lotCode
+        ? `Supplier Lot ${row.lotCode}`
+        : `Supplier Lot ${row.controlCodeId}`;
+      return (
+        <button
+          type="button"
+          onClick={() => void handleOpenSupplierLot(row.controlCodeId!)}
+          className="action-button secondary small-button"
+        >
+          {lotLabel}
+        </button>
+      );
+    }
+    return null;
   };
 
   const handleEquipmentSelectionSave = async (selectedIds: number[]) => {
     try {
       if (measurement && measurement.id > 0) {
-        await measurementsService.updateMeasurementEquipments(measurement.id, { equipmentIds: selectedIds });
+        await measurementsService.updateMeasurementEquipments(measurement.id, {
+          equipmentIds: selectedIds
+        });
         const equipments = await measurementsService.getMeasurementEquipments(measurement.id);
         setAssociatedEquipments(equipments);
       }
@@ -318,7 +347,9 @@ const TestFormDetailView: React.FC<Props> = ({
   const handleSopVersionsSelectionSave = async (selectedIds: number[]) => {
     try {
       if (measurement && measurement.id > 0) {
-        await measurementsService.updateMeasurementSopVersions(measurement.id, { sopVersionIds: selectedIds });
+        await measurementsService.updateMeasurementSopVersions(measurement.id, {
+          sopVersionIds: selectedIds
+        });
         const sops = await measurementsService.getMeasurementSopVersions(measurement.id);
         setAssociatedSopVersions(sops);
       }
@@ -331,11 +362,15 @@ const TestFormDetailView: React.FC<Props> = ({
   const handleReagentLotsSelectionSave = async (selectedIds: number[]) => {
     try {
       if (measurement && measurement.id > 0) {
-        await measurementsService.updateMeasurementReagentLots(measurement.id, { controlCodeIds: selectedIds });
+        await measurementsService.updateMeasurementReagentLots(measurement.id, {
+          controlCodeIds: selectedIds
+        });
         setShowReagentLotsDialog(false);
         const reagentLots = await measurementsService.getMeasurementReagentLots(measurement.id);
         setAssociatedReagentLots(reagentLots);
-        const applicableReagents = await measurementsService.getMeasurementApplicableReagentLots(measurement.id);
+        const applicableReagents = await measurementsService.getMeasurementApplicableReagentLots(
+          measurement.id
+        );
         setApplicableReagentLots(applicableReagents);
       }
     } catch (err) {
@@ -343,135 +378,25 @@ const TestFormDetailView: React.FC<Props> = ({
     }
   };
 
-  const nonArrayParams = useMemo(() => formParamValues.filter(p => p.structureTypeId !== 2), [formParamValues]);
-  const nonArrayEntries = useMemo(() => {
-    type Entry =
-      | { kind: 'single'; param: FormParamValueDto; test: TestDto | null }
-      | { kind: 'dictionary'; testId: number; code: string; test: TestDto; params: FormParamValueDto[] };
-
-    const entries: Entry[] = [];
-    const dictMap = new Map<string, { kind: 'dictionary'; testId: number; code: string; test: TestDto; params: FormParamValueDto[] }>();
-
-    nonArrayParams.forEach(param => {
-      const test = allTests.find(t => t.id === param.testId) ?? null;
-      if (test && test.structureTypeId === 3) {
-        const groupKey = `${param.testId}:${param.code}`;
-        const existing = dictMap.get(groupKey);
-        if (existing) {
-          existing.params.push(param);
-        } else {
-          const group: { kind: 'dictionary'; testId: number; code: string; test: TestDto; params: FormParamValueDto[] } = {
-            kind: 'dictionary',
-            testId: param.testId,
-            code: param.code,
-            test,
-            params: [param]
-          };
-          dictMap.set(groupKey, group);
-          entries.push(group);
-        }
-      } else {
-        entries.push({ kind: 'single', param, test });
-      }
-    });
-
-    return entries;
-  }, [nonArrayParams, allTests]);
-  const standaloneArrayParams = useMemo(() => formParamValues.filter(p => p.structureTypeId === 2 && !p.codeRelatedArrays), [formParamValues]);
-  const groupedArrayParams = useMemo(() => {
-    const groups: Record<string, FormParamValueDto[]> = {};
-    formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays).forEach(p => {
-      const key = p.codeRelatedArrays!;
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(p);
-    });
-    return groups;
-  }, [formParamValues]);
-
-  const handleFormChange = (code: string, val: any) => {
-    setFormData(prev => ({ ...prev, [code]: val }));
-  };
-
-  const handleSaveMeasurement = (comment: string, useDefaultEquipment: boolean) => {
-    if (measurement) {
-      setMeasurement({ ...measurement, comments: comment, useDefaultEquipment: useDefaultEquipment });
+  const handleSaveMeasurementDetails = async (comment: string, useDefaultEquipment: boolean) => {
+    if (!measurement || measurement.id <= 0) {
+      setShowCommentDialog(false);
+      return;
     }
-    setShowCommentDialog(false);
-  };
-
-  const saveChanges = async () => {
-    if (!measurement || !currentUser) return;
 
     try {
-      let finalId = measurement.id;
-      if (finalId === 0) {
-        const res = await measurementsService.createMeasurement({
-          receptionId: measurement.receptionId,
-          formId: measurement.formId,
-          comments: measurement.comments || null,
-          isReported: measurement.isReported
-        });
-        finalId = res.id;
-      }
-
-      // Filter out calculated fields - formParamValues only contains non-calculated ones
-      const dataToSave: Record<string, any> = {};
-      formParamValues.forEach(p => {
-        const test = allTests.find(t => t.id === p.testId);
-        if (test?.structureTypeId === 3) {
-          if (!dataToSave[p.code]) {
-            dataToSave[p.code] = {};
-          }
-          const valObj = formData[p.code] || {};
-          const tv = test.testValues?.find(v => v.keyIdx === p.keyIdx);
-          const dictKey = tv?.key || `k${p.keyIdx}`;
-          if (valObj[dictKey] !== undefined) {
-            dataToSave[p.code][dictKey] = cleanNumeric(valObj[dictKey]);
-          }
-        } else if (p.structureTypeId === 2) {
-          dataToSave[p.code] = cleanNumeric(formData[p.code] || []);
-        } else {
-          dataToSave[p.code] = cleanNumeric(formData[p.code]);
-        }
-      });
-
-      await measurementsService.updateMeasurementParam(finalId, {
-        comments: measurement.comments || null,
-        useDefaultEquipment: measurement.useDefaultEquipment,
+      await measurementsService.updateMeasurementParam(measurement.id, {
+        comments: comment || null,
+        useDefaultEquipment,
         isReported: measurement.isReported,
-        measurementData: dataToSave,
-        crmSelections: crmSelections
+        measurementData: measurement.measurementData,
+        crmSelections: measurement.crmSelections
       });
-      onClose();
+      setShowCommentDialog(false);
+      await loadInitialData();
     } catch (err) {
-      console.error('Failed to save changes:', err);
+      console.error('Failed to update measurement details:', err);
     }
-  };
-
-  const cleanNumericData = (val: any, structureTypeId: number) => {
-    if (structureTypeId === 2) {
-      if (Array.isArray(val)) {
-        return val.map(item => toDouble(item));
-      }
-      return val !== null && val !== undefined ? [toDouble(val)] : [];
-    }
-    if (structureTypeId === 3) {
-      if (val && typeof val === 'object') {
-        const cleaned: Record<string, any> = {};
-        Object.entries(val).forEach(([k, v]) => {
-          cleaned[k] = toDouble(v);
-        });
-        return cleaned;
-      }
-      return val;
-    }
-    return toDouble(val);
-  };
-
-  const toDouble = (val: any) => {
-    if (val === null || val === undefined || val === '') return null;
-    const num = parseFloat(val);
-    return isNaN(num) ? val : num;
   };
 
   const handleDeleteConfirm = async () => {
@@ -484,158 +409,70 @@ const TestFormDetailView: React.FC<Props> = ({
     }
   };
 
-  const getParamEnums = (param: FormParamValueDto) => {
-    const test = allTests.find(t => t.id === param.testId);
-    const tv = test?.testValues?.find(v => v.keyIdx === (param.keyIdx ?? 0)) || test?.testValues?.[param.keyIdx ?? 0] || test?.testValues?.[0];
-    return getEnumItems(tv?.enums);
-  };
-
-  const getDisplayValue = (param: FormParamValueDto, val: any) => {
-    const test = allTests.find(t => t.id === param.testId);
-    const isDict = test?.structureTypeId === 3;
-    const tv = isDict ? test.testValues?.find(v => v.keyIdx === param.keyIdx) : null;
-    const dictKey = tv?.key || (isDict ? `k${param.keyIdx}` : null);
-    
-    const actualVal = isDict 
-      ? (val && typeof val === 'object' ? val[dictKey!] : null)
-      : val;
-
-    if (actualVal === null || actualVal === undefined || actualVal === '') return '-';
-    if (param.typeId === 3) return actualVal === 1 || actualVal === true || actualVal.toString() === '1' ? 'Yes' : 'No';
-    if (param.typeId === 4) {
-      const enums = getParamEnums(param);
-      return enums.find(e => e.value.toString() === actualVal.toString())?.name || actualVal.toString();
+  const handleEditViewClose = async (saved?: boolean) => {
+    setShowEditMeasurements(false);
+    if (saved) {
+      await loadInitialData();
     }
-    return actualVal.toString();
   };
 
-  const renderControl = (param: FormParamValueDto, disabled: boolean = false) => {
-    const test = allTests.find(t => t.id === param.testId);
-    const isDict = test?.structureTypeId === 3;
-    const tv = isDict ? test.testValues?.find(v => v.keyIdx === param.keyIdx) : null;
-    const dictKey = tv?.key || (isDict ? `k${param.keyIdx}` : null);
+  const renderEditOverlay = () => {
+    if (!showEditMeasurements || !measurement) return null;
 
-    const value = isDict 
-      ? (formData[param.code] || {})[dictKey!] ?? ''
-      : formData[param.code] ?? '';
-
-    const typeId = isDict ? (tv?.typeId ?? param.typeId) : param.typeId;
-
-    const onChange = (e: React.ChangeEvent<any>) => {
-      let val = e.target.value;
-      if (typeId === 1 || typeId === 2) {
-        val = val === '' ? null : parseFloat(val);
-      }
-      if (isDict) {
-        setFormData(prev => ({
-          ...prev,
-          [param.code]: {
-            ...(prev[param.code] || {}),
-            [dictKey!]: val
-          }
-        }));
-      } else {
-        handleFormChange(param.code, val);
-      }
+    const editProps = {
+      measurementId: measurement.id,
+      formId,
+      receptionId,
+      onClose: handleEditViewClose,
+      breadcrumbs: [...breadcrumbs, `Testing Form: ${formName}`],
+      allTests,
+      allForms,
+      reception
     };
 
-    switch (typeId) {
-      case 1: // Integer
-        return <input type="number" step="1" value={value ?? ''} onChange={onChange} disabled={disabled} className="form-control" />;
-      case 2: // Real
-        return <input type="number" step="any" value={value ?? ''} onChange={onChange} disabled={disabled} className="form-control" />;
-      case 3: // Boolean
-        return (
-          <select value={value ?? ''} onChange={onChange} disabled={disabled} className="form-control">
-            <option value="">-- No Selection --</option>
-            <option value="1">Yes</option>
-            <option value="0">No</option>
-          </select>
-        );
-      case 4: // Enum
-        return (
-          <select value={value ?? ''} onChange={onChange} disabled={disabled} className="form-control">
-            <option value="">-- Select --</option>
-            {getParamEnums(param).map(enumItem => (
-              <option key={enumItem.value} value={enumItem.value}>{enumItem.name}</option>
-            ))}
-          </select>
-        );
-      default:
-        return <input type="text" value={value ?? ''} onChange={onChange} disabled={disabled} className="form-control" />;
+    if (currentForm?.isCustomized && currentForm.customNav === 'TestingFormA') {
+      return <TestingFormA {...editProps} />;
     }
+
+    return <TestFormEditDetailView {...editProps} />;
   };
 
-  const openArrayItemDialog = (param: FormParamValueDto) => {
-    setEditingArrayIndex(-1);
-    setInitialArrayItemValue({});
-    if (param.codeRelatedArrays) {
-      setGroupedParamsForDialog(formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays === param.codeRelatedArrays));
-    } else {
-      setGroupedParamsForDialog([param]);
-    }
-    setShowArrayItemDialog(true);
-  };
-
-  const editArrayItem = (param: FormParamValueDto, idx: number) => {
-    setEditingArrayIndex(idx);
-    const group = param.codeRelatedArrays 
-      ? formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays === param.codeRelatedArrays)
-      : [param];
-    
-    setGroupedParamsForDialog(group);
-    const vals: Record<string, any> = {};
-    group.forEach(p => {
-      vals[p.code] = formData[p.code][idx];
-    });
-    setInitialArrayItemValue(vals);
-    setShowArrayItemDialog(true);
-  };
-
-  const handleArrayItemSave = (itemValues: Record<string, any>) => {
-    const newFormData = { ...formData };
-    groupedParamsForDialog.forEach(p => {
-      const list = [...(newFormData[p.code] || [])];
-      if (editingArrayIndex === -1) {
-        list.push(itemValues[p.code]);
-      } else {
-        list[editingArrayIndex] = itemValues[p.code];
-      }
-      newFormData[p.code] = list;
-    });
-    setFormData(newFormData);
-    setShowArrayItemDialog(false);
-  };
-
-  const deleteArrayItem = (param: FormParamValueDto, idx: number) => {
-    const newFormData = { ...formData };
-    const group = param.codeRelatedArrays 
-      ? formParamValues.filter(p => p.structureTypeId === 2 && p.codeRelatedArrays === param.codeRelatedArrays)
-      : [param];
-    
-    group.forEach(p => {
-      const list = [...(newFormData[p.code] || [])];
-      list.splice(idx, 1);
-      newFormData[p.code] = list;
-    });
-    setFormData(newFormData);
-  };
-
-  if (!measurement) return <div>Loading measurement details...</div>;
+  if (!measurement) {
+    return (
+      <DetailView>
+        <DetailViewHeader title="Testing Form" onBack={onClose} breadcrumbs={breadcrumbs} />
+        <DetailViewContent>
+          <p className={styles.loadingText}>Loading measurement details...</p>
+        </DetailViewContent>
+      </DetailView>
+    );
+  }
 
   return (
     <DetailView>
-      <DetailViewHeader title={`Testing Form: ${formName}`} onBack={onClose} breadcrumbs={breadcrumbs} />
+      <DetailViewHeader
+        title={`Testing Form: ${formName}`}
+        onBack={onClose}
+        breadcrumbs={breadcrumbs}
+      />
       <DetailViewContent>
         <div className="testing-form-generic">
           <DetailContainer>
             <DetailColumn>
               <DetailItem label="Measurement ID" value={measurement.id.toString()} />
-              <DetailItem label="Comments" value={measurement.comments || "-"} />
-              <DetailItem label="Use Default Equipment" value={measurement.useDefaultEquipment ? "Yes" : "No"} />
+              <DetailItem label="Comments" value={measurement.comments || '-'} />
+              <DetailItem
+                label="Use Default Equipment"
+                value={measurement.useDefaultEquipment ? 'Yes' : 'No'}
+              />
               {!measurement.isReadonly && (
-                <div className="comment-actions">
-                  <button onClick={() => setShowCommentDialog(true)} className="action-button primary">Edit</button>
+                <div className={styles.commentActions}>
+                  <button
+                    onClick={() => setShowCommentDialog(true)}
+                    className="action-button primary"
+                  >
+                    Edit
+                  </button>
                 </div>
               )}
             </DetailColumn>
@@ -644,7 +481,7 @@ const TestFormDetailView: React.FC<Props> = ({
                 <DetailItem label="Last Updated By" value={measurement.userUpdatedTag} />
               )}
               <DetailItem label="Last Updated Date" value={formatDate(measurement.dateUpdated || '')} />
-              <DetailItem label="Is Reported" value={measurement.isReported ? "Yes" : "No"} />
+              <DetailItem label="Is Reported" value={measurement.isReported ? 'Yes' : 'No'} />
               {measurement.isReported && measurement.userReportedTag && (
                 <DetailItem label="User Reported" value={measurement.userReportedTag} />
               )}
@@ -652,148 +489,145 @@ const TestFormDetailView: React.FC<Props> = ({
           </DetailContainer>
 
           <h2>Form Data</h2>
-          {nonArrayEntries.map(entry => {
-            if (entry.kind === 'dictionary') {
-              const isCrm = entry.test.forCertifiedReference;
-              return (
-                <div key={`dict-${entry.testId}-${entry.code}`} className={styles.dictionaryGroup}>
-                  <div className={styles.dictionaryGroupHeader}>
-                    <h3 className={styles.dictionaryGroupTitle}>{entry.test.name}</h3>
-                    {isCrm && (
-                      measurement.isReadonly ? (
-                        renderCrmSourceButton(entry.code)
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openCrmDialog(entry.params, entry.test)}
-                          className="action-button secondary"
-                        >
-                          Get Value
-                        </button>
-                      )
-                    )}
-                  </div>
-                  <div className={styles.dictionaryGroupItems}>
-                    {entry.params.map(param => (
-                      <div key={`${param.testId}-${param.keyIdx ?? 0}`} className="form-group">
-                        <label htmlFor={`${param.code}-${param.keyIdx ?? 0}`}>
-                          {formatTestLabelWithUnit(entry.test, param.keyIdx ?? 0, param.name, param.unitName)}
-                        </label>
-                        {measurement.isReadonly ? (
-                          <p className={styles.readonlyValue}>{getDisplayValue(param, formData[param.code])}</p>
+          {tableRows.length > 0 ? (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Test</th>
+                  <th>Is Public</th>
+                  <th>Is Calculated</th>
+                  <th>Unit</th>
+                  <th>Value</th>
+                  <th>Condition</th>
+                  <th>Conformity</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((row, i) => {
+                  const isCrmDict = row.isDictionary && row.forCertifiedReference;
+                  const isFirstOfDictGroup =
+                    !isCrmDict ||
+                    i === 0 ||
+                    tableRows[i - 1].testId !== row.testId ||
+                    !tableRows[i - 1].isDictionary;
+
+                  let dictRowSpan = 1;
+                  if (isCrmDict && isFirstOfDictGroup) {
+                    for (let j = i + 1; j < tableRows.length; j++) {
+                      if (
+                        tableRows[j].testId === row.testId &&
+                        tableRows[j].isDictionary &&
+                        tableRows[j].forCertifiedReference
+                      ) {
+                        dictRowSpan++;
+                      } else {
+                        break;
+                      }
+                    }
+                  }
+
+                  return (
+                    <tr key={row.key}>
+                      <td>{row.testLabel}</td>
+                      <td className={styles.centeredCell}>
+                        {row.isParam ? (
+                          '-'
                         ) : (
-                          renderControl(param, Boolean(isCrm))
+                          <span className={`status-badge ${row.isPublic ? 'success' : 'secondary'}`}>
+                            {row.isPublic ? 'Yes' : 'No'}
+                          </span>
                         )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            }
-
-            const { param, test } = entry;
-            const isCrm = test?.forCertifiedReference;
-            return (
-              <div key={`${param.testId}-${param.keyIdx ?? 0}`} className="form-group">
-                <label htmlFor={param.code}>
-                  {formatTestLabelWithUnit(test, param.keyIdx ?? 0, param.name, param.unitName)}
-                </label>
-                {measurement.isReadonly ? (
-                  <div className={styles.readonlyRow}>
-                    <p className={styles.readonlyValue}>{getDisplayValue(param, formData[param.code])}</p>
-                    {isCrm && renderCrmSourceButton(param.code)}
-                  </div>
-                ) : (
-                  <div className={styles.crmRow}>
-                    <div className={styles.crmInputWrap}>
-                      {renderControl(param, Boolean(isCrm))}
-                    </div>
-                    {isCrm && (
-                      <button
-                        type="button"
-                        onClick={() => openCrmDialog([param], test)}
-                        className="action-button secondary"
-                      >
-                        Get Value
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {standaloneArrayParams.map(param => {
-            const test = allTests.find(t => t.id === param.testId);
-            return (
-              <div key={param.testId} className="form-group">
-                <p>Array parameter: {formatTestNameWithUnit(test, param.keyIdx ?? 0, param.name)}</p>
-              {!measurement.isReadonly && (
-                <button type="button" onClick={() => openArrayItemDialog(param)} className="action-button primary small-button">+</button>
-              )}
-              <table className="data-table">
-                <tbody>
-                  {(formData[param.code] || []).map((val: any, idx: number) => (
-                    <tr key={idx}>
-                      <td>{getDisplayValue(param, val)}</td>
-                      {!measurement.isReadonly && (
-                        <td>
-                          <button type="button" onClick={() => editArrayItem(param, idx)} className="action-button edit-button small-button">Edit</button>
-                          <button type="button" onClick={() => deleteArrayItem(param, idx)} className="action-button delete-button small-button">Delete</button>
+                      </td>
+                      <td className={styles.centeredCell}>
+                        {row.isCalculated ? (
+                          <span
+                            className={styles.calcIcon}
+                            title="Calculated"
+                            aria-label="Calculated"
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <rect x="4" y="2" width="16" height="20" rx="2" />
+                              <line x1="8" y1="6" x2="16" y2="6" />
+                              <line x1="8" y1="11" x2="10" y2="11" />
+                              <line x1="14" y1="11" x2="16" y2="11" />
+                              <line x1="8" y1="15" x2="10" y2="15" />
+                              <line x1="14" y1="15" x2="16" y2="15" />
+                              <line x1="8" y1="19" x2="10" y2="19" />
+                              <line x1="14" y1="19" x2="16" y2="19" />
+                            </svg>
+                          </span>
+                        ) : (
+                          '-'
+                        )}
+                      </td>
+                      <td>{row.unitName}</td>
+                      <td>
+                        {row.formattedValues.map((val, vIdx) => (
+                          <div key={vIdx}>{val}</div>
+                        ))}
+                      </td>
+                      <td>{row.conditionNote}</td>
+                      <td>
+                        {row.conformities.map((conf, cIdx) => {
+                          if (conf === null) return <div key={cIdx}>-</div>;
+                          return (
+                            <div key={cIdx}>
+                              <span className={`status-badge ${conf ? 'success' : 'error'}`}>
+                                {conf ? 'Pass' : 'Fail'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </td>
+                      {isCrmDict ? (
+                        isFirstOfDictGroup && (
+                          <td rowSpan={dictRowSpan} className={styles.crmActionsCell}>
+                            {renderCrmButton(row) ?? '-'}
+                          </td>
+                        )
+                      ) : (
+                        <td className={styles.crmActionsCell}>
+                          {renderCrmButton(row) ?? '-'}
                         </td>
                       )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            );
-          })}
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <p className={styles.emptyTableMessage}>No measurement parameters recorded.</p>
+          )}
 
-          {Object.entries(groupedArrayParams).map(([groupKey, group]) => (
-            <div key={groupKey} className="form-group">
-              <p>Array parameter group: {groupKey}</p>
-              {!measurement.isReadonly && (
-                <button type="button" onClick={() => openArrayItemDialog(group[0])} className="action-button primary small-button">+</button>
-              )}
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    {group.map(p => {
-                      const test = allTests.find(t => t.id === p.testId);
-                      return <th key={p.testId}>{formatTestNameWithUnit(test, p.keyIdx ?? 0, p.name)}</th>;
-                    })}
-                    {!measurement.isReadonly && <th>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(formData[group[0].code] || []).map((_: any, idx: number) => (
-                    <tr key={idx}>
-                      {group.map(p => (
-                        <td key={p.testId}>{getDisplayValue(p, formData[p.code][idx])}</td>
-                      ))}
-                      {!measurement.isReadonly && (
-                        <td>
-                          <button type="button" onClick={() => editArrayItem(group[0], idx)} className="action-button edit-button small-button">Edit</button>
-                          <button type="button" onClick={() => deleteArrayItem(group[0], idx)} className="action-button delete-button small-button">Delete</button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
-
-          <div className="form-actions-bar">
+          <div className={styles.formActionsBar}>
             {!measurement.isReadonly && (
-              <>
-                <button onClick={saveChanges} className="action-button primary">Save Changes</button>
-                <button onClick={onClose} className="action-button secondary">Cancel</button>
-              </>
+              <button
+                type="button"
+                onClick={() => setShowEditMeasurements(true)}
+                className="action-button primary"
+              >
+                Edit Measurements
+              </button>
             )}
             {!measurement.isReported && !measurement.isReadonly && measurement.id > 0 && (
-              <button onClick={() => setShowDeleteConfirmation(true)} className="action-button delete-button">Delete</button>
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirmation(true)}
+                className="action-button delete-button"
+              >
+                Delete
+              </button>
             )}
           </div>
 
@@ -801,7 +635,9 @@ const TestFormDetailView: React.FC<Props> = ({
           {associatedEquipments.length > 0 ? (
             <ul className="item-list">
               {associatedEquipments.map(eq => (
-                <li key={eq.id}>{eq.equipmentCode} - {eq.name} {eq.serialNumber ? `(${eq.serialNumber})` : ''}</li>
+                <li key={eq.id}>
+                  {eq.equipmentCode} - {eq.name} {eq.serialNumber ? `(${eq.serialNumber})` : ''}
+                </li>
               ))}
             </ul>
           ) : (
@@ -810,7 +646,13 @@ const TestFormDetailView: React.FC<Props> = ({
 
           {!measurement.isReadonly && measurement.id > 0 && (
             <div className={`manageTestsContainer ${styles.mt1}`}>
-              <button type="button" onClick={() => setShowEquipmentDialog(true)} className="action-button secondary">Manage Equipments</button>
+              <button
+                type="button"
+                onClick={() => setShowEquipmentDialog(true)}
+                className="action-button secondary"
+              >
+                Manage Equipments
+              </button>
             </div>
           )}
 
@@ -819,7 +661,8 @@ const TestFormDetailView: React.FC<Props> = ({
             <ul className="item-list">
               {associatedSopVersions.map(sop => (
                 <li key={sop.id}>
-                  {sop.docCode} (v{sop.versionNumber}) - {sop.title} {sop.externalEdmsId ? `[EDMS: ${sop.externalEdmsId}]` : ''}
+                  {sop.docCode} (v{sop.versionNumber}) - {sop.title}{' '}
+                  {sop.externalEdmsId ? `[EDMS: ${sop.externalEdmsId}]` : ''}
                 </li>
               ))}
             </ul>
@@ -829,7 +672,13 @@ const TestFormDetailView: React.FC<Props> = ({
 
           {!measurement.isReadonly && measurement.id > 0 && (
             <div className={`manageTestsContainer ${styles.mt1}`}>
-              <button type="button" onClick={() => setShowSopVersionsDialog(true)} className="action-button secondary">Manage SOP Versions</button>
+              <button
+                type="button"
+                onClick={() => setShowSopVersionsDialog(true)}
+                className="action-button secondary"
+              >
+                Manage SOP Versions
+              </button>
             </div>
           )}
 
@@ -848,51 +697,36 @@ const TestFormDetailView: React.FC<Props> = ({
 
           {!measurement.isReadonly && measurement.id > 0 && (
             <div className={`manageTestsContainer ${styles.mt1}`}>
-              <button type="button" onClick={() => setShowReagentLotsDialog(true)} className="action-button secondary">Manage Reagent Lots</button>
+              <button
+                type="button"
+                onClick={() => setShowReagentLotsDialog(true)}
+                className="action-button secondary"
+              >
+                Manage Reagent Lots
+              </button>
             </div>
           )}
         </div>
 
-        {showArrayItemDialog && (
-          <ArrayItemDialog 
-            open={true}
-            groupedParams={groupedParamsForDialog}
-            initialValues={initialArrayItemValue}
-            allFormParamValueEnums={allFormParamValueEnums}
-            isEditing={editingArrayIndex !== -1}
-            onSave={handleArrayItemSave}
-            onClose={() => setShowArrayItemDialog(false)}
-          />
-        )}
-
-        <SelectCrmDialog
-          open={showCrmDialog}
-          activeCrmParams={activeCrmParams}
-          activeCrmTest={activeCrmTest}
-          crmLoading={crmLoading}
-          crmValues={crmValues}
-          crmSelections={crmSelections}
-          onSelect={handleSelectCrmValue}
-          onClose={() => setShowCrmDialog(false)}
-          getDisplayValue={getDisplayValue}
-        />
-
         {showCommentDialog && (
-          <MeasurementEditDialog 
+          <MeasurementEditDialog
             open={true}
             title="Edit Measurement Details"
-            initialComment={measurement.comments || ""}
+            initialComment={measurement.comments || ''}
             initialUseDefaultEquipment={measurement.useDefaultEquipment}
             onClose={() => setShowCommentDialog(false)}
-            onSubmit={handleSaveMeasurement}
+            onSubmit={handleSaveMeasurementDetails}
           />
         )}
 
         {showEquipmentDialog && (
-          <SelectDialog 
+          <SelectDialog
             open={true}
             title="Select Equipments"
-            items={allEquipments.map(eq => ({ id: eq.id, name: `${eq.equipmentCode} - ${eq.name}` }))}
+            items={allEquipments.map(eq => ({
+              id: eq.id,
+              name: `${eq.equipmentCode} - ${eq.name}`
+            }))}
             selectedIds={associatedEquipments.map(eq => eq.id)}
             onSave={handleEquipmentSelectionSave}
             onClose={() => setShowEquipmentDialog(false)}
@@ -923,7 +757,7 @@ const TestFormDetailView: React.FC<Props> = ({
           />
         )}
 
-        <ConfirmationDialog 
+        <ConfirmationDialog
           open={showDeleteConfirmation}
           title="Delete Measurement"
           message="Are you sure you want to delete this measurement?"
@@ -946,10 +780,12 @@ const TestFormDetailView: React.FC<Props> = ({
             controlCodeId={selectedSupplierLot.controlCodeId}
             reagentId={selectedSupplierLot.reagentId}
             onClose={() => setSelectedSupplierLot(null)}
-            breadcrumbs={[...breadcrumbs, `Supplier Lot`]}
+            breadcrumbs={[...breadcrumbs, 'Supplier Lot']}
           />
         )}
       </DetailViewContent>
+
+      {renderEditOverlay()}
     </DetailView>
   );
 };

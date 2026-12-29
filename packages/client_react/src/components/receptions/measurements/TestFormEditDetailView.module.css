@@ -1,0 +1,94 @@
+.editFormContainer {
+  max-width: 900px;
+}
+
+.sectionHeading {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.crmRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crmInputWrap {
+  flex: 1;
+}
+
+.dictionaryGroup {
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 6px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  background-color: var(--bg-secondary, #f8fafc);
+}
+
+.dictionaryGroupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.dictionaryGroupTitle {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-color, #1e293b);
+}
+
+.dictionaryGroupItems {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.arraySection {
+  margin-top: 1rem;
+}
+
+.arrayHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.arrayTitle {
+  margin: 0;
+  font-weight: 600;
+}
+
+.actionCell {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.actionsBar {
+  margin-top: 1.5rem;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.validationError {
+  color: #dc2626;
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.formErrorBanner {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+.loadingText {
+  padding: 1rem 0;
+}
