@@ -16,6 +16,7 @@ import type { ControlCodeSelectionDto } from '@/types/controlCode';
 import materialsService from '@/services/materialsService';
 import controlCodesService from '@/services/controlCodesService';
 import receptionsService from '@/services/receptionsService';
+import { makeTestValueKey } from '@/lib/testSelection';
 import { verificationSchema } from '@/lib/schemas/reception';
 
 interface Props {
@@ -50,13 +51,13 @@ const VerificationDialog: React.FC<Props> = ({
       controlCodeId: null,
       controlCodeName: '',
       comments: '',
-      testIds: []
+      tests: []
     }
   });
 
   const watchMaterialId = watch('materialId');
   const watchControlCodeId = watch('controlCodeId');
-  const watchTestIds = watch('testIds');
+  const watchTests = watch('tests');
 
   const selectedMaterial = materials.find(m => m.id === Number(watchMaterialId));
   const isReagent = selectedMaterial?.isReagent ?? false;
@@ -104,7 +105,7 @@ const VerificationDialog: React.FC<Props> = ({
           controlCodeId: reception.controlCodeId,
           controlCodeName: '',
           comments: reception.commentsSubmitted || '',
-          testIds: currentTests.map(t => t.id)
+          tests: currentTests.map(t => ({ testId: t.id, keyIdx: t.keyIdx }))
         });
       } else {
         reset({
@@ -112,7 +113,7 @@ const VerificationDialog: React.FC<Props> = ({
           controlCodeId: null,
           controlCodeName: '',
           comments: '',
-          testIds: []
+          tests: []
         });
       }
     } catch (err) {
@@ -143,15 +144,18 @@ const VerificationDialog: React.FC<Props> = ({
     }
   };
 
-  const onTestCheck = (tid: number, checked: boolean) => {
-    const current = [...watchTestIds];
+  const onTestCheck = (tid: number, keyIdx: number, checked: boolean) => {
+    const targetKey = makeTestValueKey(tid, keyIdx);
+    const current = [...watchTests];
     if (checked) {
-      if (!current.includes(tid)) current.push(tid);
+      if (!current.some(t => makeTestValueKey(t.testId, t.keyIdx) === targetKey)) {
+        current.push({ testId: tid, keyIdx });
+      }
     } else {
-      const idx = current.indexOf(tid);
+      const idx = current.findIndex(t => makeTestValueKey(t.testId, t.keyIdx) === targetKey);
       if (idx > -1) current.splice(idx, 1);
     }
-    setValue('testIds', current);
+    setValue('tests', current);
   };
 
   const onSubmit = async (data: FormData) => {
@@ -195,7 +199,7 @@ const VerificationDialog: React.FC<Props> = ({
         await submitAndAutoReceive(finalId, data.comments || '');
       }
 
-      await receptionsService.updateReceptionTests(finalId, { testIds: data.testIds });
+      await receptionsService.updateReceptionTests(finalId, { tests: data.tests });
       onSave(finalId);
       onClose();
     } catch (err: any) {
@@ -272,24 +276,30 @@ const VerificationDialog: React.FC<Props> = ({
           <div className="form-group">
             <label>Associated Tests:</label>
             {materialTests.length > 0 ? (
-              <div className={`${styles.checkboxListContainer} ${errors.testIds ? 'invalid-border' : ''}`}>
-                {materialTests.map(t => (
-                  <div key={t.id} className={styles.checkboxItem}>
-                    <input 
-                      type="checkbox"
-                      id={`test-${t.id}`}
-                      className={styles.checkboxInput}
-                      checked={watchTestIds.includes(t.id)}
-                      onChange={(e) => onTestCheck(t.id, e.target.checked)}
-                    />
-                    <label htmlFor={`test-${t.id}`} className={styles.checkboxLabel}>{t.name}</label>
-                  </div>
-                ))}
+              <div className={`${styles.checkboxListContainer} ${errors.tests ? 'invalid-border' : ''}`}>
+                {materialTests.map(t => {
+                  const key = makeTestValueKey(t.id, t.keyIdx);
+                  const isChecked = watchTests.some(
+                    wt => makeTestValueKey(wt.testId, wt.keyIdx) === key
+                  );
+                  return (
+                    <div key={`${t.id}_${t.keyIdx}`} className={styles.checkboxItem}>
+                      <input 
+                        type="checkbox"
+                        id={`test-${t.id}_${t.keyIdx}`}
+                        className={styles.checkboxInput}
+                        checked={isChecked}
+                        onChange={(e) => onTestCheck(t.id, t.keyIdx, e.target.checked)}
+                      />
+                      <label htmlFor={`test-${t.id}_${t.keyIdx}`} className={styles.checkboxLabel}>{t.name}</label>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <p>No tests available for the selected material.</p>
             )}
-            {errors.testIds && <div className="validation-message">{errors.testIds.message}</div>}
+            {errors.tests && <div className="validation-message">{errors.tests.message}</div>}
           </div>
 
           <div className="form-group">

@@ -60,6 +60,7 @@ public class UpdateCategoryDto
 public class CategoryTestDto
 {
     public long Id { get; set; }
+    public int KeyIdx { get; set; }
     public required string Name { get; set; }
     public required string Code { get; set; }
     public long TypeId { get; set; }
@@ -70,5 +71,5 @@ public class CategoryTestDto
 
 public class UpdateCategoryTestsDto
 {
-    public required List<long> TestIds { get; set; }
+    public required List<TestValueKeyDto> Tests { get; set; }
 }

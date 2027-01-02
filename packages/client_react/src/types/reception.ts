@@ -1,3 +1,5 @@
+import type { TestValueKeyDto } from './models';
+
 export interface ReceptionDto {
   id: number;
   typeId: number;
@@ -30,7 +32,8 @@ export interface ReceptionDetailDto extends ReceptionDto {
   materialId: number | null;
   applicableForms: number[];
   applicableTests: number[];
-  receptionTests?: number[] | null;
+  applicableTestKeys?: TestValueKeyDto[];
+  receptionTests?: TestValueKeyDto[] | null;
 }
 
 export interface CreateReceptionDto {
@@ -50,7 +53,7 @@ export interface UpdateReceptionDto {
 }
 
 export interface UpdateReceptionTestsDto {
-  testIds: number[];
+  tests: TestValueKeyDto[];
 }
 
 export interface SubmitReceptionDto {
@@ -81,6 +84,7 @@ export interface ExpressCertificateResultDto {
 
 export interface ReceptionTestDto {
   id: number;
+  keyIdx: number;
   name: string;
 }
 

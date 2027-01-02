@@ -1,3 +1,5 @@
+import type { TestValueKeyDto } from './models';
+
 export interface CategoryDto {
   id: number;
   name: string;
@@ -23,6 +25,7 @@ export interface UpdateCategoryDto {
 
 export interface CategoryTestDto {
   id: number;
+  keyIdx: number;
   name: string;
   code: string;
   typeId: number;
@@ -32,5 +35,5 @@ export interface CategoryTestDto {
 }
 
 export interface UpdateCategoryTestsDto {
-  testIds: number[];
+  tests: TestValueKeyDto[];
 }

@@ -664,10 +664,9 @@ public class MeasurementsService : IMeasurementsService
 
                     if (materialId.HasValue)
                     {
-                        applicableTestIds = await _context.Materials
-                            .Where(m => m.Id == materialId.Value)
-                            .SelectMany(m => m.Tests)
-                            .Select(t => t.Id)
+                        applicableTestIds = await _context.MaterialTests
+                            .Where(mt => mt.MaterialId == materialId.Value)
+                            .Select(mt => mt.TestId)
                             .Distinct()
                             .ToListAsync();
                     }
@@ -677,10 +676,9 @@ public class MeasurementsService : IMeasurementsService
                     long? categoryId = reception.CategoryId;
                     if (categoryId.HasValue)
                     {
-                        applicableTestIds = await _context.Categories
-                            .Where(c => c.Id == categoryId.Value)
-                            .SelectMany(c => c.Tests)
-                            .Select(t => t.Id)
+                        applicableTestIds = await _context.CategoryTests
+                            .Where(ct => ct.CategoryId == categoryId.Value)
+                            .Select(ct => ct.TestId)
                             .Distinct()
                             .ToListAsync();
                     }
@@ -810,10 +808,10 @@ public class MeasurementsService : IMeasurementsService
                 .ToListAsync();
         }
 
-        // Get unique reagent material ids where is_reagent = true via test_reagents (Tests.MaterialsNavigation)
+        // Get unique reagent material ids where is_reagent = true via test_reagents (Tests.Materials)
         var reagentMaterials = await _context.Tests
             .Where(t => measurementTestIds.Contains(t.Id))
-            .SelectMany(t => t.MaterialsNavigation)
+            .SelectMany(t => t.Materials)
             .Where(m => m.IsReagent)
             .Distinct()
             .ToListAsync();
@@ -1248,7 +1246,7 @@ public class MeasurementsService : IMeasurementsService
 
         var materialIds = await _context.Tests
             .Where(t => measurementTestIds.Contains(t.Id))
-            .SelectMany(t => t.MaterialsNavigation)
+            .SelectMany(t => t.Materials)
             .Select(m => m.Id)
             .Distinct()
             .ToListAsync();

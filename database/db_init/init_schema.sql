@@ -357,7 +357,8 @@ ALTER TABLE public.categories ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 CREATE TABLE public.category_tests (
     category_id bigint NOT NULL,
-    test_id bigint NOT NULL
+    test_id bigint NOT NULL,
+    key_idx integer NOT NULL
 );
 
 
@@ -382,6 +383,13 @@ COMMENT ON COLUMN public.category_tests.category_id IS 'Primary key and foreign 
 --
 
 COMMENT ON COLUMN public.category_tests.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test assigned to the category.';
+
+
+--
+-- Name: COLUMN category_tests.key_idx; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.category_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, key_idx).';
 
 
 --
@@ -1736,7 +1744,8 @@ ALTER TABLE public.forms ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 CREATE TABLE public.material_tests (
     material_id bigint NOT NULL,
-    test_id bigint NOT NULL
+    test_id bigint NOT NULL,
+    key_idx integer NOT NULL
 );
 
 
@@ -1761,6 +1770,13 @@ COMMENT ON COLUMN public.material_tests.material_id IS 'Primary key and foreign 
 --
 
 COMMENT ON COLUMN public.material_tests.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test eligible to be performed on the material.';
+
+
+--
+-- Name: COLUMN material_tests.key_idx; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.material_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, key_idx).';
 
 
 --
@@ -2816,7 +2832,8 @@ ALTER TABLE public.reagent_suppliers ALTER COLUMN id ADD GENERATED ALWAYS AS IDE
 
 CREATE TABLE public.reception_tests (
     reception_id bigint NOT NULL,
-    test_id bigint NOT NULL
+    test_id bigint NOT NULL,
+    key_idx integer NOT NULL
 );
 
 
@@ -2826,7 +2843,7 @@ ALTER TABLE public.reception_tests OWNER TO postgres;
 -- Name: TABLE reception_tests; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON TABLE public.reception_tests IS 'Many-to-many junction table recording the analytical tests assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material''s submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx.';
+COMMENT ON TABLE public.reception_tests IS 'Many-to-many junction table recording the analytical test value definitions assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material''s submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx.';
 
 
 --
@@ -2841,6 +2858,13 @@ COMMENT ON COLUMN public.reception_tests.reception_id IS 'Primary key and foreig
 --
 
 COMMENT ON COLUMN public.reception_tests.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test scheduled to be performed on the sample.';
+
+
+--
+-- Name: COLUMN reception_tests.key_idx; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.reception_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, key_idx).';
 
 
 --
@@ -4395,7 +4419,7 @@ ALTER TABLE ONLY public.categories
 --
 
 ALTER TABLE ONLY public.category_tests
-    ADD CONSTRAINT category_tests_pkey PRIMARY KEY (category_id, test_id);
+    ADD CONSTRAINT category_tests_pkey PRIMARY KEY (category_id, test_id, key_idx);
 
 
 --
@@ -4563,7 +4587,7 @@ ALTER TABLE ONLY public.forms
 --
 
 ALTER TABLE ONLY public.material_tests
-    ADD CONSTRAINT material_tests_pkey PRIMARY KEY (material_id, test_id);
+    ADD CONSTRAINT material_tests_pkey PRIMARY KEY (material_id, test_id, key_idx);
 
 
 --
@@ -4731,7 +4755,7 @@ ALTER TABLE ONLY public.reagent_suppliers
 --
 
 ALTER TABLE ONLY public.reception_tests
-    ADD CONSTRAINT reception_tests_pkey PRIMARY KEY (reception_id, test_id);
+    ADD CONSTRAINT reception_tests_pkey PRIMARY KEY (reception_id, test_id, key_idx);
 
 
 --
@@ -5054,7 +5078,15 @@ ALTER TABLE ONLY public.category_tests
 --
 
 ALTER TABLE ONLY public.category_tests
-    ADD CONSTRAINT category_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+    ADD CONSTRAINT category_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
+
+
+--
+-- Name: category_tests category_tests_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.category_tests
+    ADD CONSTRAINT category_tests_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -5342,7 +5374,15 @@ ALTER TABLE ONLY public.material_tests
 --
 
 ALTER TABLE ONLY public.material_tests
-    ADD CONSTRAINT material_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+    ADD CONSTRAINT material_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
+
+
+--
+-- Name: material_tests material_tests_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.material_tests
+    ADD CONSTRAINT material_tests_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -5647,6 +5687,14 @@ ALTER TABLE ONLY public.reception_tests
 
 ALTER TABLE ONLY public.reception_tests
     ADD CONSTRAINT reception_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+
+
+--
+-- Name: reception_tests reception_tests_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.reception_tests
+    ADD CONSTRAINT reception_tests_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --

@@ -52,6 +52,7 @@ public class UpdateMaterialDto : CreateMaterialDto { }
 public class MaterialTestDto
 {
     public long Id { get; set; }
+    public int KeyIdx { get; set; }
     public required string Name { get; set; }
     public required string Code { get; set; }
     public long TypeId { get; set; }
@@ -62,7 +63,7 @@ public class MaterialTestDto
 
 public class UpdateMaterialTestsDto
 {
-    public required List<long> TestIds { get; set; }
+    public required List<TestValueKeyDto> Tests { get; set; }
 }
 
 public class MaterialControlCodeDto

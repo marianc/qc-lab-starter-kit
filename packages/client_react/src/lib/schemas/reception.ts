@@ -26,6 +26,11 @@ export const certificationSchema = z.object({
   path: ['controlCodeName']
 });
 
+const testValueKeySchema = z.object({
+  testId: z.number(),
+  keyIdx: z.number()
+});
+
 export const verificationSchema = z.object({
   materialId: z.coerce.number().min(1, 'Material is required'),
   controlCodeId: z.coerce.number().optional().nullable(),
@@ -34,7 +39,7 @@ export const verificationSchema = z.object({
     .optional()
     .nullable(),
   comments: z.string().optional().nullable(),
-  testIds: z.array(z.number()).min(1, 'At least one test must be selected.')
+  tests: z.array(testValueKeySchema).min(1, 'At least one test must be selected.')
 }).refine(data => data.controlCodeId || data.controlCodeName, {
   message: "Please select an existing code or enter a new one.",
   path: ["controlCodeId"]
@@ -56,7 +61,7 @@ export const categoryVerificationSchema = z.object({
   materialName: z.string().min(1, 'Material Name is required'),
   categoryId: z.coerce.number().min(1, 'Category is required'),
   comments: z.string().optional().nullable(),
-  testIds: z.array(z.number()).min(1, 'At least one test must be selected.')
+  tests: z.array(testValueKeySchema).min(1, 'At least one test must be selected.')
 });
 
 export const measurementSchema = z.object({

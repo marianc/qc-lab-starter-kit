@@ -32,8 +32,8 @@ class Categories(Base):
     date_obsolete: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), comment='Timestamp with time zone when the category was retired. Cleared to NULL if reactivated.')
     comments_obsolete: Mapped[Optional[str]] = mapped_column(Text, comment='Documented reason recorded when retiring the category. Cleared to NULL if reactivated.')
 
-    test: Mapped[list['Tests']] = relationship('Tests', secondary='category_tests', back_populates='category')
     receptions: Mapped[list['Receptions']] = relationship('Receptions', back_populates='category')
+    category_tests: Mapped[list['CategoryTests']] = relationship('CategoryTests', back_populates='category')
 
 
 class EquipmentCalibrationStatuses(Base):
@@ -457,10 +457,10 @@ class Materials(Base):
     comments_obsolete: Mapped[Optional[str]] = mapped_column(Text, comment='Mandatory documented justification explaining why the material was marked obsolete. Cleared to NULL if reactivated.')
 
     norm: Mapped[Optional['Norms']] = relationship('Norms', back_populates='materials')
-    tests_material_tests: Mapped[list['Tests']] = relationship('Tests', secondary='material_tests', back_populates='materials_material_tests')
-    tests_test_reagents: Mapped[list['Tests']] = relationship('Tests', secondary='test_reagents', back_populates='materials_test_reagents')
+    test: Mapped[list['Tests']] = relationship('Tests', secondary='test_reagents', back_populates='material')
     control_codes: Mapped[list['ControlCodes']] = relationship('ControlCodes', back_populates='material')
     specs: Mapped[list['Specs']] = relationship('Specs', back_populates='material')
+    material_tests: Mapped[list['MaterialTests']] = relationship('MaterialTests', back_populates='material')
 
 
 class Sops(Base):
@@ -661,18 +661,18 @@ class Tests(Base):
     date_obsolete: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True), comment='Timestamp with time zone when the test was decommissioned. Cleared to NULL if reactivated.')
     comments_obsolete: Mapped[Optional[str]] = mapped_column(Text, comment='Documented reason recorded when deactivating the test definition. Cleared to NULL if reactivated.')
 
-    category: Mapped[list['Categories']] = relationship('Categories', secondary='category_tests', back_populates='test')
     equipment: Mapped[list['Equipments']] = relationship('Equipments', secondary='test_equipments', back_populates='test')
     form: Mapped[list['Forms']] = relationship('Forms', secondary='form_params', back_populates='test')
-    materials_material_tests: Mapped[list['Materials']] = relationship('Materials', secondary='material_tests', back_populates='tests_material_tests')
-    materials_test_reagents: Mapped[list['Materials']] = relationship('Materials', secondary='test_reagents', back_populates='tests_test_reagents')
+    material: Mapped[list['Materials']] = relationship('Materials', secondary='test_reagents', back_populates='test')
     norm: Mapped[Optional['Norms']] = relationship('Norms', back_populates='tests')
     sop: Mapped[Optional['Sops']] = relationship('Sops', back_populates='tests')
     structure_type: Mapped['TestStructureTypes'] = relationship('TestStructureTypes', back_populates='tests')
-    reception: Mapped[list['Receptions']] = relationship('Receptions', secondary='reception_tests', back_populates='test')
     test_values: Mapped[list['TestValues']] = relationship('TestValues', back_populates='test')
+    category_tests: Mapped[list['CategoryTests']] = relationship('CategoryTests', back_populates='test')
     form_eval_params: Mapped[list['FormEvalParams']] = relationship('FormEvalParams', back_populates='test')
     form_param_values: Mapped[list['FormParamValues']] = relationship('FormParamValues', back_populates='test')
+    material_tests: Mapped[list['MaterialTests']] = relationship('MaterialTests', back_populates='test')
+    reception_tests: Mapped[list['ReceptionTests']] = relationship('ReceptionTests', back_populates='test')
     spec_tests: Mapped[list['SpecTests']] = relationship('SpecTests', back_populates='test')
     form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='test')
     measurement_params: Mapped[list['MeasurementParams']] = relationship('MeasurementParams', back_populates='test')
@@ -682,17 +682,6 @@ class Tests(Base):
     spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='test')
     certificate_tests: Mapped[list['CertificateTests']] = relationship('CertificateTests', back_populates='test')
     reagent_supplier_lot_test_values: Mapped[list['ReagentSupplierLotTestValues']] = relationship('ReagentSupplierLotTestValues', back_populates='test')
-
-
-t_category_tests = Table(
-    'category_tests', Base.metadata,
-    Column('category_id', BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.categories(id). The material category receiving the test assignment.'),
-    Column('test_id', BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test assigned to the category.'),
-    ForeignKeyConstraint(['category_id'], ['categories.id'], ondelete='CASCADE', name='category_tests_category_id_fkey'),
-    ForeignKeyConstraint(['test_id'], ['tests.id'], name='category_tests_test_id_fkey'),
-    PrimaryKeyConstraint('category_id', 'test_id', name='category_tests_pkey'),
-    comment='Many-to-many junction table associating laboratory test definitions with material categories. Defines the standard battery of tests applicable to an entire category. When creating a Category Verification sample reception (CategoryVerificationDialog.tsx), selecting a category dynamically pre-populates the list of available tests from this table.'
-)
 
 
 class Certificates(Base):
@@ -745,17 +734,6 @@ t_form_params = Table(
     ForeignKeyConstraint(['form_id'], ['forms.id'], ondelete='CASCADE', name='form_params_form_id_fkey'),
     ForeignKeyConstraint(['test_id'], ['tests.id'], name='form_params_test_id_fkey'),
     PrimaryKeyConstraint('form_id', 'test_id', name='form_params_pkey')
-)
-
-
-t_material_tests = Table(
-    'material_tests', Base.metadata,
-    Column('material_id', BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.materials(id). The material to which the test is assigned.'),
-    Column('test_id', BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test eligible to be performed on the material.'),
-    ForeignKeyConstraint(['material_id'], ['materials.id'], ondelete='CASCADE', name='material_tests_material_id_fkey'),
-    ForeignKeyConstraint(['test_id'], ['tests.id'], name='material_tests_test_id_fkey'),
-    PrimaryKeyConstraint('material_id', 'test_id', name='material_tests_pkey'),
-    comment='Many-to-many junction table associating candidate analytical tests with a material. Represents the universe of tests that can be configured on specifications or performed on samples of this material. Restricted to non-parameter tests (is_param = false).'
 )
 
 
@@ -831,8 +809,8 @@ class Receptions(Base):
     user_received: Mapped[Optional['Users']] = relationship('Users', foreign_keys=[user_received_id], back_populates='receptions_user_received')
     user_rejected: Mapped[Optional['Users']] = relationship('Users', foreign_keys=[user_rejected_id], back_populates='receptions_user_rejected')
     user_submitted: Mapped[Optional['Users']] = relationship('Users', foreign_keys=[user_submitted_id], back_populates='receptions_user_submitted')
-    test: Mapped[list['Tests']] = relationship('Tests', secondary='reception_tests', back_populates='reception')
     measurements: Mapped[list['Measurements']] = relationship('Measurements', back_populates='reception')
+    reception_tests: Mapped[list['ReceptionTests']] = relationship('ReceptionTests', back_populates='reception')
     reports: Mapped[list['Reports']] = relationship('Reports', back_populates='reception')
 
 
@@ -881,10 +859,38 @@ class TestValues(Base):
     test: Mapped['Tests'] = relationship('Tests', back_populates='test_values')
     type: Mapped['ValueTypes'] = relationship('ValueTypes', back_populates='test_values')
     unit: Mapped[Optional['Units']] = relationship('Units', back_populates='test_values')
+    category_tests: Mapped[list['CategoryTests']] = relationship('CategoryTests', back_populates='test_values')
     form_param_values: Mapped[list['FormParamValues']] = relationship('FormParamValues', back_populates='test_values')
+    material_tests: Mapped[list['MaterialTests']] = relationship('MaterialTests', back_populates='test_values')
+    reception_tests: Mapped[list['ReceptionTests']] = relationship('ReceptionTests', back_populates='test_values')
     spec_tests: Mapped[list['SpecTests']] = relationship('SpecTests', back_populates='test_values')
     form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='test_values')
     spec_test_evals: Mapped[list['SpecTestEvals']] = relationship('SpecTestEvals', back_populates='test_values')
+
+
+class CategoryTests(Base):
+    __tablename__ = 'category_tests'
+    __table_args__ = (
+        ForeignKeyConstraint(['category_id'], ['categories.id'], ondelete='CASCADE', name='category_tests_category_id_fkey'),
+        ForeignKeyConstraint(['test_id', 'key_idx'], ['test_values.test_id', 'test_values.key_idx'], ondelete='CASCADE', name='category_tests_test_id_key_idx_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], ondelete='CASCADE', name='category_tests_test_id_fkey'),
+        PrimaryKeyConstraint('category_id', 'test_id', 'key_idx', name='category_tests_pkey'),
+        {'comment': 'Many-to-many junction table associating laboratory test '
+                'definitions with material categories. Defines the standard '
+                'battery of tests applicable to an entire category. When creating '
+                'a Category Verification sample reception '
+                '(CategoryVerificationDialog.tsx), selecting a category '
+                'dynamically pre-populates the list of available tests from this '
+                'table.'}
+    )
+
+    category_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.categories(id). The material category receiving the test assignment.')
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test assigned to the category.')
+    key_idx: Mapped[int] = mapped_column(Integer, primary_key=True, comment='Primary key and foreign key component referencing public.test_values(test_id, key_idx).')
+
+    category: Mapped['Categories'] = relationship('Categories', back_populates='category_tests')
+    test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='category_tests')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='category_tests')
 
 
 class FormEvalParams(Base):
@@ -950,6 +956,28 @@ class FormParamValues(Base):
     test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='form_param_values')
     test: Mapped['Tests'] = relationship('Tests', back_populates='form_param_values')
     form_condition_evals: Mapped[list['FormConditionEvals']] = relationship('FormConditionEvals', back_populates='form_param_values')
+
+
+class MaterialTests(Base):
+    __tablename__ = 'material_tests'
+    __table_args__ = (
+        ForeignKeyConstraint(['material_id'], ['materials.id'], ondelete='CASCADE', name='material_tests_material_id_fkey'),
+        ForeignKeyConstraint(['test_id', 'key_idx'], ['test_values.test_id', 'test_values.key_idx'], ondelete='CASCADE', name='material_tests_test_id_key_idx_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], ondelete='CASCADE', name='material_tests_test_id_fkey'),
+        PrimaryKeyConstraint('material_id', 'test_id', 'key_idx', name='material_tests_pkey'),
+        {'comment': 'Many-to-many junction table associating candidate analytical '
+                'tests with a material. Represents the universe of tests that can '
+                'be configured on specifications or performed on samples of this '
+                'material. Restricted to non-parameter tests (is_param = false).'}
+    )
+
+    material_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.materials(id). The material to which the test is assigned.')
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test eligible to be performed on the material.')
+    key_idx: Mapped[int] = mapped_column(Integer, primary_key=True, comment='Primary key and foreign key component referencing public.test_values(test_id, key_idx).')
+
+    material: Mapped['Materials'] = relationship('Materials', back_populates='material_tests')
+    test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='material_tests')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='material_tests')
 
 
 class Measurements(Base):
@@ -1036,15 +1064,29 @@ class ReagentSupplierLots(ReagentLots):
     reagent_supplier_lot_cert_tests: Mapped[list['ReagentSupplierLotCertTests']] = relationship('ReagentSupplierLotCertTests', back_populates='control_code')
 
 
-t_reception_tests = Table(
-    'reception_tests', Base.metadata,
-    Column('reception_id', BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.receptions(id). The sample reception receiving the test assignments.'),
-    Column('test_id', BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test scheduled to be performed on the sample.'),
-    ForeignKeyConstraint(['reception_id'], ['receptions.id'], name='reception_tests_reception_id_fkey'),
-    ForeignKeyConstraint(['test_id'], ['tests.id'], name='reception_tests_test_id_fkey'),
-    PrimaryKeyConstraint('reception_id', 'test_id', name='reception_tests_pkey'),
-    comment="Many-to-many junction table recording the analytical tests assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material's submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx."
-)
+class ReceptionTests(Base):
+    __tablename__ = 'reception_tests'
+    __table_args__ = (
+        ForeignKeyConstraint(['reception_id'], ['receptions.id'], name='reception_tests_reception_id_fkey'),
+        ForeignKeyConstraint(['test_id', 'key_idx'], ['test_values.test_id', 'test_values.key_idx'], name='reception_tests_test_id_key_idx_fkey'),
+        ForeignKeyConstraint(['test_id'], ['tests.id'], name='reception_tests_test_id_fkey'),
+        PrimaryKeyConstraint('reception_id', 'test_id', 'key_idx', name='reception_tests_pkey'),
+        {'comment': 'Many-to-many junction table recording the analytical test value '
+                'definitions assigned to a specific sample reception. For '
+                'Certification receptions, populated automatically with all active '
+                "tests from the material's submitted specification; for "
+                'Verification receptions, populated from user selection in '
+                'VerificationDialog.tsx; for Category Verification, populated from '
+                'category_tests in CategoryVerificationDialog.tsx.'}
+    )
+
+    reception_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.receptions(id). The sample reception receiving the test assignments.')
+    test_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, comment='Primary key and foreign key referencing public.tests(id). The analytical test scheduled to be performed on the sample.')
+    key_idx: Mapped[int] = mapped_column(Integer, primary_key=True, comment='Primary key and foreign key component referencing public.test_values(test_id, key_idx).')
+
+    reception: Mapped['Receptions'] = relationship('Receptions', back_populates='reception_tests')
+    test_values: Mapped['TestValues'] = relationship('TestValues', back_populates='reception_tests')
+    test: Mapped['Tests'] = relationship('Tests', back_populates='reception_tests')
 
 
 class Reports(Base):

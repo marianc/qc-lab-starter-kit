@@ -108,6 +108,9 @@ const SpecificationDetailView: React.FC<Props> = ({
 
   const loadAvailableTests = (specData: SpecDto, allTestsData: TestDto[]) => {
     const applicableTestIds = specData.applicableTests || [];
+    const allowedKeys = specData.applicableTestKeys && specData.applicableTestKeys.length > 0
+      ? new Set(specData.applicableTestKeys.map(k => `${k.testId}_${k.keyIdx}`))
+      : null;
     const currentTestKeys = specData.tests?.map((t: SpecTestDto) => `${t.testId}_${t.keyIdx || 0}`) || [];
     
     const available: AvailableTestItem[] = [];
@@ -115,7 +118,9 @@ const SpecificationDetailView: React.FC<Props> = ({
       if (t.isParam || !applicableTestIds.includes(t.id)) continue;
       if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
         for (const tv of t.testValues) {
-          if (!currentTestKeys.includes(`${t.id}_${tv.keyIdx}`)) {
+          const key = `${t.id}_${tv.keyIdx}`;
+          if (allowedKeys && !allowedKeys.has(key)) continue;
+          if (!currentTestKeys.includes(key)) {
             available.push({
               id: t.id,
               keyIdx: tv.keyIdx,
@@ -124,7 +129,9 @@ const SpecificationDetailView: React.FC<Props> = ({
           }
         }
       } else {
-        if (!currentTestKeys.includes(`${t.id}_0`)) {
+        const key = `${t.id}_0`;
+        if (allowedKeys && !allowedKeys.has(key)) continue;
+        if (!currentTestKeys.includes(key)) {
           available.push({
             id: t.id,
             keyIdx: 0,

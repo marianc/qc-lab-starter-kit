@@ -11,7 +11,7 @@ import {
 import styles from './MeasurementTestDialog.module.css';
 import type { MeasurementTestDto } from '@/types/measurement';
 import type { TestDto } from '@/types/test';
-import { isArrayTest, getTestTypeId, getTestValueTypeId, getTestValueEnums } from '@/types/test';
+import { isArrayTest, getTestTypeId, getTestValueTypeId, getTestValueEnums, getTestDisplayLabel } from '@/types/test';
 import { measurementSchema } from '@/lib/schemas/reception';
 import { getEnumItems } from '@/lib/utils';
 
@@ -275,7 +275,7 @@ const MeasurementTestDialog: React.FC<Props> = ({
           <div className="form-group">
             <label>Test:</label>
             {isEditMode ? (
-              <span>{testDetails?.name || 'Unknown'}</span>
+              <span>{getTestDisplayLabel(allTests, watchTestId, watchKeyIdx ?? 0)}</span>
             ) : (
               <select 
                 className={`form-control ${errors.testId ? 'invalid' : ''}`}

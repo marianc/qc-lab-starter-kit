@@ -16,6 +16,7 @@ import SubmittedReports from './SubmittedReports';
 import PreviewReportDetailView from './PreviewReportDetailView';
 import styles from './VerificationDetailView.module.css';
 import type { TestDto } from '@/types/test';
+import { formatTestDisplayName } from '@/types/test';
 import type { FormDto } from '@/types/form';
 import type { ReceptionDetailDto, ReceptionTestDto } from '@/types/reception';
 import receptionsService from '@/services/receptionsService';
@@ -56,9 +57,15 @@ const VerificationDetailView: React.FC<Props> = ({
       const data = await receptionsService.getReception(receptionId);
       setReception(data);
       
-      const tests = allTests
-        .filter(t => data.receptionTests?.includes(t.id))
-        .map(t => ({ id: t.id, name: t.name }));
+      const tests: ReceptionTestDto[] = (data.receptionTests || [])
+        .map(rt => {
+          const testObj = allTests.find(t => t.id === rt.testId);
+          return {
+            id: rt.testId,
+            keyIdx: rt.keyIdx,
+            name: testObj ? formatTestDisplayName(testObj, rt.keyIdx) : `Test ${rt.testId}`
+          };
+        });
       setReceptionTests(tests);
     } catch (err) {
       console.error('Failed to load reception data:', err);

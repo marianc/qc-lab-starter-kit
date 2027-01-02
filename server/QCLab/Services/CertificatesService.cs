@@ -1190,9 +1190,10 @@ public class CertificatesService : ICertificatesService
             var sheetLabel = matName;
             var sheetTitle = matName;
 
-            var tests = await _context.Materials
-                .Where(m => m.Id == mat.Id)
-                .SelectMany(m => m.Tests)
+            var tests = await _context.MaterialTests
+                .Where(mt => mt.MaterialId == mat.Id)
+                .Select(mt => mt.Test)
+                .Distinct()
                 .Include(t => t.TestValues)
                     .ThenInclude(tv => tv.Type)
                 .Include(t => t.TestValues)

@@ -52,6 +52,7 @@ ALTER TABLE IF EXISTS ONLY public.receptions DROP CONSTRAINT IF EXISTS reception
 ALTER TABLE IF EXISTS ONLY public.receptions DROP CONSTRAINT IF EXISTS receptions_reception_type_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.receptions DROP CONSTRAINT IF EXISTS receptions_control_code_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.receptions DROP CONSTRAINT IF EXISTS receptions_category_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.reception_tests DROP CONSTRAINT IF EXISTS reception_tests_test_id_key_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.reception_tests DROP CONSTRAINT IF EXISTS reception_tests_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reception_tests DROP CONSTRAINT IF EXISTS reception_tests_reception_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reagent_supplier_lots DROP CONSTRAINT IF EXISTS reagent_supplier_lots_supplier_id_fkey;
@@ -90,6 +91,7 @@ ALTER TABLE IF EXISTS ONLY public.measurement_params DROP CONSTRAINT IF EXISTS m
 ALTER TABLE IF EXISTS ONLY public.measurement_equipments DROP CONSTRAINT IF EXISTS measurement_equipments_measurement_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.measurement_equipments DROP CONSTRAINT IF EXISTS measurement_equipments_equipment_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.materials DROP CONSTRAINT IF EXISTS materials_norm_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.material_tests DROP CONSTRAINT IF EXISTS material_tests_test_id_key_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.material_tests DROP CONSTRAINT IF EXISTS material_tests_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.material_tests DROP CONSTRAINT IF EXISTS material_tests_material_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.forms DROP CONSTRAINT IF EXISTS forms_user_validated_id_fkey;
@@ -126,6 +128,7 @@ ALTER TABLE IF EXISTS ONLY public.certificate_tests DROP CONSTRAINT IF EXISTS ce
 ALTER TABLE IF EXISTS ONLY public.certificate_tests DROP CONSTRAINT IF EXISTS certificate_tests_report_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.certificate_tests DROP CONSTRAINT IF EXISTS certificate_tests_measurement_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.certificate_tests DROP CONSTRAINT IF EXISTS certificate_tests_certificates_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.category_tests DROP CONSTRAINT IF EXISTS category_tests_test_id_key_idx_fkey;
 ALTER TABLE IF EXISTS ONLY public.category_tests DROP CONSTRAINT IF EXISTS category_tests_test_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.category_tests DROP CONSTRAINT IF EXISTS category_tests_category_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_user_id_fkey;
@@ -603,7 +606,8 @@ ALTER TABLE public.categories ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 CREATE TABLE public.category_tests (
     category_id bigint NOT NULL,
-    test_id bigint NOT NULL
+    test_id bigint NOT NULL,
+    key_idx integer NOT NULL
 );
 
 
@@ -626,6 +630,13 @@ COMMENT ON COLUMN public.category_tests.category_id IS 'Primary key and foreign 
 --
 
 COMMENT ON COLUMN public.category_tests.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test assigned to the category.';
+
+
+--
+-- Name: COLUMN category_tests.key_idx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.category_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, key_idx).';
 
 
 --
@@ -1950,7 +1961,8 @@ ALTER TABLE public.forms ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 CREATE TABLE public.material_tests (
     material_id bigint NOT NULL,
-    test_id bigint NOT NULL
+    test_id bigint NOT NULL,
+    key_idx integer NOT NULL
 );
 
 
@@ -1973,6 +1985,13 @@ COMMENT ON COLUMN public.material_tests.material_id IS 'Primary key and foreign 
 --
 
 COMMENT ON COLUMN public.material_tests.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test eligible to be performed on the material.';
+
+
+--
+-- Name: COLUMN material_tests.key_idx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.material_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, key_idx).';
 
 
 --
@@ -2998,7 +3017,8 @@ ALTER TABLE public.reagent_suppliers ALTER COLUMN id ADD GENERATED ALWAYS AS IDE
 
 CREATE TABLE public.reception_tests (
     reception_id bigint NOT NULL,
-    test_id bigint NOT NULL
+    test_id bigint NOT NULL,
+    key_idx integer NOT NULL
 );
 
 
@@ -3006,7 +3026,7 @@ CREATE TABLE public.reception_tests (
 -- Name: TABLE reception_tests; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.reception_tests IS 'Many-to-many junction table recording the analytical tests assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material''s submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx.';
+COMMENT ON TABLE public.reception_tests IS 'Many-to-many junction table recording the analytical test value definitions assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material''s submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx.';
 
 
 --
@@ -3021,6 +3041,13 @@ COMMENT ON COLUMN public.reception_tests.reception_id IS 'Primary key and foreig
 --
 
 COMMENT ON COLUMN public.reception_tests.test_id IS 'Primary key and foreign key referencing public.tests(id). The analytical test scheduled to be performed on the sample.';
+
+
+--
+-- Name: COLUMN reception_tests.key_idx; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.reception_tests.key_idx IS 'Primary key and foreign key component referencing public.test_values(test_id, key_idx).';
 
 
 --
@@ -4704,17 +4731,17 @@ INSERT INTO public.categories (id, name, code, description, date_created, is_obs
 -- Data for Name: category_tests; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.category_tests (category_id, test_id) VALUES (2, 2);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (2, 4);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (1, 1);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (1, 3);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (1, 4);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (3, 1);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (3, 2);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (3, 5);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (3, 28);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (3, 37);
-INSERT INTO public.category_tests (category_id, test_id) VALUES (3, 45);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (3, 1, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (1, 1, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (1, 3, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (2, 2, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (2, 4, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (3, 37, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (3, 45, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (1, 4, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (3, 28, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (3, 2, 0);
+INSERT INTO public.category_tests (category_id, test_id, key_idx) VALUES (3, 5, 0);
 
 
 --
@@ -5173,69 +5200,69 @@ INSERT INTO public.forms (id, form_group_id, version, days_active_for_editing, i
 -- Data for Name: material_tests; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.material_tests (material_id, test_id) VALUES (4, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (4, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (4, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (21, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (21, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (21, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (1, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (1, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (2, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (2, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (2, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (3, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (3, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (6, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (6, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (6, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (7, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (7, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (15, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (15, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (15, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (9, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (9, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (14, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (14, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (14, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (14, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (18, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (18, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (18, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (17, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (17, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (17, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (17, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (19, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (19, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (19, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (19, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (20, 5);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (20, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (20, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 28);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 37);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 38);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 41);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (4, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (4, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (2, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (3, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (3, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (3, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (4, 28);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 42);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 43);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 44);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (5, 45);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (11, 1);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (11, 2);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (11, 3);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (11, 4);
-INSERT INTO public.material_tests (material_id, test_id) VALUES (11, 5);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (14, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 41, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (4, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 28, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (6, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (3, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (14, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 44, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (11, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (21, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (4, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (9, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 38, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (19, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (2, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (2, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (17, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (14, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (17, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (17, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (14, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (9, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (3, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (19, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (17, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (11, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (20, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (19, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (4, 28, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (18, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (2, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (3, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (20, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (4, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 45, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (15, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (6, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (21, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (18, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 42, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (11, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 43, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (5, 37, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (3, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (7, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (3, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (4, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (1, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (15, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (11, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (19, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (20, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (7, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (18, 4, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (1, 2, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (21, 3, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (11, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (2, 1, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (6, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (15, 5, 0);
+INSERT INTO public.material_tests (material_id, test_id, key_idx) VALUES (4, 1, 0);
 
 
 --
@@ -5615,35 +5642,35 @@ INSERT INTO public.reagent_lot_statuses (id, name) VALUES (4, 'Depleted');
 -- Data for Name: reception_tests; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (2, 1);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (2, 5);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (6, 1);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (6, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (7, 1);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (7, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (7, 4);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (3, 1);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (3, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (3, 4);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (10, 2);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (10, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (12, 2);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (12, 4);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (13, 4);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (13, 5);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (15, 1);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (15, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (15, 4);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (17, 1);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (17, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (17, 4);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (5, 2);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (5, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (18, 2);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (18, 3);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (19, 4);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (19, 1);
-INSERT INTO public.reception_tests (reception_id, test_id) VALUES (19, 3);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (3, 1, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (12, 4, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (12, 2, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (2, 5, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (13, 4, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (3, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (13, 5, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (19, 4, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (3, 4, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (6, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (15, 4, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (5, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (17, 4, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (19, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (19, 1, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (17, 1, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (7, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (10, 2, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (10, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (2, 1, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (7, 1, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (7, 4, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (5, 2, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (18, 2, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (18, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (15, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (17, 3, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (6, 1, 0);
+INSERT INTO public.reception_tests (reception_id, test_id, key_idx) VALUES (15, 1, 0);
 
 
 --
@@ -6289,7 +6316,7 @@ ALTER TABLE ONLY public.categories
 --
 
 ALTER TABLE ONLY public.category_tests
-    ADD CONSTRAINT category_tests_pkey PRIMARY KEY (category_id, test_id);
+    ADD CONSTRAINT category_tests_pkey PRIMARY KEY (category_id, test_id, key_idx);
 
 
 --
@@ -6457,7 +6484,7 @@ ALTER TABLE ONLY public.forms
 --
 
 ALTER TABLE ONLY public.material_tests
-    ADD CONSTRAINT material_tests_pkey PRIMARY KEY (material_id, test_id);
+    ADD CONSTRAINT material_tests_pkey PRIMARY KEY (material_id, test_id, key_idx);
 
 
 --
@@ -6625,7 +6652,7 @@ ALTER TABLE ONLY public.reagent_suppliers
 --
 
 ALTER TABLE ONLY public.reception_tests
-    ADD CONSTRAINT reception_tests_pkey PRIMARY KEY (reception_id, test_id);
+    ADD CONSTRAINT reception_tests_pkey PRIMARY KEY (reception_id, test_id, key_idx);
 
 
 --
@@ -6948,7 +6975,15 @@ ALTER TABLE ONLY public.category_tests
 --
 
 ALTER TABLE ONLY public.category_tests
-    ADD CONSTRAINT category_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+    ADD CONSTRAINT category_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
+
+
+--
+-- Name: category_tests category_tests_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.category_tests
+    ADD CONSTRAINT category_tests_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -7236,7 +7271,15 @@ ALTER TABLE ONLY public.material_tests
 --
 
 ALTER TABLE ONLY public.material_tests
-    ADD CONSTRAINT material_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+    ADD CONSTRAINT material_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id) ON DELETE CASCADE;
+
+
+--
+-- Name: material_tests material_tests_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.material_tests
+    ADD CONSTRAINT material_tests_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx) ON DELETE CASCADE;
 
 
 --
@@ -7541,6 +7584,14 @@ ALTER TABLE ONLY public.reception_tests
 
 ALTER TABLE ONLY public.reception_tests
     ADD CONSTRAINT reception_tests_test_id_fkey FOREIGN KEY (test_id) REFERENCES public.tests(id);
+
+
+--
+-- Name: reception_tests reception_tests_test_id_key_idx_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reception_tests
+    ADD CONSTRAINT reception_tests_test_id_key_idx_fkey FOREIGN KEY (test_id, key_idx) REFERENCES public.test_values(test_id, key_idx);
 
 
 --

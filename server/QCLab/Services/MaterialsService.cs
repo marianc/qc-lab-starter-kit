@@ -171,32 +171,29 @@ public class MaterialsService : IMaterialsService
     // GET /materials/{id}/tests
     public async Task<List<MaterialTestDto>> GetMaterialTests(long id)
     {
-        var material = await _context.Materials
-            .Where(m => m.Id == id)
-            .Include(m => m.Tests)
-                .ThenInclude(t => t.TestValues)
-                    .ThenInclude(tv => tv.Type)
-            .Include(m => m.Tests)
-                .ThenInclude(t => t.StructureType)
-            .FirstOrDefaultAsync();
+        var materialExists = await _context.Materials.AnyAsync(m => m.Id == id);
+        if (!materialExists) return new();
 
-        if (material == null) return new();
+        var materialTests = await _context.MaterialTests
+            .Where(mt => mt.MaterialId == id && !mt.Test.IsParam)
+            .Include(mt => mt.Test)
+            .Include(mt => mt.TestValue)
+                .ThenInclude(tv => tv.Type)
+            .OrderBy(mt => mt.Test.NrOrd)
+            .ThenBy(mt => mt.KeyIdx)
+            .ToListAsync();
 
-        return material.Tests
-            .Where(t => !t.IsParam)
-            .OrderBy(t => t.NrOrd)
-            .Select(t => {
-                var firstTv = t.TestValues?.OrderBy(tv => tv.KeyIdx).FirstOrDefault();
-                return new MaterialTestDto
-                {
-                    Id = t.Id,
-                    Name = t.Name,
-                    Code = t.Code,
-                    TypeId = firstTv?.TypeId ?? 1,
-                    StructureTypeId = t.StructureTypeId,
-                    TypeName = firstTv?.Type?.Name ?? "",
-                    NrOrd = t.NrOrd
-                };
+        return materialTests
+            .Select(mt => new MaterialTestDto
+            {
+                Id = mt.TestId,
+                KeyIdx = mt.KeyIdx,
+                Name = TestValue.FormatTestName(mt.Test, mt.TestValue),
+                Code = TestValue.FormatTestCode(mt.Test, mt.TestValue),
+                TypeId = mt.TestValue.TypeId,
+                StructureTypeId = mt.Test.StructureTypeId,
+                TypeName = mt.TestValue.Type?.Name ?? "",
+                NrOrd = mt.Test.NrOrd
             })
             .ToList();
     }
@@ -204,15 +201,51 @@ public class MaterialsService : IMaterialsService
     // PUT /materials/{id}/tests
     public async Task UpdateMaterialTests(long id, UpdateMaterialTestsDto dto)
     {
-        var material = await _context.Materials.Include(m => m.Tests).FirstOrDefaultAsync(m => m.Id == id);
+        var material = await _context.Materials
+            .Include(m => m.MaterialTests)
+            .FirstOrDefaultAsync(m => m.Id == id);
         if (material == null) throw new ArgumentException("Material not found");
 
-        material.Tests.Clear();
+        var desiredKeys = (dto.Tests ?? new List<TestValueKeyDto>())
+            .Select(t => (t.TestId, t.KeyIdx))
+            .ToHashSet();
 
-        if (dto.TestIds != null && dto.TestIds.Count > 0)
+        var toRemove = material.MaterialTests
+            .Where(mt => !desiredKeys.Contains((mt.TestId, mt.KeyIdx)))
+            .ToList();
+        if (toRemove.Count > 0)
         {
-            var tests = await _context.Tests.Where(t => dto.TestIds.Contains(t.Id)).ToListAsync();
-            foreach(var t in tests) material.Tests.Add(t);
+            _context.MaterialTests.RemoveRange(toRemove);
+        }
+
+        var existingKeys = material.MaterialTests
+            .Select(mt => (mt.TestId, mt.KeyIdx))
+            .ToHashSet();
+        var missingKeys = desiredKeys
+            .Where(k => !existingKeys.Contains(k))
+            .ToList();
+
+        if (missingKeys.Count > 0)
+        {
+            var testIds = missingKeys.Select(k => k.TestId).Distinct().ToList();
+            var validTestValues = await _context.TestValues
+                .Where(tv => testIds.Contains(tv.TestId))
+                .Select(tv => new { tv.TestId, tv.KeyIdx })
+                .ToListAsync();
+            var validKeySet = validTestValues.Select(tv => (tv.TestId, tv.KeyIdx)).ToHashSet();
+
+            foreach (var (testId, keyIdx) in missingKeys)
+            {
+                if (validKeySet.Contains((testId, keyIdx)))
+                {
+                    material.MaterialTests.Add(new MaterialTest
+                    {
+                        MaterialId = id,
+                        TestId = testId,
+                        KeyIdx = keyIdx
+                    });
+                }
+            }
         }
 
         await _context.SaveChangesAsync();

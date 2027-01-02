@@ -19,8 +19,16 @@ import type { TestDto } from '@/types/test';
 import type { FormDto } from '@/types/form';
 import materialsService from '@/services/materialsService';
 import formsService from '@/services/formsService';
-import type { SelectableItem } from '@/types/models';
+import type { SelectableItem, TestValueKeyDto } from '@/types/models';
 import { formatDate } from '@/lib/utils';
+import {
+  buildSelectableTestValueItems,
+  collectPublicFormTestValueKeys,
+  getMissingTestValueNames,
+  makeTestValueKey,
+  mergeTestValueKeys,
+  parseTestValueKey
+} from '@/lib/testSelection';
 
 interface MaterialDetailViewProps {
   materialId: number;
@@ -46,7 +54,7 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
   const [showConfirmationDialog, setShowConfirmationDialog] = useState(false);
   const [showDeactivateCommentDialog, setShowDeactivateCommentDialog] = useState(false);
 
-  const [pendingFormTestIds, setPendingFormTestIds] = useState<number[]>([]);
+  const [pendingFormTestKeys, setPendingFormTestKeys] = useState<TestValueKeyDto[]>([]);
   const [missingTestNames, setMissingTestNames] = useState<string[]>([]);
 
   const fetchMaterialData = async () => {
@@ -84,9 +92,10 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
     }
   };
 
-  const handleTestSelectionSave = async (selectedIds: number[]) => {
+  const handleTestSelectionSave = async (selectedKeys: string[]) => {
     try {
-      await materialsService.updateMaterialTests(materialId, { testIds: selectedIds });
+      const testsPayload = selectedKeys.map(parseTestValueKey);
+      await materialsService.updateMaterialTests(materialId, { tests: testsPayload });
       setShowTestDialog(false);
       const tests = await materialsService.getMaterialTests(materialId);
       setAssociatedTests(tests);
@@ -102,36 +111,24 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
     }
 
     try {
-      // Gather all public test IDs from the selected forms' formParamValues, filtering out test parameters (isParam === true) and private output tests (isPublic === false)
-      const formTestIdSet = new Set<number>();
-      for (const formId of selectedFormIds) {
-        const params = await formsService.getFormParamValues(formId);
-        params.forEach(p => {
-          const testObj = allTests.find(t => t.id === p.testId);
-          if (testObj && !testObj.isParam && p.isPublic) {
-            formTestIdSet.add(p.testId);
-          }
-        });
-      }
+      const formParamsList = await Promise.all(
+        selectedFormIds.map(formId => formsService.getFormParamValues(formId))
+      );
+      const formTestKeys = collectPublicFormTestValueKeys(formParamsList, allTests);
+      const currentTestKeys: TestValueKeyDto[] = associatedTests.map(t => ({
+        testId: t.id,
+        keyIdx: t.keyIdx
+      }));
+      const names = getMissingTestValueNames(currentTestKeys, formTestKeys, allTests);
 
-      const currentTestIds = new Set(associatedTests.map(t => t.id));
-      const missingIds = Array.from(formTestIdSet).filter(id => !currentTestIds.has(id));
-
-      if (missingIds.length > 0) {
-        const sortedMissingTests = missingIds
-          .map(id => allTests.find(t => t.id === id))
-          .filter((t): t is TestDto => t !== undefined)
-          .sort((a, b) => a.nrOrd - b.nrOrd);
-
-        const names = sortedMissingTests.map(t => t.name);
+      if (names.length > 0) {
         setMissingTestNames(names);
-        setPendingFormTestIds(Array.from(formTestIdSet));
+        setPendingFormTestKeys(formTestKeys);
         setShowApplicableFormsDialog(false);
         setShowConfirmationDialog(true);
       } else {
-        // No missing tests, update immediately or merge
-        const combinedIds = Array.from(new Set([...currentTestIds, ...formTestIdSet]));
-        await materialsService.updateMaterialTests(materialId, { testIds: combinedIds });
+        const combined = mergeTestValueKeys(currentTestKeys, formTestKeys);
+        await materialsService.updateMaterialTests(materialId, { tests: combined });
         setShowApplicableFormsDialog(false);
         fetchMaterialData();
       }
@@ -142,11 +139,14 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
 
   const handleConfirmAddMissingTests = async () => {
     try {
-      const currentTestIds = associatedTests.map(t => t.id);
-      const combinedIds = Array.from(new Set([...currentTestIds, ...pendingFormTestIds]));
-      await materialsService.updateMaterialTests(materialId, { testIds: combinedIds });
+      const currentTestKeys: TestValueKeyDto[] = associatedTests.map(t => ({
+        testId: t.id,
+        keyIdx: t.keyIdx
+      }));
+      const combined = mergeTestValueKeys(currentTestKeys, pendingFormTestKeys);
+      await materialsService.updateMaterialTests(materialId, { tests: combined });
       setShowConfirmationDialog(false);
-      setPendingFormTestIds([]);
+      setPendingFormTestKeys([]);
       setMissingTestNames([]);
       fetchMaterialData();
     } catch (err) {
@@ -185,9 +185,7 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
 
   if (!material) return null;
 
-  const selectableTests: SelectableItem[] = allTests
-    .filter(t => !t.isParam)
-    .map(t => ({ id: t.id, name: `${t.name} (${t.code})` }));
+  const selectableTests: SelectableItem<string>[] = buildSelectableTestValueItems(allTests);
 
   const validForms: SelectableItem[] = allForms
     .filter(f => f.isValidated && !f.isCancelled)
@@ -232,13 +230,9 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
           <h3 className="section-title">Associated Tests</h3>
           {associatedTests.length > 0 ? (
             <ul className="item-list">
-              {associatedTests.map(test => {
-                const fullTest = allTests.find(t => t.id === test.id);
-                const displayName = fullTest ? `${test.name} (${fullTest.code})` : test.name;
-                return (
-                  <li key={test.id}>{displayName}</li>
-                );
-              })}
+              {associatedTests.map(test => (
+                <li key={makeTestValueKey(test.id, test.keyIdx)}>{`${test.name} (${test.code})`}</li>
+              ))}
             </ul>
           ) : (
             <p>No associated tests</p>
@@ -260,11 +254,11 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
       )}
 
       {showTestDialog && (
-        <SelectDialog 
+        <SelectDialog<string>
           open={true}
           title="Select Tests"
           items={selectableTests}
-          selectedIds={associatedTests.map(t => t.id)}
+          selectedIds={associatedTests.map(t => makeTestValueKey(t.id, t.keyIdx))}
           onSave={handleTestSelectionSave}
           onClose={() => setShowTestDialog(false)}
           idPrefix="test"
@@ -291,7 +285,7 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
             <div>
               <p>The following tests present in the selected forms are not currently associated with this material and will be added:</p>
               <br />
-              <ul style={{ listStyleType: 'disc', paddingLeft: '20px', margin: 0 }}>
+              <ul className={styles.missingTestsList}>
                 {missingTestNames.map((testName, idx) => (
                   <li key={idx}>{testName}</li>
                 ))}
@@ -303,7 +297,7 @@ const MaterialDetailView: React.FC<MaterialDetailViewProps> = ({
           onConfirm={handleConfirmAddMissingTests}
           onCancel={() => {
             setShowConfirmationDialog(false);
-            setPendingFormTestIds([]);
+            setPendingFormTestKeys([]);
             setMissingTestNames([]);
           }}
         />

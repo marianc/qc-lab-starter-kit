@@ -19,6 +19,8 @@ public partial class QualityControlContext : DbContext
 
     public virtual DbSet<Category> Categories { get; set; }
 
+    public virtual DbSet<CategoryTest> CategoryTests { get; set; }
+
     public virtual DbSet<Certificate> Certificates { get; set; }
 
     public virtual DbSet<CertificateTest> CertificateTests { get; set; }
@@ -51,6 +53,8 @@ public partial class QualityControlContext : DbContext
 
     public virtual DbSet<Material> Materials { get; set; }
 
+    public virtual DbSet<MaterialTest> MaterialTests { get; set; }
+
     public virtual DbSet<Measurement> Measurements { get; set; }
 
     public virtual DbSet<MeasurementParam> MeasurementParams { get; set; }
@@ -72,6 +76,8 @@ public partial class QualityControlContext : DbContext
     public virtual DbSet<ReagentSupplierLotTestValue> ReagentSupplierLotTestValues { get; set; }
 
     public virtual DbSet<Reception> Receptions { get; set; }
+
+    public virtual DbSet<ReceptionTest> ReceptionTests { get; set; }
 
     public virtual DbSet<ReceptionType> ReceptionTypes { get; set; }
 
@@ -200,28 +206,35 @@ public partial class QualityControlContext : DbContext
                 .HasMaxLength(50)
                 .HasComment("Unique name of the material category (3 to 50 characters). Validated for uniqueness on blur in CategoryDialog.tsx.")
                 .HasColumnName("name");
+        });
 
-            entity.HasMany(d => d.Tests).WithMany(p => p.Categories)
-                .UsingEntity<Dictionary<string, object>>(
-                    "CategoryTest",
-                    r => r.HasOne<Test>().WithMany()
-                        .HasForeignKey("TestId")
-                        .OnDelete(DeleteBehavior.ClientSetNull)
-                        .HasConstraintName("category_tests_test_id_fkey"),
-                    l => l.HasOne<Category>().WithMany()
-                        .HasForeignKey("CategoryId")
-                        .HasConstraintName("category_tests_category_id_fkey"),
-                    j =>
-                    {
-                        j.HasKey("CategoryId", "TestId").HasName("category_tests_pkey");
-                        j.ToTable("category_tests", tb => tb.HasComment("Many-to-many junction table associating laboratory test definitions with material categories. Defines the standard battery of tests applicable to an entire category. When creating a Category Verification sample reception (CategoryVerificationDialog.tsx), selecting a category dynamically pre-populates the list of available tests from this table."));
-                        j.IndexerProperty<long>("CategoryId")
-                            .HasComment("Primary key and foreign key referencing public.categories(id). The material category receiving the test assignment.")
-                            .HasColumnName("category_id");
-                        j.IndexerProperty<long>("TestId")
-                            .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test assigned to the category.")
-                            .HasColumnName("test_id");
-                    });
+        modelBuilder.Entity<CategoryTest>(entity =>
+        {
+            entity.HasKey(e => new { e.CategoryId, e.TestId, e.KeyIdx }).HasName("category_tests_pkey");
+
+            entity.ToTable("category_tests", tb => tb.HasComment("Many-to-many junction table associating laboratory test definitions with material categories. Defines the standard battery of tests applicable to an entire category. When creating a Category Verification sample reception (CategoryVerificationDialog.tsx), selecting a category dynamically pre-populates the list of available tests from this table."));
+
+            entity.Property(e => e.CategoryId)
+                .HasComment("Primary key and foreign key referencing public.categories(id). The material category receiving the test assignment.")
+                .HasColumnName("category_id");
+            entity.Property(e => e.TestId)
+                .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test assigned to the category.")
+                .HasColumnName("test_id");
+            entity.Property(e => e.KeyIdx)
+                .HasComment("Primary key and foreign key component referencing public.test_values(test_id, key_idx).")
+                .HasColumnName("key_idx");
+
+            entity.HasOne(d => d.Category).WithMany(p => p.CategoryTests)
+                .HasForeignKey(d => d.CategoryId)
+                .HasConstraintName("category_tests_category_id_fkey");
+
+            entity.HasOne(d => d.Test).WithMany(p => p.CategoryTests)
+                .HasForeignKey(d => d.TestId)
+                .HasConstraintName("category_tests_test_id_fkey");
+
+            entity.HasOne(d => d.TestValue).WithMany(p => p.CategoryTests)
+                .HasForeignKey(d => new { d.TestId, d.KeyIdx })
+                .HasConstraintName("category_tests_test_id_key_idx_fkey");
         });
 
         modelBuilder.Entity<Certificate>(entity =>
@@ -980,28 +993,35 @@ public partial class QualityControlContext : DbContext
             entity.HasOne(d => d.Norm).WithMany(p => p.Materials)
                 .HasForeignKey(d => d.NormId)
                 .HasConstraintName("materials_norm_id_fkey");
+        });
 
-            entity.HasMany(d => d.Tests).WithMany(p => p.Materials)
-                .UsingEntity<Dictionary<string, object>>(
-                    "MaterialTest",
-                    r => r.HasOne<Test>().WithMany()
-                        .HasForeignKey("TestId")
-                        .OnDelete(DeleteBehavior.ClientSetNull)
-                        .HasConstraintName("material_tests_test_id_fkey"),
-                    l => l.HasOne<Material>().WithMany()
-                        .HasForeignKey("MaterialId")
-                        .HasConstraintName("material_tests_material_id_fkey"),
-                    j =>
-                    {
-                        j.HasKey("MaterialId", "TestId").HasName("material_tests_pkey");
-                        j.ToTable("material_tests", tb => tb.HasComment("Many-to-many junction table associating candidate analytical tests with a material. Represents the universe of tests that can be configured on specifications or performed on samples of this material. Restricted to non-parameter tests (is_param = false)."));
-                        j.IndexerProperty<long>("MaterialId")
-                            .HasComment("Primary key and foreign key referencing public.materials(id). The material to which the test is assigned.")
-                            .HasColumnName("material_id");
-                        j.IndexerProperty<long>("TestId")
-                            .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test eligible to be performed on the material.")
-                            .HasColumnName("test_id");
-                    });
+        modelBuilder.Entity<MaterialTest>(entity =>
+        {
+            entity.HasKey(e => new { e.MaterialId, e.TestId, e.KeyIdx }).HasName("material_tests_pkey");
+
+            entity.ToTable("material_tests", tb => tb.HasComment("Many-to-many junction table associating candidate analytical tests with a material. Represents the universe of tests that can be configured on specifications or performed on samples of this material. Restricted to non-parameter tests (is_param = false)."));
+
+            entity.Property(e => e.MaterialId)
+                .HasComment("Primary key and foreign key referencing public.materials(id). The material to which the test is assigned.")
+                .HasColumnName("material_id");
+            entity.Property(e => e.TestId)
+                .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test eligible to be performed on the material.")
+                .HasColumnName("test_id");
+            entity.Property(e => e.KeyIdx)
+                .HasComment("Primary key and foreign key component referencing public.test_values(test_id, key_idx).")
+                .HasColumnName("key_idx");
+
+            entity.HasOne(d => d.Material).WithMany(p => p.MaterialTests)
+                .HasForeignKey(d => d.MaterialId)
+                .HasConstraintName("material_tests_material_id_fkey");
+
+            entity.HasOne(d => d.Test).WithMany(p => p.MaterialTests)
+                .HasForeignKey(d => d.TestId)
+                .HasConstraintName("material_tests_test_id_fkey");
+
+            entity.HasOne(d => d.TestValue).WithMany(p => p.MaterialTests)
+                .HasForeignKey(d => new { d.TestId, d.KeyIdx })
+                .HasConstraintName("material_tests_test_id_key_idx_fkey");
         });
 
         modelBuilder.Entity<Measurement>(entity =>
@@ -1637,29 +1657,38 @@ public partial class QualityControlContext : DbContext
             entity.HasOne(d => d.UserSubmitted).WithMany(p => p.ReceptionUserSubmitteds)
                 .HasForeignKey(d => d.UserSubmittedId)
                 .HasConstraintName("receptions_user_submitted_id_fkey");
+        });
 
-            entity.HasMany(d => d.Tests).WithMany(p => p.Receptions)
-                .UsingEntity<Dictionary<string, object>>(
-                    "ReceptionTest",
-                    r => r.HasOne<Test>().WithMany()
-                        .HasForeignKey("TestId")
-                        .OnDelete(DeleteBehavior.ClientSetNull)
-                        .HasConstraintName("reception_tests_test_id_fkey"),
-                    l => l.HasOne<Reception>().WithMany()
-                        .HasForeignKey("ReceptionId")
-                        .OnDelete(DeleteBehavior.ClientSetNull)
-                        .HasConstraintName("reception_tests_reception_id_fkey"),
-                    j =>
-                    {
-                        j.HasKey("ReceptionId", "TestId").HasName("reception_tests_pkey");
-                        j.ToTable("reception_tests", tb => tb.HasComment("Many-to-many junction table recording the analytical tests assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material's submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx."));
-                        j.IndexerProperty<long>("ReceptionId")
-                            .HasComment("Primary key and foreign key referencing public.receptions(id). The sample reception receiving the test assignments.")
-                            .HasColumnName("reception_id");
-                        j.IndexerProperty<long>("TestId")
-                            .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test scheduled to be performed on the sample.")
-                            .HasColumnName("test_id");
-                    });
+        modelBuilder.Entity<ReceptionTest>(entity =>
+        {
+            entity.HasKey(e => new { e.ReceptionId, e.TestId, e.KeyIdx }).HasName("reception_tests_pkey");
+
+            entity.ToTable("reception_tests", tb => tb.HasComment("Many-to-many junction table recording the analytical test value definitions assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material's submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx."));
+
+            entity.Property(e => e.ReceptionId)
+                .HasComment("Primary key and foreign key referencing public.receptions(id). The sample reception receiving the test assignments.")
+                .HasColumnName("reception_id");
+            entity.Property(e => e.TestId)
+                .HasComment("Primary key and foreign key referencing public.tests(id). The analytical test scheduled to be performed on the sample.")
+                .HasColumnName("test_id");
+            entity.Property(e => e.KeyIdx)
+                .HasComment("Primary key and foreign key component referencing public.test_values(test_id, key_idx).")
+                .HasColumnName("key_idx");
+
+            entity.HasOne(d => d.Reception).WithMany(p => p.ReceptionTests)
+                .HasForeignKey(d => d.ReceptionId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("reception_tests_reception_id_fkey");
+
+            entity.HasOne(d => d.Test).WithMany(p => p.ReceptionTests)
+                .HasForeignKey(d => d.TestId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("reception_tests_test_id_fkey");
+
+            entity.HasOne(d => d.TestValue).WithMany(p => p.ReceptionTests)
+                .HasForeignKey(d => new { d.TestId, d.KeyIdx })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("reception_tests_test_id_key_idx_fkey");
         });
 
         modelBuilder.Entity<ReceptionType>(entity =>
@@ -2126,7 +2155,7 @@ public partial class QualityControlContext : DbContext
                             .HasColumnName("equipment_id");
                     });
 
-            entity.HasMany(d => d.MaterialsNavigation).WithMany(p => p.TestsNavigation)
+            entity.HasMany(d => d.Materials).WithMany(p => p.Tests)
                 .UsingEntity<Dictionary<string, object>>(
                     "TestReagent",
                     r => r.HasOne<Material>().WithMany()

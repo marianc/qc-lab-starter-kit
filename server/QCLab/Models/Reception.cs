@@ -99,6 +99,8 @@ public partial class Reception
 
     public virtual ICollection<Measurement> Measurements { get; set; } = new List<Measurement>();
 
+    public virtual ICollection<ReceptionTest> ReceptionTests { get; set; } = new List<ReceptionTest>();
+
     public virtual ICollection<Report> Reports { get; set; } = new List<Report>();
 
     public virtual ReceptionType Type { get; set; } = null!;
@@ -108,6 +110,4 @@ public partial class Reception
     public virtual User? UserRejected { get; set; }
 
     public virtual User? UserSubmitted { get; set; }
-
-    public virtual ICollection<Test> Tests { get; set; } = new List<Test>();
 }

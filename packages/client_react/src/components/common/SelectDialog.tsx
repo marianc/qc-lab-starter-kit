@@ -3,17 +3,17 @@ import { Dialog, DialogHeader, DialogContent, DialogFooter } from './ui';
 import styles from './SelectDialog.module.css';
 import type { SelectableItem } from '@/types/models';
 
-interface Props {
+interface Props<T extends string | number = number> {
   open: boolean;
   title?: string;
-  items: SelectableItem[];
-  selectedIds: number[];
-  onSave: (selectedIds: number[]) => void;
+  items: SelectableItem<T>[];
+  selectedIds: T[];
+  onSave: (selectedIds: T[]) => void;
   onClose: () => void;
   idPrefix?: string;
 }
 
-const SelectDialog: React.FC<Props> = ({ 
+function SelectDialog<T extends string | number = number>({ 
   open, 
   title = "Select Items", 
   items, 
@@ -21,8 +21,8 @@ const SelectDialog: React.FC<Props> = ({
   onSave, 
   onClose, 
   idPrefix = "select-item" 
-}) => {
-  const [selectedIds, setSelectedIds] = useState<number[]>(initialSelectedIds);
+}: Props<T>) {
+  const [selectedIds, setSelectedIds] = useState<T[]>(initialSelectedIds);
 
   useEffect(() => {
     if (open) {
@@ -30,7 +30,7 @@ const SelectDialog: React.FC<Props> = ({
     }
   }, [open, initialSelectedIds]);
 
-  const handleCheckboxChange = (itemId: number, isChecked: boolean) => {
+  const handleCheckboxChange = (itemId: T, isChecked: boolean) => {
     if (isChecked) {
       if (!selectedIds.includes(itemId)) {
         setSelectedIds([...selectedIds, itemId]);
@@ -52,14 +52,14 @@ const SelectDialog: React.FC<Props> = ({
       <DialogContent>
         <div className={styles.formGroupList}>
           {items.map((item) => (
-            <div key={item.id} className={styles.checkboxItem}>
+            <div key={String(item.id)} className={styles.checkboxItem}>
               <input 
                 type="checkbox"
-                id={`${idPrefix}-${item.id}`}
+                id={`${idPrefix}-${String(item.id)}`}
                 checked={selectedIds.includes(item.id)}
                 onChange={(e) => handleCheckboxChange(item.id, e.target.checked)}
               />
-              <label htmlFor={`${idPrefix}-${item.id}`}>{item.name}</label>
+              <label htmlFor={`${idPrefix}-${String(item.id)}`}>{item.name}</label>
             </div>
           ))}
         </div>
@@ -70,6 +70,6 @@ const SelectDialog: React.FC<Props> = ({
       </DialogFooter>
     </Dialog>
   );
-};
+}
 
 export default SelectDialog;

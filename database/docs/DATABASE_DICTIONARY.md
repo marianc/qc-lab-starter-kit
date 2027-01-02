@@ -118,11 +118,15 @@ This document is automatically generated from the live PostgreSQL database schem
 
 **Description:** Many-to-many junction table associating laboratory test definitions with material categories. Defines the standard battery of tests applicable to an entire category. When creating a Category Verification sample reception (CategoryVerificationDialog.tsx), selecting a category dynamically pre-populates the list of available tests from this table.
 
-**Primary Key:** `category_id, test_id`
+**Primary Key:** `category_id, test_id, key_idx`
 
 **Foreign Keys:**
 - `category_id` -> `categories(id)`
 - `test_id` -> `tests(id)`
+- `test_id` -> `test_values(test_id)`
+- `test_id` -> `test_values(key_idx)`
+- `key_idx` -> `test_values(test_id)`
+- `key_idx` -> `test_values(key_idx)`
 
 ### Columns
 
@@ -130,6 +134,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | :--- | :--- | :--- |
 | `category_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.categories(id). The material category receiving the test assignment. |
 | `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical test assigned to the category. |
+| `key_idx` | `integer NOT NULL` | Primary key and foreign key component referencing public.test_values(test_id, key_idx). |
 
 ---
 
@@ -574,11 +579,15 @@ This document is automatically generated from the live PostgreSQL database schem
 
 **Description:** Many-to-many junction table associating candidate analytical tests with a material. Represents the universe of tests that can be configured on specifications or performed on samples of this material. Restricted to non-parameter tests (is_param = false).
 
-**Primary Key:** `material_id, test_id`
+**Primary Key:** `material_id, test_id, key_idx`
 
 **Foreign Keys:**
 - `material_id` -> `materials(id)`
 - `test_id` -> `tests(id)`
+- `test_id` -> `test_values(test_id)`
+- `test_id` -> `test_values(key_idx)`
+- `key_idx` -> `test_values(test_id)`
+- `key_idx` -> `test_values(key_idx)`
 
 ### Columns
 
@@ -586,6 +595,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | :--- | :--- | :--- |
 | `material_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.materials(id). The material to which the test is assigned. |
 | `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical test eligible to be performed on the material. |
+| `key_idx` | `integer NOT NULL` | Primary key and foreign key component referencing public.test_values(test_id, key_idx). |
 
 ---
 
@@ -968,13 +978,17 @@ This document is automatically generated from the live PostgreSQL database schem
 ## Table: `reception_tests`
 <a id="table-reception-tests"></a>
 
-**Description:** Many-to-many junction table recording the analytical tests assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material's submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx.
+**Description:** Many-to-many junction table recording the analytical test value definitions assigned to a specific sample reception. For Certification receptions, populated automatically with all active tests from the material's submitted specification; for Verification receptions, populated from user selection in VerificationDialog.tsx; for Category Verification, populated from category_tests in CategoryVerificationDialog.tsx.
 
-**Primary Key:** `reception_id, test_id`
+**Primary Key:** `reception_id, test_id, key_idx`
 
 **Foreign Keys:**
 - `reception_id` -> `receptions(id)`
 - `test_id` -> `tests(id)`
+- `test_id` -> `test_values(test_id)`
+- `test_id` -> `test_values(key_idx)`
+- `key_idx` -> `test_values(test_id)`
+- `key_idx` -> `test_values(key_idx)`
 
 ### Columns
 
@@ -982,6 +996,7 @@ This document is automatically generated from the live PostgreSQL database schem
 | :--- | :--- | :--- |
 | `reception_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.receptions(id). The sample reception receiving the test assignments. |
 | `test_id` | `bigint NOT NULL` | Primary key and foreign key referencing public.tests(id). The analytical test scheduled to be performed on the sample. |
+| `key_idx` | `integer NOT NULL` | Primary key and foreign key component referencing public.test_values(test_id, key_idx). |
 
 ---
 

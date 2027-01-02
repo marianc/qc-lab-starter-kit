@@ -17,11 +17,19 @@ import styles from './CategoryDetailView.module.css';
 import type { CategoryDto, CategoryTestDto } from '@/types/category';
 import type { TestDto } from '@/types/test';
 import type { FormDto } from '@/types/form';
-import type { SelectableItem } from '@/types/models';
+import type { SelectableItem, TestValueKeyDto } from '@/types/models';
 import categoriesService from '@/services/categoriesService';
 import testsService from '@/services/testsService';
 import formsService from '@/services/formsService';
 import { formatDate } from '@/lib/utils';
+import {
+  buildSelectableTestValueItems,
+  collectPublicFormTestValueKeys,
+  getMissingTestValueNames,
+  makeTestValueKey,
+  mergeTestValueKeys,
+  parseTestValueKey
+} from '@/lib/testSelection';
 
 interface CategoryDetailViewProps {
   categoryId: number;
@@ -44,7 +52,7 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
   const [showConfirmationDialog, setShowConfirmationDialog] = useState(false);
   const [showDeactivateCommentDialog, setShowDeactivateCommentDialog] = useState(false);
 
-  const [pendingFormTestIds, setPendingFormTestIds] = useState<number[]>([]);
+  const [pendingFormTestKeys, setPendingFormTestKeys] = useState<TestValueKeyDto[]>([]);
   const [missingTestNames, setMissingTestNames] = useState<string[]>([]);
 
   const fetchData = async () => {
@@ -89,9 +97,10 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
     }
   };
 
-  const handleTestSelectionSave = async (selectedTestIds: number[]) => {
+  const handleTestSelectionSave = async (selectedKeys: string[]) => {
     try {
-      await categoriesService.updateCategoryTests(categoryId, { testIds: selectedTestIds });
+      const testsPayload = selectedKeys.map(parseTestValueKey);
+      await categoriesService.updateCategoryTests(categoryId, { tests: testsPayload });
       setShowTestDialog(false);
       const tests = await categoriesService.getCategoryTests(categoryId);
       setAssociatedTests(tests);
@@ -107,34 +116,24 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
     }
 
     try {
-      const formTestIdSet = new Set<number>();
-      for (const formId of selectedFormIds) {
-        const params = await formsService.getFormParamValues(formId);
-        params.forEach(p => {
-          const testObj = allTests.find(t => t.id === p.testId);
-          if (testObj && !testObj.isParam && p.isPublic) {
-            formTestIdSet.add(p.testId);
-          }
-        });
-      }
+      const formParamsList = await Promise.all(
+        selectedFormIds.map(formId => formsService.getFormParamValues(formId))
+      );
+      const formTestKeys = collectPublicFormTestValueKeys(formParamsList, allTests);
+      const currentTestKeys: TestValueKeyDto[] = associatedTests.map(t => ({
+        testId: t.id,
+        keyIdx: t.keyIdx
+      }));
+      const names = getMissingTestValueNames(currentTestKeys, formTestKeys, allTests);
 
-      const currentTestIds = new Set(associatedTests.map(t => t.id));
-      const missingIds = Array.from(formTestIdSet).filter(id => !currentTestIds.has(id));
-
-      if (missingIds.length > 0) {
-        const sortedMissingTests = missingIds
-          .map(id => allTests.find(t => t.id === id))
-          .filter((t): t is TestDto => t !== undefined)
-          .sort((a, b) => a.nrOrd - b.nrOrd);
-
-        const names = sortedMissingTests.map(t => t.name);
+      if (names.length > 0) {
         setMissingTestNames(names);
-        setPendingFormTestIds(Array.from(formTestIdSet));
+        setPendingFormTestKeys(formTestKeys);
         setShowApplicableFormsDialog(false);
         setShowConfirmationDialog(true);
       } else {
-        const combinedIds = Array.from(new Set([...currentTestIds, ...formTestIdSet]));
-        await categoriesService.updateCategoryTests(categoryId, { testIds: combinedIds });
+        const combined = mergeTestValueKeys(currentTestKeys, formTestKeys);
+        await categoriesService.updateCategoryTests(categoryId, { tests: combined });
         setShowApplicableFormsDialog(false);
         fetchData();
       }
@@ -145,11 +144,14 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
 
   const handleConfirmAddMissingTests = async () => {
     try {
-      const currentTestIds = associatedTests.map(t => t.id);
-      const combinedIds = Array.from(new Set([...currentTestIds, ...pendingFormTestIds]));
-      await categoriesService.updateCategoryTests(categoryId, { testIds: combinedIds });
+      const currentTestKeys: TestValueKeyDto[] = associatedTests.map(t => ({
+        testId: t.id,
+        keyIdx: t.keyIdx
+      }));
+      const combined = mergeTestValueKeys(currentTestKeys, pendingFormTestKeys);
+      await categoriesService.updateCategoryTests(categoryId, { tests: combined });
       setShowConfirmationDialog(false);
-      setPendingFormTestIds([]);
+      setPendingFormTestKeys([]);
       setMissingTestNames([]);
       fetchData();
     } catch (err) {
@@ -190,9 +192,7 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
 
   if (!category) return null;
 
-  const selectableTests: SelectableItem[] = allTests
-    .filter(t => !t.isParam)
-    .map(t => ({ id: t.id, name: `${t.name} (${t.code})` }));
+  const selectableTests: SelectableItem<string>[] = buildSelectableTestValueItems(allTests);
 
   const validForms: SelectableItem[] = allForms
     .filter(f => f.isValidated && !f.isCancelled)
@@ -236,13 +236,9 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
           <h3 className="section-title">Associated Tests</h3>
           {associatedTests.length > 0 ? (
             <ul className="item-list">
-              {associatedTests.map(test => {
-                const fullTest = allTests.find(t => t.id === test.id);
-                const displayName = fullTest ? `${test.name} (${fullTest.code})` : test.name;
-                return (
-                  <li key={test.id}>{displayName}</li>
-                );
-              })}
+              {associatedTests.map(test => (
+                <li key={makeTestValueKey(test.id, test.keyIdx)}>{`${test.name} (${test.code})`}</li>
+              ))}
             </ul>
           ) : (
             <p>No associated tests</p>
@@ -264,11 +260,11 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
       )}
 
       {showTestDialog && (
-        <SelectDialog 
+        <SelectDialog<string>
           open={true}
           title="Select Tests"
           items={selectableTests}
-          selectedIds={associatedTests.map(t => t.id)}
+          selectedIds={associatedTests.map(t => makeTestValueKey(t.id, t.keyIdx))}
           onSave={handleTestSelectionSave}
           onClose={() => setShowTestDialog(false)}
           idPrefix="test"
@@ -295,7 +291,7 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
             <div>
               <p>The following tests present in the selected forms are not currently associated with this category and will be added:</p>
               <br />
-              <ul style={{ listStyleType: 'disc', paddingLeft: '20px', margin: 0 }}>
+              <ul className={styles.missingTestsList}>
                 {missingTestNames.map((testName, idx) => (
                   <li key={idx}>{testName}</li>
                 ))}
@@ -307,7 +303,7 @@ const CategoryDetailView: React.FC<CategoryDetailViewProps> = ({
           onConfirm={handleConfirmAddMissingTests}
           onCancel={() => {
             setShowConfirmationDialog(false);
-            setPendingFormTestIds([]);
+            setPendingFormTestKeys([]);
             setMissingTestNames([]);
           }}
         />

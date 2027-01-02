@@ -11,3 +11,9 @@
     display: flex;
     gap: 1rem;
 }
+
+.missingTestsList {
+  list-style-type: disc;
+  padding-left: 20px;
+  margin: 0;
+}

@@ -563,11 +563,15 @@ public class SpecsService : ISpecsService
 
         if (spec == null) return null;
 
-        var applicableTests = await _context.Materials
-            .Where(m => m.Id == spec.MaterialId)
-            .SelectMany(m => m.Tests)
-            .Select(t => t.Id)
+        var applicableTestKeys = await _context.MaterialTests
+            .Where(mt => mt.MaterialId == spec.MaterialId)
+            .Select(mt => new TestValueKeyDto { TestId = mt.TestId, KeyIdx = mt.KeyIdx })
             .ToListAsync();
+
+        var applicableTests = applicableTestKeys
+            .Select(k => k.TestId)
+            .Distinct()
+            .ToList();
 
         var certifiedTests = await _context.Tests
             .Where(t => t.ForCertification && applicableTests.Contains(t.Id) && !t.IsObsolete)
@@ -593,6 +597,7 @@ public class SpecsService : ISpecsService
             CommentsSubmitted = spec.CommentsSubmitted,
             CommentsCancelled = spec.CommentsCancelled,
             ApplicableTests = applicableTests,
+            ApplicableTestKeys = applicableTestKeys,
             CertifiedTests = certifiedTests,
             Tests = spec.SpecTests.Select(st => new SpecTestDto
             {

@@ -102,17 +102,6 @@ public class TestsService : ITestsService
             return new List<CertifiedReferenceValueDto>();
         }
 
-        // Only materials marked as reagent & certified reference with this test applicable in material_tests
-        var eligibleMaterialIds = await _context.Materials
-            .Where(m => m.IsReagent && m.IsCertifiedReference && m.Tests.Any(t => t.Id == testId))
-            .Select(m => m.Id)
-            .ToListAsync();
-
-        if (eligibleMaterialIds.Count == 0)
-        {
-            return new List<CertifiedReferenceValueDto>();
-        }
-
         var requiredSet = new HashSet<int>();
         if (test.StructureTypeId == 3) // Dictionary
         {
@@ -137,6 +126,24 @@ public class TestsService : ITestsService
         }
 
         if (requiredSet.Count == 0)
+        {
+            return new List<CertifiedReferenceValueDto>();
+        }
+
+        // Only materials marked as reagent & certified reference with all required (test_id, key_idx) entries in material_tests
+        var eligibleMaterialIds = await _context.Materials
+            .Where(m =>
+                m.IsReagent &&
+                m.IsCertifiedReference &&
+                m.MaterialTests
+                    .Where(mt => mt.TestId == testId && requiredSet.Contains(mt.KeyIdx))
+                    .Select(mt => mt.KeyIdx)
+                    .Distinct()
+                    .Count() == requiredSet.Count)
+            .Select(m => m.Id)
+            .ToListAsync();
+
+        if (eligibleMaterialIds.Count == 0)
         {
             return new List<CertifiedReferenceValueDto>();
         }
@@ -490,7 +497,7 @@ public class TestsService : ITestsService
     {
         var reagents = await _context.Tests
             .Where(t => t.Id == id)
-            .SelectMany(t => t.MaterialsNavigation)
+            .SelectMany(t => t.Materials)
             .Select(m => new TestReagentDto
             {
                 Id = m.Id,
@@ -505,15 +512,15 @@ public class TestsService : ITestsService
 
     public async Task UpdateTestReagents(long id, UpdateTestReagentsDto dto)
     {
-        var test = await _context.Tests.Include(t => t.MaterialsNavigation).FirstOrDefaultAsync(t => t.Id == id);
+        var test = await _context.Tests.Include(t => t.Materials).FirstOrDefaultAsync(t => t.Id == id);
         if (test == null) throw new ArgumentException("Test not found");
 
-        test.MaterialsNavigation.Clear();
+        test.Materials.Clear();
 
         if (dto.MaterialIds != null && dto.MaterialIds.Count > 0)
         {
             var materials = await _context.Materials.Where(m => dto.MaterialIds.Contains(m.Id)).ToListAsync();
-            foreach (var mat in materials) test.MaterialsNavigation.Add(mat);
+            foreach (var mat in materials) test.Materials.Add(mat);
         }
 
         await _context.SaveChangesAsync();

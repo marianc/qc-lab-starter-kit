@@ -21,6 +21,7 @@ public class SpecDto
     public string? CommentsCancelled { get; set; }
     public List<SpecTestDto>? Tests { get; set; }
     public List<long>? ApplicableTests { get; set; }
+    public List<TestValueKeyDto>? ApplicableTestKeys { get; set; }
     public List<long>? CertifiedTests { get; set; }
 }
 

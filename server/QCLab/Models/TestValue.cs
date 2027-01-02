@@ -38,9 +38,15 @@ public partial class TestValue
     /// </summary>
     public decimal? DefaultCoverageFactorK { get; set; }
 
+    public virtual ICollection<CategoryTest> CategoryTests { get; set; } = new List<CategoryTest>();
+
     public virtual ICollection<FormConditionEval> FormConditionEvals { get; set; } = new List<FormConditionEval>();
 
     public virtual ICollection<FormParamValue> FormParamValues { get; set; } = new List<FormParamValue>();
+
+    public virtual ICollection<MaterialTest> MaterialTests { get; set; } = new List<MaterialTest>();
+
+    public virtual ICollection<ReceptionTest> ReceptionTests { get; set; } = new List<ReceptionTest>();
 
     public virtual ICollection<SpecTestEval> SpecTestEvals { get; set; } = new List<SpecTestEval>();
 

@@ -99,32 +99,29 @@ public class CategoriesService : ICategoriesService
     // GET /categories/{id}/tests
     public async Task<List<CategoryTestDto>> GetCategoryTests(long id)
     {
-        var category = await _context.Categories
-            .Where(c => c.Id == id)
-            .Include(c => c.Tests)
-                .ThenInclude(t => t.TestValues)
-                    .ThenInclude(tv => tv.Type)
-            .Include(c => c.Tests)
-                .ThenInclude(t => t.StructureType)
-            .FirstOrDefaultAsync();
+        var categoryExists = await _context.Categories.AnyAsync(c => c.Id == id);
+        if (!categoryExists) return new();
 
-        if (category == null) return new();
+        var categoryTests = await _context.CategoryTests
+            .Where(ct => ct.CategoryId == id && !ct.Test.IsParam)
+            .Include(ct => ct.Test)
+            .Include(ct => ct.TestValue)
+                .ThenInclude(tv => tv.Type)
+            .OrderBy(ct => ct.Test.NrOrd)
+            .ThenBy(ct => ct.KeyIdx)
+            .ToListAsync();
 
-        return category.Tests
-            .Where(t => !t.IsParam)
-            .OrderBy(t => t.NrOrd)
-            .Select(t => {
-                var firstTv = t.TestValues?.OrderBy(tv => tv.KeyIdx).FirstOrDefault();
-                return new CategoryTestDto
-                {
-                    Id = t.Id,
-                    Name = t.Name,
-                    Code = t.Code,
-                    TypeId = firstTv?.TypeId ?? 1,
-                    StructureTypeId = t.StructureTypeId,
-                    TypeName = firstTv?.Type?.Name ?? "",
-                    NrOrd = t.NrOrd
-                };
+        return categoryTests
+            .Select(ct => new CategoryTestDto
+            {
+                Id = ct.TestId,
+                KeyIdx = ct.KeyIdx,
+                Name = TestValue.FormatTestName(ct.Test, ct.TestValue),
+                Code = TestValue.FormatTestCode(ct.Test, ct.TestValue),
+                TypeId = ct.TestValue.TypeId,
+                StructureTypeId = ct.Test.StructureTypeId,
+                TypeName = ct.TestValue.Type?.Name ?? "",
+                NrOrd = ct.Test.NrOrd
             })
             .ToList();
     }
@@ -132,15 +129,51 @@ public class CategoriesService : ICategoriesService
     // PUT /categories/{id}/tests
     public async Task UpdateCategoryTests(long id, UpdateCategoryTestsDto dto)
     {
-        var category = await _context.Categories.Include(c => c.Tests).FirstOrDefaultAsync(c => c.Id == id);
+        var category = await _context.Categories
+            .Include(c => c.CategoryTests)
+            .FirstOrDefaultAsync(c => c.Id == id);
         if (category == null) throw new ArgumentException("Category not found");
 
-        category.Tests.Clear();
+        var desiredKeys = (dto.Tests ?? new List<TestValueKeyDto>())
+            .Select(t => (t.TestId, t.KeyIdx))
+            .ToHashSet();
 
-        if (dto.TestIds != null && dto.TestIds.Count > 0)
+        var toRemove = category.CategoryTests
+            .Where(ct => !desiredKeys.Contains((ct.TestId, ct.KeyIdx)))
+            .ToList();
+        if (toRemove.Count > 0)
         {
-            var tests = await _context.Tests.Where(t => dto.TestIds.Contains(t.Id)).ToListAsync();
-            foreach (var t in tests) category.Tests.Add(t);
+            _context.CategoryTests.RemoveRange(toRemove);
+        }
+
+        var existingKeys = category.CategoryTests
+            .Select(ct => (ct.TestId, ct.KeyIdx))
+            .ToHashSet();
+        var missingKeys = desiredKeys
+            .Where(k => !existingKeys.Contains(k))
+            .ToList();
+
+        if (missingKeys.Count > 0)
+        {
+            var testIds = missingKeys.Select(k => k.TestId).Distinct().ToList();
+            var validTestValues = await _context.TestValues
+                .Where(tv => testIds.Contains(tv.TestId))
+                .Select(tv => new { tv.TestId, tv.KeyIdx })
+                .ToListAsync();
+            var validKeySet = validTestValues.Select(tv => (tv.TestId, tv.KeyIdx)).ToHashSet();
+
+            foreach (var (testId, keyIdx) in missingKeys)
+            {
+                if (validKeySet.Contains((testId, keyIdx)))
+                {
+                    category.CategoryTests.Add(new CategoryTest
+                    {
+                        CategoryId = id,
+                        TestId = testId,
+                        KeyIdx = keyIdx
+                    });
+                }
+            }
         }
 
         await _context.SaveChangesAsync();

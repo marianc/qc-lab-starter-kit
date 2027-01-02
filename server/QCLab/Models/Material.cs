@@ -80,11 +80,11 @@ public partial class Material
 
     public virtual ICollection<ControlCode> ControlCodes { get; set; } = new List<ControlCode>();
 
+    public virtual ICollection<MaterialTest> MaterialTests { get; set; } = new List<MaterialTest>();
+
     public virtual Norm? Norm { get; set; }
 
     public virtual ICollection<Spec> Specs { get; set; } = new List<Spec>();
 
     public virtual ICollection<Test> Tests { get; set; } = new List<Test>();
-
-    public virtual ICollection<Test> TestsNavigation { get; set; } = new List<Test>();
 }

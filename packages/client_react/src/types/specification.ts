@@ -1,3 +1,5 @@
+import type { TestValueKeyDto } from './models';
+
 export interface SpecTestEvalDto {
   id: number;
   keyIdx: number;
@@ -38,6 +40,7 @@ export interface SpecDto {
   commentsCancelled: string | null;
   tests?: SpecTestDto[];
   applicableTests: number[] | null;
+  applicableTestKeys?: TestValueKeyDto[] | null;
   certifiedTests: number[] | null;
 }
 

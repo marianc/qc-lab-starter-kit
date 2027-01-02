@@ -100,6 +100,8 @@ public partial class Test
     /// </summary>
     public string? CommentsObsolete { get; set; }
 
+    public virtual ICollection<CategoryTest> CategoryTests { get; set; } = new List<CategoryTest>();
+
     public virtual ICollection<CertificateTest> CertificateTests { get; set; } = new List<CertificateTest>();
 
     public virtual ICollection<FormConditionEval> FormConditionEvals { get; set; } = new List<FormConditionEval>();
@@ -110,6 +112,8 @@ public partial class Test
 
     public virtual ICollection<FormParam> FormParams { get; set; } = new List<FormParam>();
 
+    public virtual ICollection<MaterialTest> MaterialTests { get; set; } = new List<MaterialTest>();
+
     public virtual ICollection<MeasurementParam> MeasurementParams { get; set; } = new List<MeasurementParam>();
 
     public virtual ICollection<MeasurementTest> MeasurementTests { get; set; } = new List<MeasurementTest>();
@@ -119,6 +123,8 @@ public partial class Test
     public virtual ICollection<ReagentSupplierLotCertTest> ReagentSupplierLotCertTests { get; set; } = new List<ReagentSupplierLotCertTest>();
 
     public virtual ICollection<ReagentSupplierLotTestValue> ReagentSupplierLotTestValues { get; set; } = new List<ReagentSupplierLotTestValue>();
+
+    public virtual ICollection<ReceptionTest> ReceptionTests { get; set; } = new List<ReceptionTest>();
 
     public virtual ICollection<ReportTest> ReportTests { get; set; } = new List<ReportTest>();
 
@@ -132,13 +138,7 @@ public partial class Test
 
     public virtual ICollection<TestValue> TestValues { get; set; } = new List<TestValue>();
 
-    public virtual ICollection<Category> Categories { get; set; } = new List<Category>();
-
     public virtual ICollection<Equipment> Equipment { get; set; } = new List<Equipment>();
 
     public virtual ICollection<Material> Materials { get; set; } = new List<Material>();
-
-    public virtual ICollection<Material> MaterialsNavigation { get; set; } = new List<Material>();
-
-    public virtual ICollection<Reception> Receptions { get; set; } = new List<Reception>();
 }

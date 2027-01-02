@@ -1,3 +1,5 @@
+import type { TestValueKeyDto } from './models';
+
 export interface MaterialDto {
   id: number;
   name: string;
@@ -29,6 +31,7 @@ export interface UpdateMaterialDto extends CreateMaterialDto {}
 
 export interface MaterialTestDto {
   id: number;
+  keyIdx: number;
   name: string;
   code: string;
   typeId: number;
@@ -38,7 +41,7 @@ export interface MaterialTestDto {
 }
 
 export interface UpdateMaterialTestsDto {
-  testIds: number[];
+  tests: TestValueKeyDto[];
 }
 
 export interface MaterialControlCodeDto {

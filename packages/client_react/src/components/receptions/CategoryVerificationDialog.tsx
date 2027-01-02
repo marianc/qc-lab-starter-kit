@@ -11,10 +11,10 @@ import {
 } from '@/components/common/ui';
 import styles from './CategoryVerificationDialog.module.css';
 import type { ReceptionDto } from '@/types/reception';
-import type { CategoryDto } from '@/types/category';
-import type { TestDto } from '@/types/test';
+import type { CategoryDto, CategoryTestDto } from '@/types/category';
 import categoriesService from '@/services/categoriesService';
 import receptionsService from '@/services/receptionsService';
+import { makeTestValueKey } from '@/lib/testSelection';
 import { categoryVerificationSchema } from '@/lib/schemas/reception';
 
 interface Props {
@@ -36,7 +36,7 @@ const CategoryVerificationDialog: React.FC<Props> = ({
 }) => {
   const { user } = useAuthStore();
   const [categories, setCategories] = useState<CategoryDto[]>([]);
-  const [categoryTests, setCategoryTests] = useState<TestDto[]>([]);
+  const [categoryTests, setCategoryTests] = useState<CategoryTestDto[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -46,12 +46,12 @@ const CategoryVerificationDialog: React.FC<Props> = ({
       materialName: '',
       categoryId: 0,
       comments: '',
-      testIds: []
+      tests: []
     }
   });
 
   const watchCategoryId = watch('categoryId');
-  const watchTestIds = watch('testIds');
+  const watchTests = watch('tests');
 
   useEffect(() => {
     if (open) {
@@ -80,14 +80,14 @@ const CategoryVerificationDialog: React.FC<Props> = ({
           materialName: reception.materialName || '',
           categoryId: reception.categoryId || 0,
           comments: reception.commentsSubmitted || '',
-          testIds: currentTests.map(t => t.id)
+          tests: currentTests.map(t => ({ testId: t.id, keyIdx: t.keyIdx }))
         });
       } else {
         reset({
           materialName: '',
           categoryId: 0,
           comments: '',
-          testIds: []
+          tests: []
         });
       }
     } catch (err) {
@@ -98,21 +98,24 @@ const CategoryVerificationDialog: React.FC<Props> = ({
   const loadCategoryTests = async (cid: number) => {
     try {
       const tests = await categoriesService.getCategoryTests(cid);
-      setCategoryTests(tests as any);
+      setCategoryTests(tests);
     } catch (err) {
       console.error('Failed to load category tests:', err);
     }
   };
 
-  const onTestCheck = (tid: number, checked: boolean) => {
-    const current = [...watchTestIds];
+  const onTestCheck = (tid: number, keyIdx: number, checked: boolean) => {
+    const targetKey = makeTestValueKey(tid, keyIdx);
+    const current = [...watchTests];
     if (checked) {
-      if (!current.includes(tid)) current.push(tid);
+      if (!current.some(t => makeTestValueKey(t.testId, t.keyIdx) === targetKey)) {
+        current.push({ testId: tid, keyIdx });
+      }
     } else {
-      const idx = current.indexOf(tid);
+      const idx = current.findIndex(t => makeTestValueKey(t.testId, t.keyIdx) === targetKey);
       if (idx > -1) current.splice(idx, 1);
     }
-    setValue('testIds', current);
+    setValue('tests', current);
   };
 
   const onSubmit = async (data: FormData) => {
@@ -147,7 +150,7 @@ const CategoryVerificationDialog: React.FC<Props> = ({
         await submitAndAutoReceive(finalId, data.comments || '');
       }
 
-      await receptionsService.updateReceptionTests(finalId, { testIds: data.testIds });
+      await receptionsService.updateReceptionTests(finalId, { tests: data.tests });
       onSave(finalId);
       onClose();
     } catch (err: any) {
@@ -208,24 +211,30 @@ const CategoryVerificationDialog: React.FC<Props> = ({
           <div className="form-group">
             <label>Associated Tests:</label>
             {categoryTests.length > 0 ? (
-              <div className={`${styles.checkboxListContainer} ${errors.testIds ? 'invalid-border' : ''}`}>
-                {categoryTests.map(t => (
-                  <div key={t.id} className={styles.checkboxItem}>
-                    <input 
-                      type="checkbox"
-                      id={`cv-test-${t.id}`}
-                      className={styles.checkboxInput}
-                      checked={watchTestIds.includes(t.id)}
-                      onChange={(e) => onTestCheck(t.id, e.target.checked)}
-                    />
-                    <label htmlFor={`cv-test-${t.id}`} className={styles.checkboxLabel}>{t.name}</label>
-                  </div>
-                ))}
+              <div className={`${styles.checkboxListContainer} ${errors.tests ? 'invalid-border' : ''}`}>
+                {categoryTests.map(t => {
+                  const key = makeTestValueKey(t.id, t.keyIdx);
+                  const isChecked = watchTests.some(
+                    wt => makeTestValueKey(wt.testId, wt.keyIdx) === key
+                  );
+                  return (
+                    <div key={`${t.id}_${t.keyIdx}`} className={styles.checkboxItem}>
+                      <input 
+                        type="checkbox"
+                        id={`cv-test-${t.id}_${t.keyIdx}`}
+                        className={styles.checkboxInput}
+                        checked={isChecked}
+                        onChange={(e) => onTestCheck(t.id, t.keyIdx, e.target.checked)}
+                      />
+                      <label htmlFor={`cv-test-${t.id}_${t.keyIdx}`} className={styles.checkboxLabel}>{t.name}</label>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <p>No tests available for the selected category.</p>
             )}
-            {errors.testIds && <div className="validation-message">{errors.testIds.message}</div>}
+            {errors.tests && <div className="validation-message">{errors.tests.message}</div>}
           </div>
 
           <div className="form-group">

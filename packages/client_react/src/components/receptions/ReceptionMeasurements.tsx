@@ -21,6 +21,7 @@ import receptionsService from '@/services/receptionsService';
 import measurementsService from '@/services/measurementsService';
 import formsService from '@/services/formsService';
 import { getEnumItems } from '@/lib/utils';
+import { buildApplicableTestOptions } from '@/lib/testSelection';
 
 interface Props {
   reception: ReceptionDetailDto;
@@ -120,29 +121,7 @@ const ReceptionMeasurements: React.FC<Props> = ({
   };
 
   const fetchApplicableTests = () => {
-    const tests: { id: number; keyIdx: number; name: string }[] = [];
-    for (const t of allTests.filter(t => reception.applicableTests.includes(t.id))) {
-      if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
-        for (const tv of t.testValues) {
-          const displayName = formatTestDisplayName(t, tv.keyIdx);
-          const typeName = getTestValueTypeName(t, tv.keyIdx);
-          tests.push({
-            id: t.id,
-            keyIdx: tv.keyIdx,
-            name: `${displayName} (${typeName})`
-          });
-        }
-      } else {
-        const displayName = formatTestDisplayName(t, 0);
-        const typeName = getTestValueTypeName(t, 0);
-        tests.push({
-          id: t.id,
-          keyIdx: 0,
-          name: `${displayName} (${typeName})`
-        });
-      }
-    }
-    setApplicableTests(tests);
+    setApplicableTests(buildApplicableTestOptions(reception, allTests));
   };
 
   const toggleReportedStatus = async (mid: number) => {

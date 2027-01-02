@@ -34,7 +34,8 @@ public class ReceptionDetailDto : ReceptionDto
     public long? MaterialId { get; set; }
     public List<long> ApplicableForms { get; set; } = new List<long>();
     public List<long> ApplicableTests { get; set; } = new List<long>();
-    public List<long>? ReceptionTests { get; set; }
+    public List<TestValueKeyDto> ApplicableTestKeys { get; set; } = new List<TestValueKeyDto>();
+    public List<TestValueKeyDto>? ReceptionTests { get; set; }
 }
 
 public class CreateReceptionDto
@@ -57,7 +58,7 @@ public class UpdateReceptionDto
 
 public class UpdateReceptionTestsDto
 {
-    public List<long> TestIds { get; set; } = new List<long>();
+    public List<TestValueKeyDto> Tests { get; set; } = new List<TestValueKeyDto>();
 }
 
 public class SubmitReceptionDto
@@ -95,6 +96,7 @@ public class ExpressCertificateResultDto
 public class ReceptionTestDto
 {
     public long Id { get; set; }
+    public int KeyIdx { get; set; }
     public required string Name { get; set; }
 }
 

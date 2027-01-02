@@ -48,7 +48,7 @@ public partial class Category
     /// </summary>
     public string? CommentsObsolete { get; set; }
 
-    public virtual ICollection<Reception> Receptions { get; set; } = new List<Reception>();
+    public virtual ICollection<CategoryTest> CategoryTests { get; set; } = new List<CategoryTest>();
 
-    public virtual ICollection<Test> Tests { get; set; } = new List<Test>();
+    public virtual ICollection<Reception> Receptions { get; set; } = new List<Reception>();
 }

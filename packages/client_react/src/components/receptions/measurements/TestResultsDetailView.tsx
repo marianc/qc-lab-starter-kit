@@ -16,7 +16,8 @@ import SelectReagentLotsDialog from './SelectReagentLotsDialog';
 import MeasurementTestDialog from './MeasurementTestDialog';
 import MeasurementMultipleTestsDialog from './MeasurementMultipleTestsDialog';
 import type { TestDto, TestEquipmentDto } from '@/types/test';
-import { isArrayTest, getTestTypeName, getTestUnitName, getTestTypeId, getTestEnums, formatTestDisplayName, getTestValueTypeName, getTestValueTypeId, getTestValueEnums } from '@/types/test';
+import { formatTestDisplayName, getTestValueTypeName, getTestValueTypeId, getTestValueEnums } from '@/types/test';
+import { buildApplicableTestOptions } from '@/lib/testSelection';
 import type { MeasurementSopVersionDto, SopDto } from '@/types/sop';
 import type { EquipmentDto } from '@/types/equipment';
 import type { FormDto } from '@/types/form';
@@ -74,29 +75,7 @@ const TestResultsDetailView: React.FC<Props> = ({
       const data = await measurementsService.getMeasurementTest(measurementId);
       setMeasurement(data);
       
-      const appTests: { id: number; keyIdx: number; name: string }[] = [];
-      for (const t of allTests.filter(t => reception.applicableTests.includes(t.id))) {
-        if (t.structureTypeId === 3 && t.testValues && t.testValues.length > 0) {
-          for (const tv of t.testValues) {
-            const displayName = formatTestDisplayName(t, tv.keyIdx);
-            const typeName = getTestValueTypeName(t, tv.keyIdx);
-            appTests.push({
-              id: t.id,
-              keyIdx: tv.keyIdx,
-              name: `${displayName} (${typeName})`
-            });
-          }
-        } else {
-          const displayName = formatTestDisplayName(t, 0);
-          const typeName = getTestValueTypeName(t, 0);
-          appTests.push({
-            id: t.id,
-            keyIdx: 0,
-            name: `${displayName} (${typeName})`
-          });
-        }
-      }
-      setApplicableTests(appTests);
+      setApplicableTests(buildApplicableTestOptions(reception, allTests));
 
       const equipments = await measurementsService.getMeasurementEquipments(measurementId);
       setAssociatedEquipments(equipments);

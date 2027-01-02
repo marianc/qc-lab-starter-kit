@@ -90,13 +90,9 @@ public class ReceptionsService : IReceptionsService
         return null;
     }
 
-    // GET /receptions/:reception_id/applicable_forms
-    public async Task<List<ApplicableFormDto>> GetApplicableForms(long reception_id)
+    private async Task<HashSet<(long TestId, int KeyIdx)>> GetApplicableTestKeysAsync(Reception reception)
     {
-        var reception = await _context.Receptions.FindAsync(reception_id);
-        if (reception == null) throw new ArgumentException("Reception not found");
-
-        var applicableTestIds = new HashSet<long>();
+        var applicableTestKeys = new HashSet<(long TestId, int KeyIdx)>();
 
         if (reception.TypeId == 1 || reception.TypeId == 2)
         {
@@ -105,12 +101,11 @@ public class ReceptionsService : IReceptionsService
                 var controlCode = await _context.ControlCodes.FindAsync(reception.ControlCodeId.Value);
                 if (controlCode != null)
                 {
-                    var materialTests = await _context.Materials
-                        .Where(m => m.Id == controlCode.MaterialId)
-                        .SelectMany(m => m.Tests)
-                        .Select(t => t.Id)
+                    var materialTests = await _context.MaterialTests
+                        .Where(mt => mt.MaterialId == controlCode.MaterialId)
+                        .Select(mt => new { mt.TestId, mt.KeyIdx })
                         .ToListAsync();
-                    foreach (var tid in materialTests) applicableTestIds.Add(tid);
+                    foreach (var mt in materialTests) applicableTestKeys.Add((mt.TestId, mt.KeyIdx));
                 }
             }
         }
@@ -118,14 +113,24 @@ public class ReceptionsService : IReceptionsService
         {
             if (reception.CategoryId.HasValue)
             {
-                var categoryTests = await _context.Categories
-                    .Where(c => c.Id == reception.CategoryId.Value)
-                    .SelectMany(c => c.Tests)
-                    .Select(t => t.Id)
+                var categoryTests = await _context.CategoryTests
+                    .Where(ct => ct.CategoryId == reception.CategoryId.Value)
+                    .Select(ct => new { ct.TestId, ct.KeyIdx })
                     .ToListAsync();
-                foreach (var tid in categoryTests) applicableTestIds.Add(tid);
+                foreach (var ct in categoryTests) applicableTestKeys.Add((ct.TestId, ct.KeyIdx));
             }
         }
+
+        return applicableTestKeys;
+    }
+
+    // GET /receptions/:reception_id/applicable_forms
+    public async Task<List<ApplicableFormDto>> GetApplicableForms(long reception_id)
+    {
+        var reception = await _context.Receptions.FindAsync(reception_id);
+        if (reception == null) throw new ArgumentException("Reception not found");
+
+        var applicableTestKeys = await GetApplicableTestKeysAsync(reception);
 
         var allForms = await _context.Forms
             .Include(f => f.FormGroup)
@@ -136,12 +141,12 @@ public class ReceptionsService : IReceptionsService
 
         foreach (var form in allForms)
         {
-            var formTestIds = await _context.FormParamValues
+            var formTestKeys = await _context.FormParamValues
                 .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam && fp.IsPublic)
-                .Select(fp => fp.TestId)
+                .Select(fp => new { fp.TestId, fp.KeyIdx })
                 .ToListAsync();
 
-            if (formTestIds.All(tid => applicableTestIds.Contains(tid)))
+            if (formTestKeys.All(k => applicableTestKeys.Contains((k.TestId, k.KeyIdx))))
             {
                 applicableForms.Add(new ApplicableFormDto
                 {
@@ -319,7 +324,7 @@ public class ReceptionsService : IReceptionsService
             .Include(r => r.UserSubmitted)
             .Include(r => r.UserReceived)
             .Include(r => r.UserRejected)
-            .Include(r => r.Tests)
+            .Include(r => r.ReceptionTests)
             .FirstOrDefaultAsync(r => r.Id == reception_id);
 
         if (reception == null) return null;
@@ -364,42 +369,20 @@ public class ReceptionsService : IReceptionsService
             Status = statusStr,
             ApplicableForms = new List<long>(),
             ApplicableTests = new List<long>(),
-            ReceptionTests = (reception.TypeId == 2 || reception.TypeId == 3) 
-                ? reception.Tests.Select(t => t.Id).ToList() 
+            ReceptionTests = (reception.TypeId == 2 || reception.TypeId == 3)
+                ? reception.ReceptionTests
+                    .Select(rt => new TestValueKeyDto { TestId = rt.TestId, KeyIdx = rt.KeyIdx })
+                    .ToList()
                 : null
         };
 
         // Calculate applicable tests and forms
-        var applicableTestIds = new HashSet<long>();
+        var applicableTestKeys = await GetApplicableTestKeysAsync(reception);
 
-        if (reception.TypeId == 1 || reception.TypeId == 2)
-        {
-            if (reception.ControlCodeId.HasValue)
-            {
-                var controlCode = await _context.ControlCodes.FindAsync(reception.ControlCodeId.Value);
-                if (controlCode != null)
-                {
-                    applicableTestIds = (await _context.Materials
-                        .Where(m => m.Id == controlCode.MaterialId)
-                        .SelectMany(m => m.Tests)
-                        .Select(t => t.Id)
-                        .ToListAsync()).ToHashSet();
-                }
-            }
-        }
-        else if (reception.TypeId == 3)
-        {
-            if (reception.CategoryId.HasValue)
-            {
-                applicableTestIds = (await _context.Categories
-                    .Where(c => c.Id == reception.CategoryId.Value)
-                    .SelectMany(c => c.Tests)
-                    .Select(t => t.Id)
-                    .ToListAsync()).ToHashSet();
-            }
-        }
-
-        dto.ApplicableTests = applicableTestIds.ToList();
+        dto.ApplicableTests = applicableTestKeys.Select(k => k.TestId).Distinct().ToList();
+        dto.ApplicableTestKeys = applicableTestKeys
+            .Select(k => new TestValueKeyDto { TestId = k.TestId, KeyIdx = k.KeyIdx })
+            .ToList();
 
         var allForms = await _context.Forms
             .Where(f => !f.IsCancelled && f.IsSubmitted)
@@ -407,12 +390,12 @@ public class ReceptionsService : IReceptionsService
 
         foreach (var form in allForms)
         {
-            var formTestIds = await _context.FormParamValues
+            var formTestKeys = await _context.FormParamValues
                 .Where(fp => fp.FormId == form.Id && !fp.Test.IsParam && fp.IsPublic)
-                .Select(fp => fp.TestId)
+                .Select(fp => new { fp.TestId, fp.KeyIdx })
                 .ToListAsync();
 
-            if (formTestIds.All(tid => applicableTestIds.Contains(tid)))
+            if (formTestKeys.All(k => applicableTestKeys.Contains((k.TestId, k.KeyIdx))))
             {
                 dto.ApplicableForms.Add(form.Id);
             }
@@ -465,34 +448,72 @@ public class ReceptionsService : IReceptionsService
     // GET /receptions/:reception_id/tests
     public async Task<List<ReceptionTestDto>> GetReceptionTests(long reception_id)
     {
-        var tests = await _context.Receptions
-            .Where(r => r.Id == reception_id)
-            .SelectMany(r => r.Tests)
-            .Where(t => !t.IsParam)
-            .Select(t => new ReceptionTestDto
-            {
-                Id = t.Id,
-                Name = t.Name
-            })
+        var receptionTests = await _context.ReceptionTests
+            .Where(rt => rt.ReceptionId == reception_id && !rt.Test.IsParam)
+            .Include(rt => rt.Test)
+            .Include(rt => rt.TestValue)
+            .OrderBy(rt => rt.Test.NrOrd)
+            .ThenBy(rt => rt.KeyIdx)
             .ToListAsync();
 
-        return tests;
+        return receptionTests
+            .Select(rt => new ReceptionTestDto
+            {
+                Id = rt.TestId,
+                KeyIdx = rt.KeyIdx,
+                Name = TestValue.FormatTestName(rt.Test, rt.TestValue)
+            })
+            .ToList();
     }
 
     // PUT /receptions/:reception_id/tests
     public async Task UpdateReceptionTests(long reception_id, UpdateReceptionTestsDto dto)
     {
-        var reception = await _context.Receptions.Include(r => r.Tests).FirstOrDefaultAsync(r => r.Id == reception_id);
+        var reception = await _context.Receptions
+            .Include(r => r.ReceptionTests)
+            .FirstOrDefaultAsync(r => r.Id == reception_id);
         if (reception == null) throw new ArgumentException("Reception not found");
 
-        // Clear existing
-        reception.Tests.Clear();
+        var desiredKeys = (dto.Tests ?? new List<TestValueKeyDto>())
+            .Select(t => (t.TestId, t.KeyIdx))
+            .ToHashSet();
 
-        // Add new
-        if (dto.TestIds != null && dto.TestIds.Count > 0)
+        var toRemove = reception.ReceptionTests
+            .Where(rt => !desiredKeys.Contains((rt.TestId, rt.KeyIdx)))
+            .ToList();
+        if (toRemove.Count > 0)
         {
-            var tests = await _context.Tests.Where(t => dto.TestIds.Contains(t.Id)).ToListAsync();
-            foreach (var t in tests) reception.Tests.Add(t);
+            _context.ReceptionTests.RemoveRange(toRemove);
+        }
+
+        var existingKeys = reception.ReceptionTests
+            .Select(rt => (rt.TestId, rt.KeyIdx))
+            .ToHashSet();
+        var missingKeys = desiredKeys
+            .Where(k => !existingKeys.Contains(k))
+            .ToList();
+
+        if (missingKeys.Count > 0)
+        {
+            var testIds = missingKeys.Select(k => k.TestId).Distinct().ToList();
+            var validTestValues = await _context.TestValues
+                .Where(tv => testIds.Contains(tv.TestId))
+                .Select(tv => new { tv.TestId, tv.KeyIdx })
+                .ToListAsync();
+            var validKeySet = validTestValues.Select(tv => (tv.TestId, tv.KeyIdx)).ToHashSet();
+
+            foreach (var (testId, keyIdx) in missingKeys)
+            {
+                if (validKeySet.Contains((testId, keyIdx)))
+                {
+                    reception.ReceptionTests.Add(new ReceptionTest
+                    {
+                        ReceptionId = reception_id,
+                        TestId = testId,
+                        KeyIdx = keyIdx
+                    });
+                }
+            }
         }
 
         await _context.SaveChangesAsync();

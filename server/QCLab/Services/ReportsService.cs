@@ -406,9 +406,10 @@ public class ReportsService : IReportsService
             var sheetLabel = $"C {matName}";
             var sheetTitle = $"{matName} (Certification)";
 
-            var tests = await _context.Materials
-                .Where(m => m.Id == mat.Id)
-                .SelectMany(m => m.Tests)
+            var tests = await _context.MaterialTests
+                .Where(mt => mt.MaterialId == mat.Id)
+                .Select(mt => mt.Test)
+                .Distinct()
                 .Include(t => t.TestValues)
                     .ThenInclude(tv => tv.Type)
                 .Include(t => t.TestValues)
@@ -443,9 +444,10 @@ public class ReportsService : IReportsService
             var sheetLabel = $"V {matName}";
             var sheetTitle = $"{matName} (Verification)";
 
-            var tests = await _context.Materials
-                .Where(m => m.Id == mat.Id)
-                .SelectMany(m => m.Tests)
+            var tests = await _context.MaterialTests
+                .Where(mt => mt.MaterialId == mat.Id)
+                .Select(mt => mt.Test)
+                .Distinct()
                 .Include(t => t.TestValues)
                     .ThenInclude(tv => tv.Type)
                 .Include(t => t.TestValues)
@@ -480,9 +482,10 @@ public class ReportsService : IReportsService
             var sheetLabel = $"CV {catName}";
             var sheetTitle = $"{catName} (Category Verification)";
 
-            var tests = await _context.Categories
-                .Where(c => c.Id == cat.Id)
-                .SelectMany(c => c.Tests)
+            var tests = await _context.CategoryTests
+                .Where(ct => ct.CategoryId == cat.Id)
+                .Select(ct => ct.Test)
+                .Distinct()
                 .Include(t => t.TestValues)
                     .ThenInclude(tv => tv.Type)
                 .Include(t => t.TestValues)
